@@ -114,6 +114,40 @@ def compile_level(
     return out
 
 
+def compile_place(place: Place, lang: str = "ca") -> list[CompiledLevel]:
+    """Every level of a place, from the top down, their stairs joined.
+
+    ``links`` says which stairs meet which. Where it says nothing, the
+    stairs down of a level meet the stairs up of the next in reading
+    order.
+    """
+    levels = [compile_level(place, level_id, lang)
+              for level_id in place.levels]
+    order = list(place.levels)
+    for i, upper in enumerate(levels[:-1]):
+        lower = levels[i + 1]
+        down, up = upper.stairs[DOWN], lower.stairs[UP]
+        for a, b in zip(down, up):
+            upper.level.stair_targets[a] = b
+            lower.level.stair_targets[b] = a
+        if len(down) != len(up):
+            upper.problems.append(Problem(
+                0, 0, f'"{order[i]}" has {len(down)} stairs down and '
+                f'"{order[i + 1]}" {len(up)} up', warning=True))
+    for i, compiled in enumerate(levels):
+        for mark, target in compiled.spec.links.items():
+            other = target.partition(".")[0]
+            step = 1 if mark == DOWN else -1
+            if order.index(other) != i + step:
+                compiled.problems.append(Problem(
+                    compiled.spec.line, 0,
+                    f'"{order[i]}" links "{mark}" to "{other}", which is '
+                    f'not the next level {"down" if step > 0 else "up"}; '
+                    "the game walks them in the order of the file",
+                    warning=True))
+    return levels
+
+
 def _shift(s: Square) -> Square:
     return s[0] + MARGIN, s[1] + MARGIN
 
@@ -186,6 +220,7 @@ def _lay_rooms(
         level.rooms.append(Room(
             planned.id, rect, shape, tags=list(said.tags),
             description=said.read.in_language(lang),
+            name=said.name.in_language(lang),
             floor=said.floor or spec.floor,
             walls=said.walls or ("" if spec.plan.cave else spec.walls),
             wear=said.wear if said.wear is not None else spec.wear))
@@ -313,6 +348,16 @@ def _fill_rooms(
         _populate(level, room, said_room, path, problems)
 
 
+_PER_GOLD = {"gold": 1, "silver": 10, "copper": 100}
+
+
+def _in_gold(kind: str, amount: str) -> str:
+    """Dice for the game, whose only coin is gold."""
+    if not amount.isdigit():
+        return amount
+    return f"{max(1, int(amount) // _PER_GOLD[kind])}d1"
+
+
 def _populate(
     level: Level, room: Room, said: RoomSpec, path: tuple,
     problems: list[Problem],
@@ -358,7 +403,6 @@ def _populate(
             level.entities.append(EntityPlacement(
                 "item", treasure.id, *at, extra))
         else:
-            extra["gold_dice"] = treasure.amount
-            extra["coin"] = treasure.kind
+            extra["gold_dice"] = _in_gold(treasure.kind, treasure.amount)
             level.entities.append(EntityPlacement(
                 "item", "gold", *at, extra))

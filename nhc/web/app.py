@@ -883,7 +883,10 @@ def create_app(
         session.game = game
 
         try:
-            game.initialize(generate=True, executor=gen_pool)
+            # Restores the autosave; the rest is for a save that is gone.
+            game.initialize(
+                generate=True, executor=gen_pool,
+                place_path=config.place)
         except Exception as exc:
             logger.exception("Failed to restore game for player %s", pid)
             from nhc.web.ws import _report_crash
@@ -1055,7 +1058,9 @@ def create_app(
             session.session_id, wtype.value, diff.value,
         )
         try:
-            if wtype is WorldType.HEXCRAWL:
+            if config.place is not None:
+                game.initialize(place_path=config.place)
+            elif wtype is WorldType.HEXCRAWL:
                 game.initialize()
             else:
                 game.initialize(generate=True, executor=gen_pool)

@@ -102,6 +102,9 @@ from nhc.utils.rng import get_rng, get_seed, set_seed
 
 logger = logging.getLogger(__name__)
 
+# How long a creature an author wrote as asleep sleeps undisturbed.
+AUTHORED_SLEEP_TURNS = 500
+
 if TYPE_CHECKING:
     from concurrent.futures import Executor
     from nhc.core.actions import Action
@@ -3268,8 +3271,13 @@ class Game:
         generate: bool = False,
         depth: int = 1,
         executor: "Executor | None" = None,
+        place_path: str | Path | None = None,
     ) -> None:
         """Set up initial game state from a level file or generator.
+
+        ``place_path`` is an authored place (``nhc.authoring``): its
+        levels become the dungeon, and what lies below the last one is
+        generated as usual.
 
         Synchronous by design: under a gunicorn gevent worker, wrapping
         this call in ``asyncio.run`` caused a race where a second
@@ -3331,12 +3339,15 @@ class Game:
         # handlers still need to be wired so within-dungeon
         # actions (descend stairs, pick up items, kill creatures)
         # reach the Game-side dispatch.
-        if self.world_type is WorldType.HEXCRAWL:
+        if self.world_type is WorldType.HEXCRAWL and place_path is None:
             self._init_hex_world()
             self._subscribe_event_handlers()
             return
 
-        if generate:
+        if place_path is not None:
+            self.world_type = WorldType.DUNGEON
+            px, py = self._load_place(place_path)
+        elif generate:
             sv = _shape_variety_for_depth(self.shape_variety, depth)
             theme = theme_for_depth(depth)
             map_w, map_h = pick_map_size(get_rng(), depth=depth)
@@ -3497,6 +3508,10 @@ class Game:
                             placement.entity_id,
                         )
                     components["BlocksMovement"] = BlocksMovement()
+                    if placement.extra.get("state") == "asleep":
+                        status = components.setdefault(
+                            "StatusEffect", StatusEffect())
+                        status.sleeping = AUTHORED_SLEEP_TURNS
                     if placement.extra.get("shop_stock"):
                         components["ShopInventory"] = ShopInventory(
                             stock=list(placement.extra["shop_stock"]),
@@ -4551,6 +4566,7 @@ class Game:
         game_ticks.tick_wand_recharge,
         game_ticks.tick_hunger,
         game_ticks.tick_stairs_proximity,
+        game_ticks.tick_room_text,
     )
 
     def _apply_turn_ticks(self) -> None:
@@ -4608,6 +4624,31 @@ class Game:
                 to_remove.append(eid)
         for eid in to_remove:
             self.world.destroy_entity(eid)
+
+    def _load_place(self, path: str | Path) -> tuple[int, int]:
+        """Make an authored place the dungeon; returns where to start.
+
+        Its levels go straight to the floor cache, so that stairs, the
+        prefetch and the autosave find them like any floor visited
+        before. ``None`` in place of entities says they are yet to be
+        spawned (see :meth:`_restore_floor`).
+        """
+        from nhc.authoring import compile_place, load_place
+        from nhc.i18n import current_lang
+
+        place = load_place(path)
+        levels = compile_place(place, current_lang())
+        for compiled in levels:
+            for problem in compiled.problems:
+                logger.warning("%s: %s", path, problem)
+        first = levels[0]
+        self.level = first.level
+        for compiled in levels[1:]:
+            self._floor_cache[compiled.level.depth] = (
+                compiled.level, None)
+        if first.stairs["<"]:
+            return first.stairs["<"][0]
+        return first.level.rooms[0].rect.center
 
     def _start_prefetch(self, depth: int) -> None:
         """Spawn a background thread to pre-generate a floor."""
@@ -4690,6 +4731,7 @@ class Game:
         # building floors because the actions flip depth).
         old_building_id = self.level.building_id
         old_floor_index = self.level.floor_index
+        stair_targets = getattr(self.level, "stair_targets", {})
         _pre_pos = self.world.get_component(self.player_id, "Position")
         old_player_tile: tuple[int, int] | None = (
             (_pre_pos.x, _pre_pos.y) if _pre_pos else None
@@ -4896,6 +4938,14 @@ class Game:
                         pos.x, pos.y = target_xy
                         pos.level_id = self.level.id
                     placed = True
+
+            # Authored levels say which stairs meet which.
+            if not placed and old_player_tile in stair_targets:
+                pos = self.world.get_component(self.player_id, "Position")
+                if pos:
+                    pos.x, pos.y = stair_targets[old_player_tile]
+                    pos.level_id = self.level.id
+                placed = True
 
             if not placed:
                 for y in range(self.level.height):
@@ -5135,6 +5185,10 @@ class Game:
         """
         level, entity_data = self._floor_cache[self._cache_key(depth)]
         self.level = level
+        if entity_data is None:
+            # An authored floor, entered for the first time.
+            self._spawn_level_entities()
+            return
 
         # Rebuild the underworld sector map from the cached level so
         # an ascend immediately after restore still routes the player

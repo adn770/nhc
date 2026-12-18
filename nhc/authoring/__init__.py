@@ -9,11 +9,13 @@
 Nothing outside this package reads place files.
 """
 
-from nhc.authoring.compile import CompiledLevel, compile_level
+from nhc.authoring.compile import (
+    CompiledLevel, compile_level, compile_place,
+)
 from nhc.authoring.place import Place, load_place, parse_place
 from nhc.authoring.problems import PlaceError, Problem
 
 __all__ = [
     "CompiledLevel", "Place", "PlaceError", "Problem", "compile_level",
-    "load_place", "parse_place",
+    "compile_place", "load_place", "parse_place",
 ]

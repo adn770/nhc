@@ -168,6 +168,29 @@ def tick_stairs_proximity(game: Game) -> None:
                 return
 
 
+def tick_room_text(game: Game) -> None:
+    """Tell the player where they are, on first entering a room.
+
+    Only rooms with a name or a text of their own say anything; the
+    generators leave both empty.
+    """
+    pos = game.world.get_component(game.player_id, "Position")
+    if pos is None:
+        return
+    for room in game.level.rooms:
+        name = getattr(room, "name", "")
+        if not (name or room.description) or room.entered:
+            continue
+        if (pos.x, pos.y) not in room.floor_tiles():
+            continue
+        room.entered = True
+        if name:
+            game.renderer.add_message(f"— {name} —")
+        if room.description:
+            game.renderer.add_message(room.description)
+        return
+
+
 DOOR_CLOSE_TURNS = 20
 TRAP_REACTIVATE_TURNS = 40
 

@@ -22,6 +22,9 @@ class WebConfig:
     shape_variety: float = 0.3
     god_mode: bool = False
     data_dir: Path | None = None
+    # An authored place (``nhc.authoring``) to play instead of a
+    # generated world.
+    place: Path | None = None
     hatch_distance: float = 2.0
     external_url: str = ""
     # When True, wrap the WSGI app in Werkzeug's ``ProxyFix`` so

@@ -1,0 +1,172 @@
+"""An authored place, played: the game walks what the file describes."""
+
+from __future__ import annotations
+
+import pytest
+
+from nhc.core.autosave import _build_payload, _restore_payload
+from nhc.core.events import LevelEntered
+from nhc.core.game import Game
+from nhc.dungeon.model import Level
+from nhc.entities.registry import EntityRegistry
+from nhc.i18n import init as i18n_init
+from nhc.web.app import create_app
+from nhc.web.config import WebConfig
+
+PLACE = """
+place: torre
+levels:
+  dalt:
+    plan: |
+      .......     .....
+      .<.1...+###+..2..
+      .....>.     ..>..
+    rooms:
+      1: {name: El celler, read: Fa olor de vi.}
+      2: {name: El rebost}
+  baix:
+    plan: |
+      .....     .....
+      .<.3.+###+..4<.
+      .....     .....
+    rooms:
+      3:
+        name: La cripta
+        creatures: [{is: esquelet, count: 2, state: asleep}]
+        treasure: [{silver: 120}]
+"""
+
+
+class _Client:
+    """Accepts any call; keeps what it is told."""
+
+    game_mode = "classic"
+    lang = "ca"
+    edge_doors = True
+
+    def __init__(self):
+        self.said: list[str] = []
+        self.messages: list[str] = []
+
+    def add_message(self, text, *a, **kw):
+        self.said.append(text)
+
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return lambda *a, **kw: None
+
+
+@pytest.fixture
+def game(tmp_path):
+    i18n_init("ca")
+    EntityRegistry.discover_all()
+    path = tmp_path / "torre.yaml"
+    path.write_text(PLACE, encoding="utf-8")
+    g = Game(client=_Client(), backend=None, style="classic",
+             save_dir=tmp_path, seed=5)
+    g.initialize(place_path=path)
+    yield g
+    i18n_init("en")
+
+
+def _player(game) -> tuple[int, int]:
+    pos = game.world.get_component(game.player_id, "Position")
+    return pos.x, pos.y
+
+
+def _stand(game, at: tuple[int, int]) -> None:
+    pos = game.world.get_component(game.player_id, "Position")
+    pos.x, pos.y = at
+
+
+def _stairs(level: Level, feature: str) -> list[tuple[int, int]]:
+    return [(x, y) for x, y, t in level.iter_world()
+            if t.feature == feature]
+
+
+def _creatures(game) -> list[int]:
+    return [eid for eid, _, _ in game.world.query("AI", "Position")]
+
+
+def test_the_game_starts_at_the_stairs_up(game):
+    assert game.level.id == "torre.dalt"
+    assert _player(game) == _stairs(game.level, "stairs_up")[0]
+
+
+def test_stairs_lead_where_the_author_put_them(game):
+    """Two stairs down, two up: each meets its own."""
+    for i in (0, 1):
+        top = _stairs(game.level, "stairs_down")[i]
+        _stand(game, top)
+        game._on_level_entered(LevelEntered(depth=2))
+        assert game.level.id == "torre.baix"
+        bottom = _player(game)
+        assert bottom == _stairs(game.level, "stairs_up")[i]
+        game._on_level_entered(LevelEntered(depth=1))
+        assert game.level.id == "torre.dalt" and _player(game) == top
+
+
+def test_a_floor_is_peopled_once(game):
+    _stand(game, _stairs(game.level, "stairs_down")[0])
+    game._on_level_entered(LevelEntered(depth=2))
+    sleepers = _creatures(game)
+    assert len(sleepers) == 2
+    for eid in sleepers:
+        status = game.world.get_component(eid, "StatusEffect")
+        assert status.sleeping > 100
+    game.world.destroy_entity(sleepers[0])
+    game._on_level_entered(LevelEntered(depth=1))
+    game._on_level_entered(LevelEntered(depth=2))
+    assert _creatures(game) == sleepers[1:], "the dead stay dead"
+
+
+def test_silver_is_worth_a_tenth_of_gold(game):
+    level = game._floor_cache[2][0]
+    coins = [e for e in level.entities if e.entity_id == "gold"]
+    assert [c.extra["gold_dice"] for c in coins] == ["12d1"]
+
+
+def test_rooms_introduce_themselves_once(game):
+    said = game.renderer.said
+    game._apply_turn_ticks()
+    assert said[-2:] == ["— El celler —", "Fa olor de vi."]
+    count = len(said)
+    game._apply_turn_ticks()
+    assert len(said) == count
+    _stand(game, game.level.rooms[1].rect.center)
+    game._apply_turn_ticks()
+    assert said[-1] == "— El rebost —"
+
+
+def test_floors_not_yet_seen_survive_a_save(game, tmp_path):
+    payload = _build_payload(game)
+    other = Game(client=_Client(), backend=None, style="classic",
+                 save_dir=tmp_path / "b", seed=5)
+    _restore_payload(other, payload)
+    _stand(other, _stairs(other.level, "stairs_down")[0])
+    other._on_level_entered(LevelEntered(depth=2))
+    assert other.level.id == "torre.baix" and len(_creatures(other)) == 2
+
+
+def test_authored_floors_are_not_prefetched_over(game):
+    _stand(game, _stairs(game.level, "stairs_down")[0])
+    game._apply_turn_ticks()
+    assert game._prefetch_thread is None and game._prefetch_depth is None
+
+
+def test_the_web_server_plays_a_place(tmp_path):
+    path = tmp_path / "torre.yaml"
+    path.write_text(PLACE, encoding="utf-8")
+    app = create_app(WebConfig(
+        max_sessions=2, data_dir=tmp_path / "data", place=path))
+    app.config["TESTING"] = True
+    with app.test_client() as client:
+        made = client.post("/api/game/new", json={"world": "hexcrawl"})
+        assert made.status_code == 201
+        sid = made.get_json()["session_id"]
+        game = app.config["SESSIONS"].get(sid).game
+        assert game.level.id == "torre.dalt"
+        floor = client.get(
+            f"/api/game/{sid}/floor/{game.renderer.floor_svg_id}.nir")
+        assert floor.status_code == 200 and len(floor.data) > 1000

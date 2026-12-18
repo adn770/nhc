@@ -744,6 +744,9 @@ class Room:
     floor: str = ""
     walls: str = ""
     wear: tuple[str, ...] | None = None
+    # Shown when the player first walks in (authored rooms).
+    name: str = ""
+    entered: bool = False
 
     def floor_tiles(self) -> set[tuple[int, int]]:
         """Return the set of (x, y) tiles belonging to this room."""
@@ -917,6 +920,12 @@ class Level:
     ] = field(default_factory=dict)
     # Scenery placed by site assemblers and authored places.
     decor: list[Decor] = field(default_factory=list)
+    # Stairs of this level → the square they lead to on the next one.
+    # Authored dungeons may have several between the same two levels;
+    # empty leaves it to the first matching stairs found.
+    stair_targets: dict[
+        tuple[int, int], tuple[int, int]
+    ] = field(default_factory=dict)
     # World-space origin of the tile grid. Surfaces and dungeons keep
     # ``(0, 0)`` so ``tiles[y][x]`` is a world coordinate. Building
     # floors allocate a footprint-sized grid anchored at the building's

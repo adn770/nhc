@@ -10,6 +10,7 @@ import logging
 import sys
 from pathlib import Path
 
+from nhc.authoring.place import is_place_file
 from nhc.config import ConfigManager
 from nhc.core.game import Game
 from nhc.hexcrawl.mode import add_mode_args
@@ -235,7 +236,10 @@ async def main() -> int:
                 level_path = str(
                     Path(__file__).parent / "levels" / "test_level.yaml",
                 )
-            game.initialize(level_path=level_path)
+            if is_place_file(level_path):
+                game.initialize(place_path=level_path)
+            else:
+                game.initialize(level_path=level_path)
         # Typed mode generates an LLM intro narration once the world
         # is ready. Classic mode is a no-op here.
         await game.generate_intro_narration()

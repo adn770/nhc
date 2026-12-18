@@ -63,6 +63,10 @@ def parse_args() -> argparse.Namespace:
         help="God mode: invulnerable, debug tools enabled",
     )
     parser.add_argument(
+        "--place", type=Path,
+        help="Play an authored place file (see nhc.authoring)",
+    )
+    parser.add_argument(
         "--data-dir",
         help="Persistent data directory (env: NHC_DATA_DIR)",
     )
@@ -101,6 +105,7 @@ def main() -> None:
         shape_variety=args.shape_variety,
         god_mode=args.god,
         data_dir=data_dir,
+        place=args.place,
     )
     app = create_app(config, auth_token=auth_token)
 

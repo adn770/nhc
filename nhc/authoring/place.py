@@ -217,6 +217,12 @@ _CREATURE_NOTES = ("state", "wakes", "wants", "name", "secret")
 _LATER = {"building", "site", "region"}
 
 
+def is_place_file(path: str | Path) -> bool:
+    """A place file says ``place:``; the older level files do not."""
+    text = Path(path).read_text(encoding="utf-8")
+    return re.search(r"(?m)^place:", text) is not None
+
+
 def load_place(path: str | Path) -> Place:
     path = Path(path)
     return parse_place(path.read_text(encoding="utf-8"), str(path))
