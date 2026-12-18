@@ -227,3 +227,26 @@ def test_a_tower_starts_at_its_door(tmp_path):
                 and y == 3 + 11 - 1)
     x, y = _player(game)
     assert abs(x - door[0]) + abs(y - door[1]) == 1, "just inside"
+
+
+def test_playing_a_place_leaves_other_saves_alone(tmp_path, monkeypatch):
+    """A place has a save of its own: it neither resumes nor overwrites
+    the game that was there."""
+    from nhc.core import autosave
+
+    home = tmp_path / "home"
+    monkeypatch.setattr(autosave, "_DEFAULT_DIR", home)
+    monkeypatch.setattr(autosave, "_DEFAULT_PATH", home / "autosave.nhc")
+    home.mkdir()
+    (home / "autosave.nhc").write_bytes(b"another game")
+    path = tmp_path / "torre.yaml"
+    path.write_text(PLACE, encoding="utf-8")
+    app = create_app(WebConfig(max_sessions=2, place=path))
+    app.config["TESTING"] = True
+    with app.test_client() as client:
+        sid = client.post("/api/game/new", json={}).get_json()["session_id"]
+        game = app.config["SESSIONS"].get(sid).game
+    assert game.level.id == "torre.dalt"
+    assert game.save_dir == home / "places" / "torre"
+    autosave.autosave(game, game.save_dir)
+    assert (home / "autosave.nhc").read_bytes() == b"another game"

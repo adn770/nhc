@@ -71,6 +71,15 @@ def _resolve(save_dir: Path | None) -> tuple[Path, Path]:
     return _DEFAULT_DIR, _DEFAULT_PATH
 
 
+def place_save_dir(place: Path, base: Path | None = None) -> Path:
+    """Where the game of an authored place is saved.
+
+    Apart from the player's other game, which would otherwise be
+    resumed instead of the place, and then overwritten by it.
+    """
+    return (base or _DEFAULT_DIR) / "places" / Path(place).stem
+
+
 def _key_path(save_dir: Path | None) -> Path:
     """Return the path of the HMAC key file for *save_dir*."""
     dir_, _ = _resolve(save_dir)

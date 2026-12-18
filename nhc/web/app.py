@@ -245,9 +245,12 @@ def create_app(
 
     def _player_save_dir(pid: str) -> Path | None:
         """Return the save directory for a player, or None."""
-        if not config.data_dir:
-            return None
-        return config.data_dir / "players" / pid
+        base = (config.data_dir / "players" / pid
+                if config.data_dir and pid else None)
+        if config.place is not None:
+            from nhc.core.autosave import place_save_dir
+            return place_save_dir(config.place, base)
+        return base
 
     def _has_debug_access(session) -> bool:
         """True if the session's game exposes debug/bundle endpoints.
@@ -967,7 +970,7 @@ def create_app(
                             old.session_id, pid)
                 sessions.destroy(old.session_id)
 
-        save_dir = _player_save_dir(pid) if pid else None
+        save_dir = _player_save_dir(pid)
         if save_dir:
             save_dir.mkdir(parents=True, exist_ok=True)
 

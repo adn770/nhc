@@ -12,6 +12,7 @@ from pathlib import Path
 
 from nhc.authoring.place import is_place_file
 from nhc.config import ConfigManager
+from nhc.core.autosave import place_save_dir
 from nhc.core.game import Game
 from nhc.hexcrawl.mode import add_mode_args
 from nhc.utils.llm import create_backend
@@ -223,7 +224,11 @@ async def main() -> int:
     from nhc.hexcrawl.mode import Difficulty, WorldType
     world_type = WorldType.from_str(args.world)
     difficulty = Difficulty.from_str(args.difficulty)
+    save_dir = None
+    if args.level and not args.generate and is_place_file(args.level):
+        save_dir = place_save_dir(Path(args.level))
     game = Game(client=client, backend=backend, seed=args.seed,
+                save_dir=save_dir,
                 style=style, god_mode=god_mode,
                 reset=args.reset, shape_variety=shape_variety,
                 world_type=world_type, difficulty=difficulty)

@@ -13,7 +13,9 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from nhc.dungeon.building import Building
-from nhc.dungeon.model import Level, SurfaceType, Terrain, Tile
+from nhc.dungeon.model import (
+    FillsDefaults, Level, SurfaceType, Terrain, Tile,
+)
 
 if TYPE_CHECKING:
     from nhc.hexcrawl.model import Biome
@@ -42,7 +44,7 @@ class InteriorDoorLink:
 
 
 @dataclass
-class Enclosure:
+class Enclosure(FillsDefaults):
     """Closed outer wall around a Site.
 
     ``kind`` is ``"fortification"`` for keep-style walls and

@@ -4,9 +4,27 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import MISSING, dataclass, field, fields
 from enum import Enum, auto
 from typing import Any
+
+
+class FillsDefaults:
+    """Dataclass mixin: unpickling gives missing fields their default.
+
+    Autosaves pickle live objects, so a field added since a save was
+    written would otherwise be an ``AttributeError`` at first use.
+    """
+
+    def __setstate__(self, state: dict) -> None:
+        for f in fields(self):
+            if f.name in state:
+                continue
+            if f.default is not MISSING:
+                state[f.name] = f.default
+            elif f.default_factory is not MISSING:
+                state[f.name] = f.default_factory()
+        self.__dict__.update(state)
 
 
 class Terrain(Enum):
@@ -731,7 +749,7 @@ class Tile:
 
 
 @dataclass
-class Room:
+class Room(FillsDefaults):
     """Room metadata (for AI/narrative, overlays the tile grid)."""
     id: str
     rect: Rect
@@ -789,7 +807,7 @@ class Decor:
 
 
 @dataclass
-class LevelMetadata:
+class LevelMetadata(FillsDefaults):
     """Level-wide narrative and theming data."""
     theme: str = "dungeon"
     difficulty: int = 1
@@ -884,7 +902,7 @@ def edge_between(
 
 
 @dataclass
-class Level:
+class Level(FillsDefaults):
     """A single dungeon level."""
     id: str
     name: str
