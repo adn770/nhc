@@ -4641,9 +4641,16 @@ class Game:
         for compiled in levels:
             for problem in compiled.problems:
                 logger.warning("%s: %s", path, problem)
-        first = levels[0]
+        # Outdoor plans are maps for now; the game walks the rest.
+        levels = [c for c in levels if c.spec.outdoors is None]
+        if not levels:
+            raise ValueError(f"{path}: nothing to walk into")
+        first = next(
+            (c for c in levels if c.spec.id == place.start), levels[0])
         self.level = first.level
-        for compiled in levels[1:]:
+        for compiled in levels:
+            if compiled is first:
+                continue
             self._floor_cache[compiled.level.depth] = (
                 compiled.level, None)
         if first.stairs["<"]:

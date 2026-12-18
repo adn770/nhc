@@ -1,0 +1,234 @@
+"""Outdoor plans: a village, a courtyard, a farm, seen from above.
+
+The same text plan as a dungeon, with the sky over it::
+
+    =====   ==+==
+    =.1.=###==2==
+    =====  #
+           #
+
+``=`` is roof: a patch of it is a building, and the number on it is the
+building's. ``#`` is road, ``~`` water, and everything else is open
+ground, blanks included. A number on open ground labels a spot.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from nhc.authoring.plan import (
+    PASSAGE, WATER, Plan, PlanRoom, patches,
+)
+from nhc.dungeon.building import Building
+from nhc.dungeon.model import (
+    Decor, Level, PolygonShape, Rect, RectShape, RoomShape, SurfaceType,
+    Terrain, Tile, shape_from_type,
+)
+from nhc.dungeon.placing import Square
+from nhc.rendering._ir_helpers import CELL
+from nhc.rendering.surfaces import FLOORS
+from nhc.sites._site import Enclosure, Site
+
+ROOF = "="
+OPEN_GROUND = "."
+ENTRANCE = "+"
+OUTDOOR_MARKS = {
+    ROOF: "building", OPEN_GROUND: "open ground", PASSAGE: "road",
+    WATER: "water", ENTRANCE: "an entrance",
+}
+GROUNDS = ("grass", "paved", "flagstone", "cobblestone")
+ROOF_TILES = ("shingle", "thatch", "slate", "fishscale", "staggered")
+ROOF_STYLES = ("gable", "pyramid", "dome", "flat")
+ENCLOSURES = ("palisade", "fortification")
+CORNERS = ("merlon", "diamond", "round", "crow")
+
+_FOOTPRINTS = (
+    "circle", "octagon",
+    "l_shape_nw", "l_shape_ne", "l_shape_sw", "l_shape_se",
+)
+
+
+@dataclass
+class OutdoorPlan(Plan):
+    """``rooms`` are the buildings; ``spots`` the numbers on the ground."""
+
+    spots: list[PlanRoom] = field(default_factory=list)
+
+
+def parse_outdoor_plan(
+    text: str, *, line: int = 0, column: int = 0,
+    things: set[str] | frozenset[str] = frozenset(),
+) -> OutdoorPlan:
+    rows = [r.rstrip() for r in text.split("\n")]
+    while rows and not rows[-1]:
+        rows.pop()
+    plan = OutdoorPlan(rows, line, column)
+    numbers: list[tuple[str, list[Square]]] = []
+    for y, row in enumerate(rows):
+        x = 0
+        while x < len(row):
+            c = row[x]
+            if c.isdigit():
+                end = x
+                while end < len(row) and row[end].isdigit():
+                    end += 1
+                numbers.append((row[x:end], [(i, y) for i in range(x, end)]))
+                x = end
+                continue
+            if c in things:
+                plan.marks.setdefault(c, []).append((x, y))
+            elif c in OUTDOOR_MARKS:
+                plan.squares[x, y] = c
+            elif c != " ":
+                plan.problem((x, y), f'unknown mark "{c}" outdoors; '
+                             'say what it is under "marks"')
+            x += 1
+    seen: set[str] = set()
+    for number, at in numbers:
+        if number in seen:
+            plan.problem(at[0], f"{number} is already on the plan")
+        seen.add(number)
+        # On a roof when roof touches it on both sides of some line.
+        x0, x1, y = at[0][0], at[-1][0], at[0][1]
+        get = plan.squares.get
+        beside = get((x0 - 1, y)) == ROOF and get((x1 + 1, y)) == ROOF
+        above = all(get((x, y - 1)) == ROOF or get((x, y + 1)) == ROOF
+                    for x, _ in at)
+        for s in at:
+            plan.squares[s] = ROOF if beside or above else OPEN_GROUND
+    for patch in patches(
+            {s for s, c in plan.squares.items() if c == ROOF}):
+        inside = [(n, at) for n, at in numbers if at[0] in patch]
+        if len(inside) > 1:
+            plan.problem(inside[1][1][0],
+                         f"buildings {inside[0][0]} and {inside[1][0]} "
+                         "touch; leave a square between them")
+        if inside:
+            number, at = inside[0]
+            plan.rooms.append(PlanRoom(
+                number, patch, ((at[0][0] + at[-1][0]) / 2, at[0][1]),
+                number=frozenset(at)))
+        else:
+            first = min(patch, key=lambda s: (s[1], s[0]))
+            plan.rooms.append(PlanRoom(
+                f"unnumbered-{len(plan.rooms) + 1}", patch, first,
+                numbered=False))
+    for number, at in numbers:
+        if plan.squares[at[0]] == OPEN_GROUND:
+            plan.spots.append(PlanRoom(
+                number, set(at), ((at[0][0] + at[-1][0]) / 2, at[0][1]),
+                number=frozenset(at)))
+    return plan
+
+
+def footprint(squares: set[Square], rect: Rect) -> RoomShape:
+    """The shape of a roof: a regular one, or just its outline."""
+    if len(squares) == rect.width * rect.height:
+        return RectShape()
+    for name in _FOOTPRINTS:
+        shape = shape_from_type(name)
+        if shape.floor_tiles(rect) == squares:
+            return shape
+    return PolygonShape(squares)
+
+
+def _bounds(squares: set[Square]) -> Rect:
+    xs, ys = [x for x, _ in squares], [y for _, y in squares]
+    return Rect(min(xs), min(ys), max(xs) - min(xs) + 1,
+                max(ys) - min(ys) + 1)
+
+
+_SURFACES = {
+    "paved": SurfaceType.PAVEMENT, "flagstone": SurfaceType.FLAGSTONE,
+    "cobblestone": SurfaceType.PAVED,
+}
+
+
+def build_outdoors(
+    level: Level, spec, margin: int,
+) -> Site:
+    """Lay the ground of ``level`` and raise its buildings."""
+    plan: OutdoorPlan = spec.plan
+    said = spec.outdoors
+    level.metadata.prerevealed = True
+    road = FLOORS[said.road](0)
+    level.metadata.street_material = (
+        road.family, road.style, road.subPattern)
+    walled = said.enclosure is not None
+    inner = Rect(margin, margin, plan.width, plan.height)
+    for x, y, _ in list(level.iter_world()):
+        inside = (inner.x <= x < inner.x2 and inner.y <= y < inner.y2)
+        paved = _SURFACES.get(said.ground) if inside or not walled else None
+        level.set_tile(x, y, Tile(
+            Terrain.FLOOR if paved else Terrain.GRASS,
+            surface_type=paved or SurfaceType.FIELD))
+    for (px, py), mark in plan.squares.items():
+        x, y = px + margin, py + margin
+        if mark in (PASSAGE, ENTRANCE):
+            level.set_tile(x, y, Tile(
+                Terrain.FLOOR, surface_type=SurfaceType.STREET))
+        elif mark == WATER:
+            level.set_tile(x, y, Tile(Terrain.WATER))
+    buildings: list[Building] = []
+    for planned in plan.rooms:
+        squares = {(x + margin, y + margin) for x, y in planned.squares}
+        rect = _bounds(squares)
+        shape = footprint(squares, rect)
+        for x, y in squares:
+            level.set_tile(x, y, Tile(Terrain.WALL))
+        detail = spec.buildings.get(planned.id)
+        building = Building(
+            id=planned.id, base_shape=shape, base_rect=rect)
+        if detail is not None:
+            building.wall_material = detail.walls or "stone"
+            building.roof_material = detail.tiles or None
+            building.roof_style = detail.style or None
+            building.roof_tint = detail.tint or None
+        buildings.append(building)
+    return Site(
+        id=level.id, kind="authored", buildings=buildings, surface=level,
+        enclosure=_enclosure(said.enclosure, plan, inner, margin))
+
+
+def _enclosure(said, plan: OutdoorPlan, inner: Rect,
+               margin: int) -> Enclosure | None:
+    """The wall around the whole plan, with its gates.
+
+    A gate opens where a road leaves the plan on that side, or in the
+    middle when none does.
+    """
+    if said is None:
+        return None
+    x0, y0, x1, y1 = inner.x, inner.y, inner.x2, inner.y2
+    polygon = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    edges = {"north": 0, "east": 1, "south": 2, "west": 3}
+    gates = []
+    for side in said.gates:
+        flat = side in ("north", "south")
+        rim = {"north": 0, "south": plan.height - 1,
+               "west": 0, "east": plan.width - 1}[side]
+        roads = sorted(
+            s[0 if flat else 1] for s, c in plan.squares.items()
+            if c == PASSAGE and s[1 if flat else 0] == rim)
+        length = plan.width if flat else plan.height
+        middle = ((roads[0] + roads[-1] + 1) / 2 if roads else length / 2)
+        along = middle / length
+        # The polygon runs clockwise from the north-west corner.
+        if side in ("south", "west"):
+            along = 1 - along
+        half = max(1.0, (len(roads) or 2) / 2) * CELL
+        gates.append((edges[side], float(along), float(half)))
+    enclosure = Enclosure(kind=said.kind, polygon=polygon, gates=gates)
+    enclosure.corners = said.corners
+    return enclosure
+
+
+def scenery(level: Level, decor: list[Decor]) -> None:
+    """Trees go on their squares, so that groves grow together."""
+    for item in decor:
+        tile = level.tile_at(item.x, item.y)
+        if (item.thing == "tree" and item.size == 1.0
+                and not tile.feature and tile.terrain is Terrain.GRASS):
+            tile.feature = "tree"
+        else:
+            level.decor.append(item)

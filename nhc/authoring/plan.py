@@ -84,7 +84,7 @@ def neighbours(at: Square) -> list[Square]:
     return [(at[0] + dx, at[1] + dy) for dx, dy in SIDES.values()]
 
 
-def _patches(squares: set[Square]) -> list[set[Square]]:
+def patches(squares: set[Square]) -> list[set[Square]]:
     """Sets of squares that touch, in reading order."""
     left = set(squares)
     out: list[set[Square]] = []
@@ -157,7 +157,7 @@ def _find_rooms(
             plan.problem(at[0], f"room {number} is already on the plan")
         seen[number] = at[0]
     unnumbered = 0
-    for patch in _patches(open_squares):
+    for patch in patches(open_squares):
         inside = [(n, at) for n, at in numbers if at[0] in patch]
         if not inside:
             if all(plan.squares[s] in (UP, DOWN) for s in patch):

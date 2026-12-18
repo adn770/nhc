@@ -141,7 +141,7 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
     for idx, room in enumerate(level.rooms):
         if idx in cave_region_rooms:
             continue
-        if suppress_rect_rooms:
+        if suppress_rect_rooms and not getattr(room, "floor", ""):
             continue
         shape = room.shape
         if not isinstance(shape, (
@@ -162,6 +162,13 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
     # translucent tint over the white floor; the v5 painter's
     # Liquid / Earth / Special families are responsible for the
     # actual color.
+    # Grass first: its regions are outlines without holes, and would
+    # cover any pond they surround.
+    for rid in terrain_region_ids["grass"]:
+        result.append(_wrap(_make_paint_op(
+            region_ref=rid,
+            material=material_earth(style=EARTH_GRASS, seed=0),
+        )))
     for rid in terrain_region_ids["water"]:
         result.append(_wrap(_make_paint_op(
             region_ref=rid,
@@ -176,11 +183,6 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
         result.append(_wrap(_make_paint_op(
             region_ref=rid,
             material=material_special(style=SPECIAL_CHASM, seed=0),
-        )))
-    for rid in terrain_region_ids["grass"]:
-        result.append(_wrap(_make_paint_op(
-            region_ref=rid,
-            material=material_earth(style=EARTH_GRASS, seed=0),
         )))
 
     # 4. Corridor (merged) — gated identically to emit_regions and
@@ -205,10 +207,10 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
     # the rasteriser and leave the boards unpainted.
     if getattr(ctx, "building_polygon", None) or is_wood:
         material = material_wood(seed=0) if is_wood else material_plain(seed=0)
-        result.append(_wrap(_make_paint_op(
-            region_ref="dungeon",
-            material=material,
-        )))
+        base = _wrap(_make_paint_op(region_ref="dungeon", material=material))
+        # With the building's polygon only the rooms that chose a floor
+        # were painted, and theirs goes over the base.
+        result.insert(0 if suppress_rect_rooms else len(result), base)
 
     # 5. Stone-variant decorators — emit one PaintOp per disjoint
     # ``<prefix>.<i>`` region registered by ``_emit_floor_layers``.

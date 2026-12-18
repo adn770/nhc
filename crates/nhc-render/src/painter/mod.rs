@@ -389,6 +389,16 @@ pub trait Painter {
         let _ = filter;
     }
 
+    /// Hint that what follows is broad and dark by nature (roofs).
+    /// Only the ink painter cares: it keeps them in light greys, where
+    /// its usual curve would print black slabs.
+    /// Returns whether this is the ink painter, which also wants such
+    /// shapes outlined.
+    fn set_broad(&mut self, broad: bool) -> bool {
+        let _ = broad;
+        false
+    }
+
     /// Pop the most recently pushed filter. No-op on backends
     /// that don't support filters.
     fn pop_filter(&mut self) {}

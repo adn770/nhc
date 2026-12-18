@@ -7,11 +7,14 @@ room does not reshuffle the others.
 
 from __future__ import annotations
 
+import copy
 import random
 from collections import deque
 from dataclasses import dataclass, field
 
 from nhc.authoring.bestiary import find_creature
+from nhc.authoring.indoors import build_indoors
+from nhc.authoring.outdoors import build_outdoors, scenery
 from nhc.authoring.place import (
     DoorSpec, LevelSpec, Place, RoomSpec, Words,
 )
@@ -26,10 +29,13 @@ from nhc.dungeon.generators.cellular import CaveShape
 from nhc.dungeon.model import (
     Corridor, Decor, EntityPlacement, Level, LevelMetadata, PolygonShape,
     Rect, RectShape, Room, RoomShape, SurfaceType, Terrain, Tile,
-    shape_from_type,
+    canonicalize, edge_between, shape_from_type,
 )
-from nhc.dungeon.placing import Floor, PlacingError, Square, place
+from nhc.dungeon.placing import (
+    SIDES, Floor, PlacingError, Square, place,
+)
 from nhc.dungeon.room_types import ROOM_PAINTERS, dress_room
+from nhc.sites._site import Site
 
 # Squares of rock around the plan, so the hatching is not cut short.
 MARGIN = 3
@@ -65,6 +71,8 @@ class CompiledLevel:
     stairs: dict[str, list[Square]] = field(default_factory=dict)
     # Placements an indifferent player should not see on their map.
     hidden: list[Decor] = field(default_factory=list)
+    # The building around an indoor floor, or the place outdoors.
+    site: Site | None = None
     problems: list[Problem] = field(default_factory=list)
 
 
@@ -81,22 +89,38 @@ def compile_level(
     plan = spec.plan
     problems: list[Problem] = []
     depth = list(place.levels).index(level_id) + 1
+    width, height = plan.width, plan.height
+    if spec.footprint:
+        width, height = spec.footprint[1:]
     level = Level.create_empty(
         id=f"{place.id}.{level_id}",
         name=spec.name.in_language(lang) or level_id, depth=depth,
-        width=plan.width + 2 * MARGIN, height=plan.height + 2 * MARGIN)
+        width=width + 2 * MARGIN, height=height + 2 * MARGIN)
     level.metadata = LevelMetadata(
         theme="cave" if plan.cave and spec.theme == "dungeon"
         else spec.theme, difficulty=depth,
         litter="" if spec.litter == "bones" else spec.litter)
     out = CompiledLevel(level, spec, problems=problems)
-    _lay_squares(level, plan)
-    _lay_rooms(level, spec, problems, lang)
+    if spec.outdoors is not None:
+        _build_site(place, out, problems)
+        return _checked(place, out, problems)
+    if spec.footprint:
+        spec = out.spec = _floor_of_a_building(
+            place, out, problems, lang)
+        plan = spec.plan
+    else:
+        _lay_squares(level, plan)
+        _lay_rooms(level, spec, problems, lang)
     _hang_doors(level, spec, problems)
-    _build_walls(level)
-    out.stairs = {
-        mark: [_shift(s) for s in plan.stairs(mark)] for mark in (UP, DOWN)}
-    out.exits = find_exits(plan)
+    if not spec.footprint:
+        _build_walls(level)
+    out.stairs = {UP: [], DOWN: []}
+    for x, y, tile in level.iter_world():
+        if tile.feature in ("stairs_up", "stairs_down"):
+            mark = UP if tile.feature == "stairs_up" else DOWN
+            out.stairs[mark].append((x, y))
+    out.exits = (_indoor_exits(level) if spec.footprint
+                 else find_exits(plan))
     for room in level.rooms:
         room.connections = [e for e in out.exits.get(room.id, [])
                             if e not in (UP, DOWN, "")]
@@ -107,11 +131,99 @@ def compile_level(
         Label(p.id, p.label[0] + MARGIN + 0.5, p.label[1] + MARGIN + 0.5,
               spec.rooms[p.id].name if p.id in spec.rooms else Words())
         for p in plan.rooms if p.numbered]
-    errors = [p for p in problems if not p.warning]
-    if errors:
+    if spec.footprint and len(out.labels) == 1:
+        out.labels = []         # a tower's floor is its one room
+    return _checked(place, out, problems)
+
+
+def _checked(place: Place, out: CompiledLevel,
+             problems: list[Problem]) -> CompiledLevel:
+    if any(not p.warning for p in problems):
         raise PlaceError(sorted(problems, key=lambda p: p.line),
                          place.source)
     return out
+
+
+def _build_site(
+    place_: Place, out: CompiledLevel, problems: list[Problem],
+) -> None:
+    """An outdoor plan: its ground, buildings, things and numbers."""
+    level, spec = out.level, out.spec
+    plan = spec.plan
+    out.site = build_outdoors(level, spec, MARGIN)
+    decor: list[Decor] = []
+    for mark, squares in plan.marks.items():
+        said = spec.marks[mark]
+        for square in squares:
+            x, y = _shift(square)
+            decor.append(Decor(said.thing, x, y, facing=said.facing,
+                               size=said.size))
+            if said.hidden:
+                out.hidden.append(decor[-1])
+    numbers = {_shift(s) for p in (*plan.rooms, *plan.spots)
+               for s in p.number}
+    ground = {
+        (x, y) for x, y, tile in level.iter_world()
+        if tile.surface_type is SurfaceType.FIELD
+        and MARGIN <= x < level.width - MARGIN
+        and MARGIN <= y < level.height - MARGIN}
+    if ground:
+        fixed = numbers | {(d.x, d.y) for d in decor}
+        built = {(x, y) for x, y, tile in level.iter_world()
+                 if tile.surface_type is not SurfaceType.FIELD}
+        for i, thing in enumerate(spec.things):
+            # Crowns spread: trees keep off roofs, roads and numbers.
+            gap = 2 if thing.phrase.thing == "tree" else 1
+            near = _around(fixed, gap) | (
+                _around(built, 1) if gap > 1 else set())
+            floor = Floor(ground - built, near | {
+                (d.x, d.y) for d in decor})
+            try:
+                decor.extend(place(
+                    thing.phrase, floor, _rng(place_.seed, spec.id, i)))
+            except PlacingError as e:
+                problems.append(Problem(thing.line, 0, str(e)))
+    scenery(level, decor)
+    out.labels = [
+        Label(p.id, p.label[0] + MARGIN + 0.5, p.label[1] + MARGIN + 0.5,
+              spec.buildings[p.id].name if p.id in spec.buildings
+              else Words())
+        for p in (*plan.rooms, *plan.spots) if p.numbered]
+
+
+def _around(squares: set[Square], gap: int) -> set[Square]:
+    """The squares, and those up to ``gap`` away."""
+    reach = range(-gap, gap + 1)
+    return {(x + i, y + j) for x, y in squares
+            for i in reach for j in reach}
+
+
+def _floor_of_a_building(
+    place_: Place, out: CompiledLevel, problems: list[Problem], lang: str,
+) -> LevelSpec:
+    """A floor given by its footprint; returns its spec with a plan."""
+    level, spec = out.level, copy.copy(out.spec)
+    try:
+        out.site, rooms = build_indoors(
+            level, spec, MARGIN, _rng(place_.seed, spec.id, "interior"))
+    except PlacingError as e:
+        problems.append(Problem(spec.line, 0, str(e)))
+        raise PlaceError(problems, place_.source) from e
+    spec.plan = Plan([], rooms=rooms)
+    known = {r.id for r in rooms}
+    for number, said in spec.rooms.items():
+        if number not in known:
+            problems.append(Problem(
+                said.line, 0, f"room {number}: this interior has rooms "
+                f"1 to {len(rooms)}"))
+    for room in level.rooms:
+        said = spec.rooms.get(room.id, RoomSpec(room.id))
+        room.floor = said.floor or spec.floor
+        room.wear = said.wear if said.wear is not None else spec.wear
+        room.tags = list(said.tags)
+        room.name = said.name.in_language(lang)
+        room.description = said.read.in_language(lang)
+    return spec
 
 
 def compile_place(place: Place, lang: str = "ca") -> list[CompiledLevel]:
@@ -273,6 +385,56 @@ def find_exits(plan: Plan) -> dict[str, list[str]]:
                     n in other.squares
                     for s in room.squares for n in neighbours(s)):
                 ways[room.id].add(other.id)
+    return {room: sorted(out, key=lambda n: (not n.isdigit(), len(n), n))
+            for room, out in ways.items()}
+
+
+def _indoor_exits(level: Level) -> dict[str, list[str]]:
+    """Ways between the rooms of a building floor.
+
+    Its walls are the edges between squares, open where a door hangs;
+    halls belong to no room and are walked through.
+    """
+    owner = {s: r.id for r in level.rooms for s in r.floor_tiles()}
+
+    def steps(at: Square):
+        for near in neighbours(at):
+            tile = level.tile_at(*near)
+            if tile is None or tile.terrain is not Terrain.FLOOR:
+                continue
+            edge = edge_between(at, near)
+            doors = {
+                canonicalize(*s, level.tile_at(*s).door_side)
+                for s in (at, near)
+                if "door" in (level.tile_at(*s).feature or "")
+                and level.tile_at(*s).door_side}
+            if edge not in level.interior_edges or edge in doors:
+                yield near
+
+    ways: dict[str, set[str]] = {}
+    for room in level.rooms:
+        seen = set(room.floor_tiles())
+        todo = list(seen)
+        found: set[str] = set()
+        while todo:
+            for near in steps(todo.pop()):
+                if near in seen:
+                    continue
+                seen.add(near)
+                if near in owner:
+                    found.add(owner[near])
+                else:
+                    todo.append(near)
+        for x, y in room.floor_tiles():
+            tile = level.tile_at(x, y)
+            if tile.feature in ("stairs_up", "stairs_down"):
+                found.add(UP if tile.feature == "stairs_up" else DOWN)
+            elif "door" in (tile.feature or "") and tile.door_side:
+                dx, dy = SIDES[tile.door_side]
+                beyond = level.tile_at(x + dx, y + dy)
+                if beyond is None or beyond.terrain is not Terrain.FLOOR:
+                    found.add("")       # the way out
+        ways[room.id] = found - {room.id}
     return {room: sorted(out, key=lambda n: (not n.isdigit(), len(n), n))
             for room, out in ways.items()}
 

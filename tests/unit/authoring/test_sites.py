@@ -1,0 +1,155 @@
+"""Outdoor plans and the floors of buildings."""
+
+from __future__ import annotations
+
+import pytest
+
+from nhc.authoring import PlaceError, compile_level, parse_place
+from nhc.authoring.draw import draw_level
+from nhc.dungeon.model import (
+    CircleShape, LShape, PolygonShape, RectShape, SurfaceType, Terrain,
+)
+
+VILLAGE = """
+place: poble
+outdoors: {ground: grass, road: brick, enclosure: {is: palisade, gates: [south]}}
+plan: |
+  ======   =====
+  ==1===   ==2==   T
+  ======#  ===
+        ####==   ~~~
+        #   ==  ~~~~
+        #        ~~
+        #  12
+marks: {T: tree}
+things: [tree x4, bush x5]
+buildings:
+  1: {name: Hostal, roof: "slate gable #334455", walls: brick}
+  2: Ferreria
+  12: {name: Plaça}
+"""
+
+HOUSE = """
+place: casa
+start: baixa
+levels:
+  alta:
+    footprint: circle 11
+    stairs: {">": at west wall}
+    rooms: {1: {name: Biblioteca, floor: oak}}
+  baixa:
+    footprint: rect 15x11
+    interior: tavern
+    entrance: south
+    stairs: {"<": in corner ne}
+    rooms: {1: {name: Sala, dress: tavern}}
+"""
+
+
+def build(text: str, level: str = ""):
+    return compile_level(parse_place(text, "t.yaml"), level)
+
+
+def wrong(text: str) -> str:
+    with pytest.raises(PlaceError) as e:
+        build(text)
+    return str(e.value)
+
+
+def test_roofs_are_buildings():
+    out = build(VILLAGE)
+    one, two = out.site.buildings
+    assert (one.id, type(one.base_shape)) == ("1", RectShape)
+    assert (one.roof_material, one.roof_style, one.roof_tint,
+            one.wall_material) == ("slate", "gable", "#334455", "brick")
+    assert isinstance(two.base_shape, (PolygonShape, LShape))
+    assert two.wall_material == "stone"
+    assert [(l.text, l.name.in_language()) for l in out.labels] == [
+        ("1", "Hostal"), ("2", "Ferreria"), ("12", "Plaça")]
+
+
+def test_the_ground_of_a_village():
+    level = build(VILLAGE).level
+    kinds = [(t.terrain, t.surface_type) for _, _, t in level.iter_world()]
+    assert kinds.count((Terrain.FLOOR, SurfaceType.STREET)) == 8
+    assert kinds.count((Terrain.WATER, SurfaceType.NONE)) == 9
+    assert kinds.count((Terrain.GRASS, SurfaceType.FIELD)) > 100
+    trees = [(x, y) for x, y, t in level.iter_world()
+             if t.feature == "tree"]
+    assert len(trees) == 5
+
+
+def test_a_gate_opens_where_the_road_leaves():
+    enclosure = build(VILLAGE).site.enclosure
+    ((edge, along, half),) = enclosure.gates
+    width = enclosure.polygon[1][0] - enclosure.polygon[0][0]
+    assert edge == 2, "south"
+    assert (1 - along) * width == pytest.approx(6.5), "under the road"
+
+
+def test_an_outdoor_map_is_drawn():
+    out = build(VILLAGE)
+    assert len({draw_level(out).svg, draw_level(out, ink=True).svg,
+                draw_level(out, audience="players").svg}) == 3
+
+
+def test_what_is_wrong_outdoors():
+    assert 'unknown mark "Z" outdoors' in wrong(
+        VILLAGE.replace("~~~~", "~~Z~"))
+    assert 'a roof is not "slat" (did you mean "slate"?)' in wrong(
+        VILLAGE.replace("slate", "slat"))
+    assert "buildings stand outdoors" in wrong(
+        "place: x\nplan: |\n  1\nbuildings: {1: Casa}\n")
+    assert "7 is not on the plan" in wrong(VILLAGE.replace("  2: F", "  7: F"))
+    assert "buildings 1 and 2 touch" in wrong(
+        "place: x\noutdoors: grass\nplan: |\n  =1==2=\n")
+
+
+def test_a_floor_by_its_footprint():
+    out = build(HOUSE)
+    (room,) = out.level.rooms
+    assert isinstance(room.shape, CircleShape)
+    assert (room.name, room.floor) == ("Biblioteca", "oak")
+    assert out.exits == {"1": [">"]} and len(out.stairs[">"]) == 1
+    assert out.site.buildings[0].wall_material == "stone"
+
+
+def test_an_interior_is_divided_as_the_generator_would():
+    out = build(HOUSE, "baixa")
+    level = out.level
+    assert len(level.rooms) >= 2 and level.interior_edges
+    assert [r.id for r in level.rooms] == [
+        str(i + 1) for i in range(len(level.rooms))]
+    assert sum(ways.count("") for ways in out.exits.values()) == 1, (
+        "one way out")
+    reached, todo = {"1"}, ["1"]
+    while todo:
+        for near in out.exits[todo.pop()]:
+            if near.isdigit() and near not in reached:
+                reached.add(near)
+                todo.append(near)
+    assert len(reached) == len(level.rooms), "every room can be reached"
+    assert {d.thing for d in level.decor} >= {"round-table"}
+    again = build(HOUSE, "baixa").level
+    assert again.interior_edges == level.interior_edges
+
+
+def test_what_is_wrong_indoors():
+    assert "a footprint is a shape and a size" in wrong(
+        HOUSE.replace("circle 11", "round 11"))
+    assert 'no interior is called "taver"' in wrong(
+        HOUSE.replace("interior: tavern", "interior: taver"))
+    assert '"entrance" goes with a footprint' in wrong(
+        "place: x\nentrance: south\nplan: |\n  1\n")
+    text = HOUSE.replace("rooms: {1: {name: Sala", "rooms: {9: {name: Sala")
+    with pytest.raises(PlaceError, match="this interior has rooms 1 to"):
+        build(text, "baixa")
+
+
+def test_the_entrance_and_inner_doors_are_drawn():
+    out = build(HOUSE, "baixa")
+    with_doors = draw_level(out).svg
+    for _, _, tile in out.level.iter_world():
+        if tile.feature and "door" in tile.feature:
+            tile.door_side = ""
+    assert draw_level(out).svg != with_doors

@@ -641,7 +641,27 @@ def cuts_for_building_doors(
 
     floor = building.base_shape.floor_tiles(building.base_rect)
     adapter = SimpleNamespace(floor_tiles=lambda: floor)
-    return cuts_for_room_doors(adapter, level)  # type: ignore[arg-type]
+    cuts = cuts_for_room_doors(adapter, level)  # type: ignore[arg-type]
+    # The doors of a building stand on its own squares: the entrance on
+    # the outer ring, looking out, and the inner ones against a
+    # partition, which leaves a gap for them.
+    for x, y in sorted(floor):
+        tile = level.tile_at(x, y)
+        if tile is None or tile.feature not in _DOOR_FEATURES:
+            continue
+        delta = _SIDE_DELTA.get(getattr(tile, "door_side", ""))
+        if delta is None:
+            continue
+        # The edge of the square on that side, as two corners.
+        left, top = x + (delta[0] > 0), y + (delta[1] > 0)
+        upright = delta[0] != 0
+        cut = CutT()
+        cut.start = _vec2(left * CELL, top * CELL)
+        cut.end = _vec2(
+            (left + (not upright)) * CELL, (top + upright) * CELL)
+        cut.style = _cut_style_for_door(tile)
+        cuts.append(cut)
+    return cuts
 
 
 # ── Doorless-gap cut resolution (smooth rooms) ─────────────────

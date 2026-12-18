@@ -14,11 +14,24 @@ use super::{
 
 pub struct InkPainter<'a> {
     inner: &'a mut dyn Painter,
+    broad: bool,
 }
 
 impl<'a> InkPainter<'a> {
     pub fn new(inner: &'a mut dyn Painter) -> Self {
-        Self { inner }
+        Self { inner, broad: false }
+    }
+
+    fn fill(&self, c: Color) -> Color {
+        if self.broad {
+            return grey(0.50 + lightness(c) * 1.05, c.a);
+        }
+        ink_fill(c)
+    }
+
+    fn line(&self, c: Color) -> Color {
+        if self.broad { grey(0.30 + lightness(c) * 0.4, c.a) }
+        else { ink_stroke(c) }
     }
 }
 
@@ -53,51 +66,59 @@ pub(crate) fn ink_stroke(c: Color) -> Color {
 
 impl Painter for InkPainter<'_> {
     fn fill_rect(&mut self, rect: Rect, paint: &Paint) {
-        self.inner.fill_rect(rect, &Paint::solid(ink_fill(paint.color)));
+        let paint = Paint::solid(self.fill(paint.color));
+        self.inner.fill_rect(rect, &paint);
     }
     fn stroke_rect(&mut self, rect: Rect, paint: &Paint, stroke: &Stroke) {
+        let paint = Paint::solid(self.line(paint.color));
         self.inner.stroke_rect(
-            rect, &Paint::solid(ink_stroke(paint.color)), stroke,
+            rect, &paint, stroke,
         );
     }
     fn fill_circle(&mut self, cx: f32, cy: f32, r: f32, paint: &Paint) {
+        let paint = Paint::solid(self.fill(paint.color));
         self.inner.fill_circle(
-            cx, cy, r, &Paint::solid(ink_fill(paint.color)),
+            cx, cy, r, &paint,
         );
     }
     fn fill_ellipse(
         &mut self, cx: f32, cy: f32, rx: f32, ry: f32, paint: &Paint,
     ) {
+        let paint = Paint::solid(self.fill(paint.color));
         self.inner.fill_ellipse(
-            cx, cy, rx, ry, &Paint::solid(ink_fill(paint.color)),
+            cx, cy, rx, ry, &paint,
         );
     }
     fn fill_polygon(
         &mut self, vertices: &[Vec2], paint: &Paint, fill_rule: FillRule,
     ) {
+        let paint = Paint::solid(self.fill(paint.color));
         self.inner.fill_polygon(
-            vertices, &Paint::solid(ink_fill(paint.color)), fill_rule,
+            vertices, &paint, fill_rule,
         );
     }
     fn stroke_polyline(
         &mut self, vertices: &[Vec2], paint: &Paint, stroke: &Stroke,
     ) {
+        let paint = Paint::solid(self.line(paint.color));
         self.inner.stroke_polyline(
-            vertices, &Paint::solid(ink_stroke(paint.color)), stroke,
+            vertices, &paint, stroke,
         );
     }
     fn fill_path(
         &mut self, path: &PathOps, paint: &Paint, fill_rule: FillRule,
     ) {
+        let paint = Paint::solid(self.fill(paint.color));
         self.inner.fill_path(
-            path, &Paint::solid(ink_fill(paint.color)), fill_rule,
+            path, &paint, fill_rule,
         );
     }
     fn stroke_path(
         &mut self, path: &PathOps, paint: &Paint, stroke: &Stroke,
     ) {
+        let paint = Paint::solid(self.line(paint.color));
         self.inner.stroke_path(
-            path, &Paint::solid(ink_stroke(paint.color)), stroke,
+            path, &paint, stroke,
         );
     }
     fn begin_group(&mut self, opacity: f32) {
@@ -126,10 +147,19 @@ impl Painter for InkPainter<'_> {
         anchor_y: f32,
         builder: &mut dyn FnMut(&mut dyn Painter),
     ) {
+        let broad = self.broad;
         self.inner.stamp_cached_sprite(
             key, bbox, anchor_x, anchor_y,
-            &mut |p| builder(&mut InkPainter::new(p)),
+            &mut |p| {
+                let mut ink = InkPainter::new(p);
+                ink.broad = broad;
+                builder(&mut ink);
+            },
         );
+    }
+    fn set_broad(&mut self, broad: bool) -> bool {
+        self.broad = broad;
+        true
     }
     fn push_filter(&mut self, filter: PainterFilter) {
         self.inner.push_filter(filter);
@@ -156,6 +186,16 @@ mod tests {
         }
         let faint = Color { r: 9, g: 9, b: 9, a: 0.3 };
         assert_eq!(ink_fill(faint).a, 0.3);
+    }
+
+    #[test]
+    fn roofs_stay_light_enough_to_write_on() {
+        let mut mock = crate::painter::test_util::MockPainter::default();
+        let mut ink = InkPainter::new(&mut mock);
+        let shade = rgb(0x2E, 0x22, 0x18);
+        assert!(ink.fill(shade).r < 20);
+        ink.set_broad(true);
+        assert!(ink.fill(shade).r > 0x90);
     }
 
     #[test]

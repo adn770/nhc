@@ -1,0 +1,117 @@
+"""Floors of a building, given by their outline instead of a plan.
+
+``footprint: circle 11`` lays one room of that shape inside thick
+walls; ``interior: tavern`` then divides it as the settlement generator
+would, and its rooms are numbered in reading order.
+"""
+
+from __future__ import annotations
+
+import random
+import re
+
+from nhc.authoring.plan import PlanRoom
+from nhc.dungeon.building import Building
+from nhc.dungeon.interior._apply import apply_plan
+from nhc.dungeon.interior._floor import resolve_partitioner
+from nhc.dungeon.interior.protocol import PartitionerConfig
+from nhc.dungeon.interior.registry import ARCHETYPE_CONFIG
+from nhc.dungeon.model import (
+    Level, Rect, Room, Terrain, Tile, shape_from_type,
+)
+from nhc.dungeon.placing import (
+    SIDES, Floor, PlacingError, Phrase, parse_phrase, place,
+)
+from nhc.sites._site import Site
+
+FOOTPRINTS = (
+    "rect", "circle", "octagon",
+    "l_shape_nw", "l_shape_ne", "l_shape_sw", "l_shape_se",
+)
+_FOOTPRINT = re.compile(r"^(\w+)\s+(\d+)(?:\s*x\s*(\d+))?$")
+
+
+def parse_footprint(text: str) -> tuple[str, int, int]:
+    """``circle 11`` or ``rect 9x7`` → shape, width, height."""
+    match = _FOOTPRINT.match(text.strip())
+    if match is None or match[1] not in FOOTPRINTS:
+        raise ValueError(
+            f'a footprint is a shape and a size, like "circle 11" or '
+            f'"rect 9x7"; the shapes are {", ".join(FOOTPRINTS)}')
+    width = int(match[2])
+    height = int(match[3] or match[2])
+    if not (3 <= width <= 60 and 3 <= height <= 60):
+        raise ValueError("a footprint goes from 3 to 60 squares")
+    return match[1], width, height
+
+
+def build_indoors(
+    level: Level, spec, margin: int, rng: random.Random,
+) -> tuple[Site, list[PlanRoom]]:
+    """Lay the floor; returns the building around it and its rooms."""
+    name, width, height = spec.footprint
+    shape = shape_from_type(name)
+    rect = Rect(margin, margin, width, height)
+    squares = shape.floor_tiles(rect)
+    for x, y in squares:
+        level.set_tile(x, y, Tile(Terrain.FLOOR))
+    building = Building(
+        id=level.id, base_shape=shape, base_rect=rect, floors=[level],
+        wall_material=spec.walls or "stone")
+    if spec.interior:
+        config = ARCHETYPE_CONFIG[spec.interior]
+        plan = resolve_partitioner(config).plan(PartitionerConfig(
+            footprint=rect, shape=shape, floor_index=0, n_floors=1,
+            rng=rng, archetype=spec.interior, min_room=config.min_room,
+            padding=config.padding, corridor_width=config.corridor_width))
+        apply_plan(level, plan)
+        building.interior_wall_material = config.interior_wall_material
+        level.rooms = sorted(plan.rooms, key=lambda r: (r.rect.y, r.rect.x))
+    else:
+        level.rooms = [Room("1", rect, shape)]
+    planned = []
+    for i, room in enumerate(level.rooms, 1):
+        room.id = str(i)
+        own = room.floor_tiles() & squares
+        xs, ys = [x for x, _ in own], [y for _, y in own]
+        middle = ((min(xs) + max(xs)) / 2 - margin,
+                  (min(ys) + max(ys)) / 2 - margin)
+        planned.append(PlanRoom(
+            room.id, {(x - margin, y - margin) for x, y in own}, middle,
+            number=frozenset({(int(middle[0]), int(middle[1]))})))
+    level.building_id = level.id
+    surface = Level.create_empty(
+        f"{level.id}.out", "", 0, level.width, level.height)
+    if spec.entrance:
+        _open_entrance(level, squares, spec.entrance, rng)
+    _set_stairs(level, squares, spec.stairs, rng)
+    return Site(id=level.id, kind="authored", buildings=[building],
+                surface=surface), planned
+
+
+def _open_entrance(level: Level, squares, side: str,
+                   rng: random.Random) -> None:
+    (door,) = place(
+        Phrase("trapdoor", None, "wall", side), Floor(set(squares)), rng)
+    tile = level.tile_at(door.x, door.y)
+    tile.feature = "door_closed"
+    tile.door_side = side
+    tile.door_style = "oak"
+
+
+def _set_stairs(level: Level, squares, stairs: dict[str, str],
+                rng: random.Random) -> None:
+    taken = set()
+    for x, y in squares:
+        if level.tile_at(x, y).feature:
+            taken |= {(x, y)} | {
+                (x + dx, y + dy) for dx, dy in SIDES.values()}
+    floor = Floor(set(squares), taken)
+    for mark, where in stairs.items():
+        try:
+            (step,) = place(parse_phrase(f"trapdoor {where}"), floor, rng)
+        except (PlacingError, ValueError) as e:
+            raise PlacingError(f'stairs "{mark}": {e}') from e
+        level.tile_at(step.x, step.y).feature = (
+            "stairs_up" if mark == "<" else "stairs_down")
+

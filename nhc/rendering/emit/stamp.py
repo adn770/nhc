@@ -109,7 +109,8 @@ def emit_stamps(builder: Any) -> list[OpEntryT]:
     # Rooms with finishes of their own are stamped one by one; the
     # level-wide stamps below then cover the corridors alone.
     from nhc.rendering.surfaces import has_finishes, wear_mask
-    by_room = ctx.floor_kind == "dungeon" and has_finishes(level)
+    by_room = ctx.floor_kind in ("dungeon", "building") and (
+        has_finishes(level))
     if by_room:
         region_ref = ""
         for room in level.rooms:

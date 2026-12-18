@@ -55,6 +55,8 @@ class Enclosure:
     kind: str
     polygon: list[tuple[int, int]]
     gates: list[tuple[int, int, int]] = field(default_factory=list)
+    # Fortification corners: merlon, diamond, round or crow.
+    corners: str = "merlon"
 
 
 @dataclass

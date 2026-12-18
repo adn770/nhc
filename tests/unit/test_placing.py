@@ -41,6 +41,15 @@ def test_one_thing_stands_in_the_middle_of_a_wall():
         0, 1, 0.5, "east")
 
 
+def test_big_things_do_not_go_through_the_wall():
+    (bed,) = put("bed at north wall size 2", floor(7, 6))
+    assert bed.dy == pytest.approx(0.46), "its back at the wall"
+    (bed,) = put("bed at east wall size 2", floor(7, 5))
+    assert bed.dx == pytest.approx(-0.46)
+    (altar,) = put("altar at north wall size 1.6", floor(7, 5))
+    assert altar.dy == 0, "an altar is shallow enough"
+
+
 def test_things_line_a_wall():
     beds = put("bed along west wall x3", floor(5, 9))
     assert [(b.x, b.y) for b in beds] == [(0, 1), (0, 4), (0, 7)]

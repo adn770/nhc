@@ -600,6 +600,11 @@ def _building_footprint_polygon_px(
             _tp(r.x, r.y), _tp(r.x2, r.y),
             _tp(r.x2, r.y2), _tp(r.x, r.y2),
         ]
+    if isinstance(shape, PolygonShape):
+        from nhc.rendering._floor_layers import _terrain_cluster_coords
+        return [
+            (float(x), float(y)) for x, y in
+            _terrain_cluster_coords(shape.floor_tiles(r))]
     if isinstance(shape, LShape):
         notch = shape._notch_rect(r)
         x0, y0, x1, y1 = r.x, r.y, r.x2, r.y2
@@ -1072,6 +1077,7 @@ def emit_regions(builder: FloorIRBuilder) -> None:
     from nhc.dungeon.model import Terrain
     from nhc.rendering._floor_layers import (
         _collect_terrain_systems, _terrain_cluster_coords,
+        _terrain_cluster_geom,
     )
     for terrain_kind, region_prefix in (
         (Terrain.WATER, "water"),
@@ -1095,6 +1101,18 @@ def emit_regions(builder: FloorIRBuilder) -> None:
             coords = _terrain_cluster_coords(cluster)
             if not coords or len(coords) < 4:
                 continue
+            # Ponds in the open have shores, not corners; in a room
+            # they keep to its squares.
+            if (region_prefix == "water" and len(cluster) > 3
+                    and ctx.floor_kind == "surface"):
+                shore = _rounded(_terrain_cluster_geom(cluster))
+                if shore.geom_type == "Polygon":
+                    builder.add_region(
+                        id=f"{region_prefix}.{i}",
+                        polygon=_shapely_to_polygon(shore),
+                        shape_tag=region_prefix,
+                    )
+                    continue
             builder.add_region(
                 id=f"{region_prefix}.{i}",
                 polygon=_coords_to_polygon(coords),

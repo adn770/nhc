@@ -79,7 +79,7 @@ def _pick_style(region: Any, building: Any | None = None) -> int:
     the texture overlay via :func:`_pick_sub_pattern`.
     """
     shape_tag = _decode_id(getattr(region, "shapeTag", "") or "")
-    if shape_tag.startswith("l_shape"):
+    if shape_tag.startswith("l_shape") or shape_tag == "polygon":
         return RoofStyle.Gable
     if shape_tag == "rect":
         outline = getattr(region, "outline", None)
@@ -123,6 +123,13 @@ _ROOF_MATERIAL_TO_PATTERN: dict[str, int] = {
     "slate": RoofTilePattern.Slate,
     "fishscale": RoofTilePattern.Fishscale,
     "staggered": RoofTilePattern.Staggered,
+}
+
+
+# ``Building.roof_style`` → geometry, when a building chooses it.
+_ROOF_STYLES: dict[str, int] = {
+    "gable": RoofStyle.Gable, "pyramid": RoofStyle.Pyramid,
+    "dome": RoofStyle.Dome, "flat": RoofStyle.Simple,
 }
 
 
@@ -194,9 +201,11 @@ def emit_roofs(builder: Any) -> list[OpEntryT]:
         tint = _ROOF_TINTS[_splitmix64_first(tint_seed) % len(_ROOF_TINTS)]
         v5 = RoofOpT()
         v5.regionRef = f"building.{i}"
-        v5.style = _pick_style(region, building)
+        v5.style = _ROOF_STYLES.get(
+            getattr(building, "roof_style", None) or "",
+            _pick_style(region, building))
         v5.tone = 1
-        v5.tint = tint
+        v5.tint = getattr(building, "roof_tint", None) or tint
         v5.seed = rng_seed
         v5.subPattern = _pick_sub_pattern(building)
         result.append(_wrap(v5))

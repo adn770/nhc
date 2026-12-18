@@ -37,6 +37,7 @@ class Thing:
     faces: str = "south"    # where its drawing looks unturned
     solid: bool = False     # fills its square, in play
     wall: bool = False      # belongs against a wall
+    back: float = 0.04      # gap between its back and the square's edge
 
 
 _K = FixtureKind
@@ -50,9 +51,10 @@ def _t(id: str, kind: int, ca: str, es: str, variant: int = 0,
 
 THINGS: dict[str, Thing] = {t.id: t for t in (
     # Worship and burial
-    _t("altar", _K.Altar, "altar", "altar", PLAN, solid=True),
+    _t("altar", _K.Altar, "altar", "altar", PLAN, solid=True,
+       back=0.24),
     _t("stained-altar", _K.Altar, "altar tacat", "altar manchado",
-       PLAN | 1, solid=True),
+       PLAN | 1, solid=True, back=0.24),
     _t("sarcophagus", _K.Sarcophagus, "sarcòfag", "sarcófago",
        solid=True),
     _t("open-sarcophagus", _K.Sarcophagus, "sarcòfag obert",
@@ -60,7 +62,7 @@ THINGS: dict[str, Thing] = {t.id: t for t in (
     _t("gravestone", _K.Gravestone, "làpida", "lápida", PLAN),
     _t("grave-cross", _K.Gravestone, "creu de tomba", "cruz de tumba",
        PLAN | 1),
-    _t("bench", _K.Bench, "banc", "banco"),
+    _t("bench", _K.Bench, "banc", "banco", back=0.36),
     # Stonework
     _t("statue", _K.Statue, "estàtua", "estatua", PLAN, turns=False,
        solid=True),
@@ -83,7 +85,8 @@ THINGS: dict[str, Thing] = {t.id: t for t in (
     _t("small-boulder", _K.Boulder, "pedra", "piedra", PLAN | 1),
     _t("rubble", _K.LooseStone, "runa", "escombros", turns=False),
     # Storage
-    _t("chest", _K.Chest, "cofre", "cofre", PLAN, wall=True),
+    _t("chest", _K.Chest, "cofre", "cofre", PLAN, wall=True,
+       back=0.28),
     _t("open-chest", _K.Chest, "cofre obert", "cofre abierto",
        PLAN | 1, wall=True),
     _t("crate", _K.Crate, "caixa", "caja", turns=False),
@@ -93,7 +96,7 @@ THINGS: dict[str, Thing] = {t.id: t for t in (
     _t("weapon-rack", _K.WeaponRack, "armer", "armero", wall=True),
     _t("cage", _K.Cage, "gàbia", "jaula", turns=False),
     # Furniture
-    _t("table", _K.Table, "taula", "mesa", PLAN),
+    _t("table", _K.Table, "taula", "mesa", PLAN, back=0.20),
     _t("round-table", _K.Table, "taula rodona", "mesa redonda",
        PLAN | 1, turns=False),
     _t("chair", _K.Chair, "cadira", "silla", PLAN),

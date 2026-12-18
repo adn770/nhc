@@ -32,7 +32,8 @@ from nhc.rendering.ir._fb.OpEntry import OpEntryT
 from nhc.rendering.ir._fb.StrokeOp import StrokeOpT
 from nhc.rendering.emit.materials import (
     STONE_ASHLAR, STONE_BRICK, WOOD_OAK,
-    wall_material_fortification, wall_material_masonry,
+    wall_material_adobe, wall_material_fortification,
+    wall_material_masonry,
     wall_material_palisade, wall_material_partition,
     wall_material_plain_stroke,
 )
@@ -188,6 +189,13 @@ def emit_strokes(builder: Any) -> list[OpEntryT]:
     return result
 
 
+# ``Enclosure.corners`` → block drawn at each corner.
+_CORNERS: dict[str, int] = {
+    "merlon": CornerStyle.Merlon, "diamond": CornerStyle.Diamond,
+    "round": CornerStyle.Round, "crow": CornerStyle.Crow,
+}
+
+
 def _emit_site_enclosure_strokes(
     builder: Any, site: Any,
 ) -> list[OpEntryT]:
@@ -248,7 +256,10 @@ def _emit_site_enclosure_strokes(
     )
     base_seed = builder.ctx.seed
     rng_seed = (base_seed + 0xE101) & 0xFFFFFFFFFFFFFFFF
-    corner_style = getattr(enclosure, "corner_style", CornerStyle.Merlon)
+    corner_style = getattr(enclosure, "corner_style", None)
+    if corner_style is None:
+        corner_style = _CORNERS.get(
+            getattr(enclosure, "corners", ""), CornerStyle.Merlon)
     if kind == "palisade":
         wm = wall_material_palisade(
             corner_style=corner_style, seed=rng_seed,
@@ -288,6 +299,13 @@ def _emit_building_floor_strokes(
         "stone": (MaterialFamily.Stone, STONE_ASHLAR),
     }
 
+    # Walls without courses of brick or stone to draw.
+    _PLAIN_WALLS: dict[str, Any] = {
+        "adobe": wall_material_adobe,
+        "wood": lambda seed: wall_material_partition(
+            family=MaterialFamily.Wood, style=WOOD_OAK, seed=seed),
+    }
+
     result: list[OpEntryT] = []
 
     edges = _coalesced_interior_edges(level)
@@ -312,6 +330,12 @@ def _emit_building_floor_strokes(
             )))
 
     wall_material = getattr(building, "wall_material", None)
+    if wall_material in _PLAIN_WALLS:
+        result.append(_wrap(_make_stroke_op(
+            region_ref=f"building.{building_index}",
+            wall_material=_PLAIN_WALLS[wall_material](seed=0),
+            cuts=cuts_for_building_doors(building, level),
+        )))
     if wall_material in _MASONRY_FAMILY_STYLE:
         family, style = _MASONRY_FAMILY_STYLE[wall_material]
         base_seed = builder.ctx.seed

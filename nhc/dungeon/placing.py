@@ -183,15 +183,24 @@ def place(
     """Squares for a phrase. Takes them from ``floor``."""
     spots = _spots(phrase, floor, rng)
     out = []
+    # Grown about its middle, a big thing against a wall would go
+    # through it: it is moved out until its back touches.
+    out_by = 0.0
+    if phrase.where in ("wall", "walls") and phrase.size > 1:
+        out_by = max(0.0, (
+            0.5 - THINGS[phrase.thing].back) * phrase.size - 0.46)
     for x, y, dx, dy, facing in spots:
+        if out_by and facing:
+            dx += SIDES[facing][0] * out_by
+            dy += SIDES[facing][1] * out_by
         out.append(Decor(
             phrase.thing, x, y, facing=phrase.facing or facing,
             size=phrase.size, dx=dx, dy=dy))
         floor.reserved.add((x, y))
         if dx:
-            floor.reserved.add((x + 1, y))
+            floor.reserved.add((x + (1 if dx > 0 else -1), y))
         if dy:
-            floor.reserved.add((x, y + 1))
+            floor.reserved.add((x, y + (1 if dy > 0 else -1)))
     return out
 
 

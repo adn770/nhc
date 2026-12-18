@@ -60,6 +60,11 @@ class Building:
     # variants (e.g. forest watchtower wood cap) -- None means "no
     # explicit roof style requested; renderer picks the default".
     roof_material: str | None = None
+    # Roof geometry ("gable", "pyramid", "dome", "flat") and colour
+    # ("#RRGGBB"), for who wants to choose; None leaves both to the
+    # renderer, which goes by the footprint and the seed.
+    roof_style: str | None = None
+    roof_tint: str | None = None
 
     def __setstate__(self, state: dict) -> None:
         """Restore defaults for fields added after save snapshots.
@@ -71,6 +76,8 @@ class Building:
         """
         state.setdefault("interior_wall_material", "stone")
         state.setdefault("roof_material", None)
+        state.setdefault("roof_style", None)
+        state.setdefault("roof_tint", None)
         self.__dict__.update(state)
 
     @property

@@ -270,7 +270,11 @@ pub(crate) fn dispatch_ops(
             }
             Op::RoofOp => {
                 if let Some(op) = entry.op_as_roof_op() {
+                    painter.set_broad(true);
                     roof_op::draw(op, regions, painter);
+                    if painter.set_broad(false) {
+                        outline_roof(op, regions, painter);
+                    }
                 }
             }
             _ => {}
@@ -312,6 +316,32 @@ fn draw_extras(
 ) {
     if options.doors && layer_filter.is_none() {
         openings::draw(fir, painter);
+    }
+}
+
+/// The edge of a roof, which light greys alone do not show on paper.
+fn outline_roof(
+    op: crate::ir::RoofOp<'_>,
+    regions: ::flatbuffers::Vector<
+        '_, ::flatbuffers::ForwardsUOffset<Region<'_>>,
+    >,
+    painter: &mut dyn Painter,
+) {
+    let path = op
+        .region_ref()
+        .and_then(|r| find_region(regions, r))
+        .and_then(|r| r.outline())
+        .and_then(|o| region_path::outline_to_path(&o));
+    if let Some((path, _)) = path {
+        painter.stroke_path(
+            &path,
+            &crate::painter::Paint::solid(
+                crate::painter::Color::rgba(0, 0, 0, 1.0)),
+            &crate::painter::Stroke {
+                width: 2.2,
+                ..crate::painter::Stroke::default()
+            },
+        );
     }
 }
 
