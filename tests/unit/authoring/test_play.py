@@ -170,3 +170,60 @@ def test_the_web_server_plays_a_place(tmp_path):
         floor = client.get(
             f"/api/game/{sid}/floor/{game.renderer.floor_svg_id}.nir")
         assert floor.status_code == 200 and len(floor.data) > 1000
+
+
+TOWER = """
+place: torre
+start: baixa
+levels:
+  alta:
+    footprint: circle 9
+    stairs: {">": at west wall}
+    rooms: {1: {name: El terrat}}
+  turo: {outdoors: grass, plan: "==1=="}
+  baixa:
+    footprint: rect 15x11
+    interior: tavern
+    entrance: south
+    stairs: {"<": in corner nw, ">": in corner ne}
+  celler:
+    plan: |
+      ......
+      ..1.<.
+      ......
+"""
+
+
+def test_a_tower_is_walked_up_and_down(tmp_path):
+    i18n_init("ca")
+    EntityRegistry.discover_all()
+    path = tmp_path / "torre.yaml"
+    path.write_text(TOWER, encoding="utf-8")
+    game = Game(client=_Client(), backend=None, style="classic",
+                save_dir=tmp_path, seed=5)
+    game.initialize(place_path=path)
+    assert game.level.id == "torre.baixa" and game.level.depth == 2
+    assert game.level.interior_edges
+
+    _stand(game, _stairs(game.level, "stairs_up")[0])
+    game._on_level_entered(LevelEntered(depth=1))
+    assert game.level.id == "torre.alta"
+    assert _player(game) == _stairs(game.level, "stairs_down")[0]
+    game._on_level_entered(LevelEntered(depth=2))
+    _stand(game, _stairs(game.level, "stairs_down")[0])
+    game._on_level_entered(LevelEntered(depth=3))
+    assert game.level.id == "torre.celler"
+    i18n_init("en")
+
+
+def test_a_tower_starts_at_its_door(tmp_path):
+    path = tmp_path / "torre.yaml"
+    path.write_text(TOWER, encoding="utf-8")
+    game = Game(client=_Client(), backend=None, style="classic",
+                save_dir=tmp_path, seed=5)
+    game.initialize(place_path=path)
+    door = next((x, y) for x, y, t in game.level.iter_world()
+                if t.feature == "door_closed" and t.door_side == "south"
+                and y == 3 + 11 - 1)
+    x, y = _player(game)
+    assert abs(x - door[0]) + abs(y - door[1]) == 1, "just inside"

@@ -4653,9 +4653,7 @@ class Game:
                 continue
             self._floor_cache[compiled.level.depth] = (
                 compiled.level, None)
-        if first.stairs["<"]:
-            return first.stairs["<"][0]
-        return first.level.rooms[0].rect.center
+        return first.way_in()
 
     def _start_prefetch(self, depth: int) -> None:
         """Spawn a background thread to pre-generate a floor."""

@@ -78,15 +78,16 @@ def build_indoors(
                   (min(ys) + max(ys)) / 2 - margin)
         planned.append(PlanRoom(
             room.id, {(x - margin, y - margin) for x, y in own}, middle,
-            number=frozenset({(int(middle[0]), int(middle[1]))})))
-    level.building_id = level.id
+            number=frozenset({(int(middle[0]), int(middle[1]))})
+            if len(level.rooms) > 1 else frozenset()))
     surface = Level.create_empty(
         f"{level.id}.out", "", 0, level.width, level.height)
     if spec.entrance:
         _open_entrance(level, squares, spec.entrance, rng)
     _set_stairs(level, squares, spec.stairs, rng)
-    return Site(id=level.id, kind="authored", buildings=[building],
-                surface=surface), planned
+    level.shell = Site(id=level.id, kind="authored",
+                       buildings=[building], surface=surface)
+    return level.shell, planned
 
 
 def _open_entrance(level: Level, squares, side: str,

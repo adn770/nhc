@@ -17,9 +17,7 @@ from nhc.authoring.compile import CompiledLevel, Label
 from nhc.authoring.plan import DOWN, UP, neighbours
 from nhc.dungeon.model import Level, Terrain, Tile
 from nhc.rendering._ir_helpers import CELL, PADDING
-from nhc.rendering.ir_emitter import (
-    _building_footprint_polygon_px, build_floor_ir,
-)
+from nhc.rendering.ir_emitter import build_floor_ir
 
 AUDIENCES = ("dm", "players")
 LABEL_SIZE = 17.0       # px at scale 1, a little over half a square
@@ -49,16 +47,13 @@ def draw_level(
         raise ValueError(f"audience is one of {', '.join(AUDIENCES)}")
     referee = audience == "dm"
     level = compiled.level if referee else _what_players_see(compiled)
-    site = compiled.site
-    polygon = None
-    if site is not None and compiled.spec.footprint:
-        polygon = _building_footprint_polygon_px(site.buildings[0])
-    elif site is not None:
-        site = copy.copy(site)
+    site = None
+    if compiled.spec.outdoors is not None:
+        site = copy.copy(compiled.site)
         site.surface = level
     ir = bytes(build_floor_ir(
         level, seed=seed if seed is not None else len(level.rooms),
-        reveal_secrets=referee, site=site, building_polygon=polygon))
+        reveal_secrets=referee, site=site))
     svg = nhc_render.ir_to_svg(ir, scale, doors=True, ink=ink)
     spots = [
         Label(l.text, (l.x * CELL + PADDING) * scale,

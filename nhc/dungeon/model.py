@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from enum import Enum, auto
+from typing import Any
 
 
 class Terrain(Enum):
@@ -926,6 +927,10 @@ class Level:
     stair_targets: dict[
         tuple[int, int], tuple[int, int]
     ] = field(default_factory=dict)
+    # The building around this floor, as a ``Site`` of one building, when
+    # the level is walked like a dungeon floor but is drawn as a
+    # building's (the towers of authored places).
+    shell: Any = None
     # World-space origin of the tile grid. Surfaces and dungeons keep
     # ``(0, 0)`` so ``tiles[y][x]`` is a world coordinate. Building
     # floors allocate a footprint-sized grid anchored at the building's

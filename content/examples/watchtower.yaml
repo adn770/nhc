@@ -1,0 +1,88 @@
+# An authored place: a watchtower over an old cellar.
+#
+#   python -m nhc.authoring check content/examples/watchtower.yaml
+#   python -m nhc.authoring draw  content/examples/watchtower.yaml --ink -o tower.svg
+#   ./server --place content/examples/watchtower.yaml
+#
+# The format is described in design/authored_content.md.
+place: watchtower
+name: {en: The old watchtower, ca: La torre de guaita, es: La atalaya}
+seed: 5
+start: ground
+
+levels:
+  hill:                         # a map only: the game starts indoors
+    name: {en: The hill, ca: El turó, es: La colina}
+    outdoors: {ground: grass, road: cobblestone}
+    plan: |
+       T.............T....
+       .....====..........
+       ....==1===...~~~...
+       ....======..~~~~~..
+       .....==+=....~~~...
+       T......#........o..
+       .......#####......T
+       ...........###2....
+    marks: {T: tree, o: boulder}
+    things: [bush x8, tree x3]
+    buildings:
+      1: {name: {en: The tower, ca: La torre, es: La torre}, roof: slate}
+      2: {en: The milestone, ca: La fita, es: El mojón}
+
+  top:
+    name: {en: The lookout, ca: El mirador, es: El mirador}
+    footprint: circle 9
+    stairs: {">": at west wall}
+    rooms:
+      1:
+        floor: flagstone
+        things: [brazier at centre size 2]
+
+  ground:
+    name: {en: The ground floor, ca: La planta baixa, es: La planta baja}
+    footprint: circle 9
+    entrance: south
+    stairs: {"<": at west wall, ">": at east wall}
+    rooms:
+      1:
+        name: {en: The guardroom, ca: El cos de guàrdia, es: La guardia}
+        read:
+          en: Cold ashes, and three chairs for two guards.
+          ca: Cendres fredes, i tres cadires per a dos guardes.
+          es: Cenizas frías, y tres sillas para dos guardias.
+        floor: oak
+        things: [cold hearth at north wall size 1.6, round table at centre, chair x3]
+
+  cellar:
+    name: {en: The cellar, ca: El celler, es: La bodega}
+    litter: bones
+    plan: |
+       .......         ...
+       .<.1...+##     .....
+       .......  #    .......
+          +     ####+..2A..
+          #          .......
+          +           .....
+       ........        ...
+       ...3....s##
+       .P....P.  #
+       ........  >
+    marks: {A: {thing: altar, facing: west}, P: pillar}
+    rooms:
+      1:
+        name: {en: The stores, ca: El rebost, es: La despensa}
+        dress: cellar
+        creatures: [giant_rat x3]
+      2:
+        name: {en: The chapel, ca: La capella, es: La capilla}
+        floor: opus-romano
+        wear: [cracks, moss]
+        things: [brazier x2 along north wall]
+        creatures: [{is: skeleton, count: 2, state: asleep}]
+        treasure: [{gold: 4d6}, {item: potion_healing, hidden: yes}]
+      3:
+        name: {en: The crypt, ca: La cripta, es: La cripta}
+        dress: crypt
+    doors:
+      default: oak
+      1-3: {is: iron, state: locked}

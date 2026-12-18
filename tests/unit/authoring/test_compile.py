@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import io
+from pathlib import Path
 
 import pytest
 from PIL import Image
 
-from nhc.authoring import PlaceError, compile_level, parse_place
+from nhc.authoring import (
+    PlaceError, compile_level, compile_place, load_place, parse_place,
+)
 from nhc.authoring.__main__ import main
 from nhc.authoring.bestiary import find_creature
 from nhc.authoring.draw import draw_level, to_png
@@ -255,3 +258,22 @@ def test_what_lies_behind_a_secret_door_is_not_drawn_for_players():
     assert len(unseen) < len(in_sight)
     assert hiding.level.tile_at(6, 4).feature == "door_secret", "a copy"
     assert hiding.level.tile_at(9, 6).feature == "stairs_down"
+
+
+def test_the_example_is_a_good_one():
+    """The file that the documentation points at has no problems."""
+    place = load_place(
+        Path(__file__).parents[3] / "content/examples/watchtower.yaml")
+    assert not place.warnings
+    levels = compile_place(place)
+    assert [p for c in levels for p in c.problems if c.spec.id != "hill"
+            and "stairs down" not in p.message] == []
+    for compiled in levels:
+        for audience in ("dm", "players"):
+            assert draw_level(compiled, audience=audience).svg
+
+
+def test_a_room_may_be_just_a_name():
+    text = "place: x\nplan: |\n  ...\n  .1.\nrooms:\n  1: %s\n"
+    for name in ("Celler", "{ca: Celler, en: Cellar}"):
+        assert build(text % name).labels[0].name.in_language("ca") == "Celler"

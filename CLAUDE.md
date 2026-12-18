@@ -39,6 +39,24 @@ BSP dungeon generation, LLM-driven typed gameplay, multilingual
 add or modify terminal-specific features. All new work
 targets the web frontend.
 
+## Authored places
+
+Hand-written dungeons, towers and villages are place files: text
+plans plus what is in them, compiled to the same `Level` / `Site`
+objects the generators make (`nhc/authoring/`, format and state in
+`design/authored_content.md`).
+
+```bash
+.venv/bin/python -m nhc.authoring check content/examples/watchtower.yaml
+.venv/bin/python -m nhc.authoring draw  FILE --ink -o map.svg
+.venv/bin/python -m nhc.authoring freeze dungeon --seed 5 -o x.yaml
+./server --place FILE             # play it
+```
+
+A new drawn object is a row in `nhc/rendering/things.py`; new
+furniture for a room type goes in `nhc/dungeon/furnish.py`, which
+serves random floors and authored rooms alike.
+
 ## Deployment (SSH-free for code changes)
 
 Ordinary deploys (app / code / dependency changes) no longer

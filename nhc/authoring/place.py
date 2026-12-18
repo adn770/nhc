@@ -242,6 +242,13 @@ class _Reader:
         return Words({str(k): str(self.text(v, what))
                       for k, v in data.items()})
 
+    def only_words(self, value: Any) -> bool:
+        """True for a text, or the same text in several languages:
+        what names a thing that has nothing else to say."""
+        return isinstance(value, Text) or (
+            isinstance(value, Map) and bool(value)
+            and set(value) <= set(LANGUAGES))
+
     def listed(self, value: Any) -> list[Any]:
         if value is None:
             return []
@@ -445,7 +452,7 @@ def _buildings(r: _Reader, spec: LevelSpec, data: Any) -> None:
             r.wrong(key, f"{key} is not on the plan")
         out = BuildingSpec(str(key), key.line)
         spec.buildings[str(key)] = out
-        if isinstance(value, Text):
+        if r.only_words(value):
             out.name = r.words(value, "a name")
             continue
         value = r.keys(value, (
@@ -540,7 +547,7 @@ def _size(r: _Reader, value: Any) -> float:
 
 def _room(r: _Reader, key: Text, data: Any) -> RoomSpec:
     spec = RoomSpec(str(key), key.line)
-    if isinstance(data, Text):          # "7: Dormitori"
+    if r.only_words(data):              # "7: Dormitori"
         spec.name = r.words(data, "a name")
         return spec
     data = r.keys(data, _ROOM_KEYS, "a room")

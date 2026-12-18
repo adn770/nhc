@@ -12,6 +12,7 @@ then drives the canonical v5 emit pipeline
 
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 import flatbuffers
@@ -1305,6 +1306,13 @@ def build_floor_ir(
     # ``reveal_secrets`` keeps them as doors, for a referee's map.
     if not reveal_secrets:
         level = mask_secret_doors_as_walls(level)
+    shell = getattr(level, "shell", None)
+    if shell is not None and site is None:
+        level = copy.copy(level)
+        level.building_id = shell.buildings[0].id
+        site = shell
+        building_polygon = _building_footprint_polygon_px(
+            shell.buildings[0])
     ctx = build_render_context(
         level,
         seed=seed,

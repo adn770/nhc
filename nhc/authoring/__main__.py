@@ -5,6 +5,7 @@
     python -m nhc.authoring check  FILE
     python -m nhc.authoring draw   FILE [--level L] [--for players] [-o OUT]
     python -m nhc.authoring things [WORD]
+    python -m nhc.authoring freeze dungeon|cave|crypt --seed N [-o FILE]
 """
 
 from __future__ import annotations
@@ -16,9 +17,12 @@ from pathlib import Path
 
 from nhc.authoring.compile import compile_level
 from nhc.authoring.draw import AUDIENCES, draw_level, to_png
+from nhc.authoring.freeze import freeze
 from nhc.authoring.place import Place, load_place
 from nhc.authoring.problems import PlaceError
 from nhc.dungeon.furnish import FURNISHINGS
+from nhc.dungeon.generator import GenerationParams
+from nhc.dungeon.pipeline import generate_level
 from nhc.rendering._outline_helpers import DOOR_STYLES
 from nhc.rendering.surfaces import FLOORS, WALLS, WEAR
 from nhc.rendering.things import THINGS
@@ -34,7 +38,7 @@ def _check(args: argparse.Namespace) -> int:
             print(f"{args.file}:{problem}")
         level = compiled.level
         creatures = sum(e.entity_type == "creature" for e in level.entities)
-        print(f"{level_id}: {len(compiled.labels)} rooms, "
+        print(f"{level_id}: {len(level.rooms or compiled.labels)} rooms, "
               f"{len(compiled.spec.plan.doors)} doors, "
               f"{len(level.decor)} things, {creatures} creatures")
         for room in level.rooms:
@@ -77,6 +81,7 @@ def _draw(args: argparse.Namespace) -> int:
             out.with_suffix(".json").write_text(json.dumps({
                 "width": drawing.width, "height": drawing.height,
                 "square": drawing.square,
+                "name": compiled.spec.name.in_language(args.lang),
                 "labels": [{"text": l.text, "x": l.x, "y": l.y,
                             "name": l.name.in_language(args.lang)}
                            for l in drawing.labels],
@@ -98,6 +103,21 @@ def _things(args: argparse.Namespace) -> int:
         line = f"{thing.id:<18}{thing.names['ca']}"
         if word in line.lower():
             print(line)
+    return 0
+
+
+def _freeze(args: argparse.Namespace) -> int:
+    """Roll a level as the game would, and write it down."""
+    params = GenerationParams(
+        width=args.width, height=args.height, depth=args.depth,
+        seed=args.seed, theme=args.theme, shape_variety=args.variety)
+    text = freeze(generate_level(params), f"{args.theme}-{args.seed}",
+                  args.seed)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(args.out)
+    else:
+        print(text, end="")
     return 0
 
 
@@ -123,8 +143,18 @@ def main(argv: list[str] | None = None) -> int:
     draw.add_argument("--json", action="store_true",
                       help="also write where the labels go")
     things.add_argument("word", nargs="?")
+    roll = commands.add_parser("freeze", help="write down a random level")
+    roll.add_argument("theme", choices=("dungeon", "crypt", "cave"))
+    roll.add_argument("--seed", type=int, default=1)
+    roll.add_argument("--depth", type=int, default=1)
+    roll.add_argument("--width", type=int, default=60)
+    roll.add_argument("--height", type=int, default=34)
+    roll.add_argument("--variety", type=float, default=0.3,
+                      help="how many rooms are not rectangles, 0 to 1")
+    roll.add_argument("-o", "--out")
     args = parser.parse_args(argv)
-    run = {"check": _check, "draw": _draw, "things": _things}[args.command]
+    run = {"check": _check, "draw": _draw, "things": _things,
+           "freeze": _freeze}[args.command]
     try:
         return run(args)
     except PlaceError as e:

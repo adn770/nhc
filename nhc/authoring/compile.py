@@ -27,6 +27,7 @@ from nhc.dungeon.furnish import furnish_room, reserved_squares
 from nhc.dungeon.generators._walls import _build_walls
 from nhc.dungeon.generators.cellular import CaveShape
 from nhc.dungeon.model import (
+    _HYBRID_PRESETS,
     Corridor, Decor, EntityPlacement, Level, LevelMetadata, PolygonShape,
     Rect, RectShape, Room, RoomShape, SurfaceType, Terrain, Tile,
     canonicalize, edge_between, shape_from_type,
@@ -44,6 +45,8 @@ _SMOOTH = (
     "octagon", "circle", "pill", "cross",
     "l_shape_nw", "l_shape_ne", "l_shape_sw", "l_shape_se",
     "temple_n", "temple_s", "temple_e", "temple_w",
+    # (the presets with a hexagon name a shape that does not exist)
+    *(n for n in _HYBRID_PRESETS if "hex" not in n),
 )
 
 _STATES = {"open": "door_open", "closed": "door_closed",
@@ -75,6 +78,24 @@ class CompiledLevel:
     site: Site | None = None
     problems: list[Problem] = field(default_factory=list)
 
+    def way_in(self) -> Square:
+        """Where a party starts: inside the entrance of a building, at
+        the stairs up, or in the first room."""
+        if self.spec.entrance:
+            for x, y, tile in self.level.iter_world():
+                if (tile.door_side == self.spec.entrance
+                        and "door" in (tile.feature or "")):
+                    dx, dy = SIDES[tile.door_side]
+                    beyond = self.level.tile_at(x + dx, y + dy)
+                    if beyond.terrain is not Terrain.FLOOR:
+                        return x - dx, y - dy
+        if self.stairs.get(UP):
+            return self.stairs[UP][0]
+        room = self.level.rooms[0]
+        cx, cy = room.rect.center
+        return min(room.floor_tiles(), key=lambda s: (
+            abs(s[0] - cx) + abs(s[1] - cy), s))
+
 
 def _rng(*path: object) -> random.Random:
     return random.Random(":".join(str(p) for p in path))
@@ -88,7 +109,10 @@ def compile_level(
     spec = place.levels[level_id]
     plan = spec.plan
     problems: list[Problem] = []
-    depth = list(place.levels).index(level_id) + 1
+    # Depth counts the levels that are walked; a map of the outdoors
+    # among them would leave a gap for the generator to fill.
+    walked = [k for k, s in place.levels.items() if s.outdoors is None]
+    depth = walked.index(level_id) + 1 if level_id in walked else 0
     width, height = plan.width, plan.height
     if spec.footprint:
         width, height = spec.footprint[1:]
@@ -235,9 +259,12 @@ def compile_place(place: Place, lang: str = "ca") -> list[CompiledLevel]:
     """
     levels = [compile_level(place, level_id, lang)
               for level_id in place.levels]
-    order = list(place.levels)
-    for i, upper in enumerate(levels[:-1]):
-        lower = levels[i + 1]
+    # Outdoor plans have no stairs: those of the levels on either side
+    # of one meet each other.
+    walked = [c for c in levels if c.spec.outdoors is None]
+    order = [c.spec.id for c in walked]
+    for i, upper in enumerate(walked[:-1]):
+        lower = walked[i + 1]
         down, up = upper.stairs[DOWN], lower.stairs[UP]
         for a, b in zip(down, up):
             upper.level.stair_targets[a] = b
@@ -246,7 +273,7 @@ def compile_place(place: Place, lang: str = "ca") -> list[CompiledLevel]:
             upper.problems.append(Problem(
                 0, 0, f'"{order[i]}" has {len(down)} stairs down and '
                 f'"{order[i + 1]}" {len(up)} up', warning=True))
-    for i, compiled in enumerate(levels):
+    for i, compiled in enumerate(walked):
         for mark, target in compiled.spec.links.items():
             other = target.partition(".")[0]
             step = 1 if mark == DOWN else -1

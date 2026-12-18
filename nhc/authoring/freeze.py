@@ -1,0 +1,168 @@
+"""Roll, keep, edit: write a generated level as a place file.
+
+The plan, the rooms, the doors, what stands in them and who lives there
+become text that compiles back to the same squares, ready to be changed
+by hand. What the format cannot say (patches of grass, lava) is left
+out, and noted at the top of the file.
+"""
+
+from __future__ import annotations
+
+import string
+from collections import Counter
+
+from nhc.authoring.plan import MARKS
+from nhc.dungeon.generators.cellular import CaveShape
+from nhc.dungeon.model import Level, Room, SurfaceType, Terrain
+from nhc.dungeon.placing import Square
+
+_DOORS = {"door_closed": "+", "door_locked": "+", "door_secret": "s",
+          "door_open": "/"}
+_STAIRS = {"stairs_up": "<", "stairs_down": ">"}
+_LETTERS = [c for c in string.ascii_uppercase + string.ascii_lowercase
+            if c not in MARKS]
+
+
+def freeze(level: Level, place_id: str, seed: int = 0) -> str:
+    """The text of a place file for ``level``."""
+    notes: list[str] = []
+    cave = any(isinstance(r.shape, CaveShape) for r in level.rooms)
+    marks, legend = _things(level, notes)
+    squares = _squares(level, marks, notes)
+    numbered = _number(level, squares)
+    xs, ys = [x for x, _ in squares], [y for _, y in squares]
+    rows = [
+        "".join(squares.get((x, y), " ")
+                for x in range(min(xs), max(xs) + 1)).rstrip()
+        for y in range(min(ys), max(ys) + 1)]
+    out = [f"# {n}" for n in notes]
+    out += [f"place: {place_id}", f"seed: {seed}"]
+    if cave:
+        out.append("walls: cave")
+    elif level.metadata.theme != "dungeon":
+        out.append(f"theme: {level.metadata.theme}")
+    out += ["plan: |"] + [f"  {row}".rstrip() for row in rows]
+    if legend:
+        out.append("marks:")
+        out += [f"  {letter}: {what}" for letter, what in legend]
+    rooms = []
+    for number, room in numbered:
+        rooms += _room(level, number, room)
+    if rooms:
+        out += ["rooms:"] + rooms
+    out += _locked(level, numbered)
+    return "\n".join(out) + "\n"
+
+
+def _squares(level: Level, marks: dict[Square, str],
+             notes: list[str]) -> dict[Square, str]:
+    """Every square of the plan, as its mark."""
+    squares: dict[Square, str] = {}
+    lost: Counter[str] = Counter()
+    traps = {(e.x, e.y) for e in level.entities
+             if e.entity_id.startswith("trap_")}
+    for x, y, tile in level.iter_world():
+        if tile.terrain in (Terrain.VOID, Terrain.WALL, Terrain.CHASM):
+            continue
+        if tile.terrain is Terrain.WATER:
+            mark = "~"
+        elif tile.feature in _DOORS:
+            mark = _DOORS[tile.feature]
+        elif tile.surface_type in (SurfaceType.CORRIDOR, SurfaceType.TRACK):
+            mark = "#"
+        else:
+            mark = _STAIRS.get(tile.feature or "", ".")
+        if mark == "#" and tile.feature in _STAIRS:
+            mark = _STAIRS[tile.feature]
+        if mark == "." and (x, y) in marks:
+            mark = marks[x, y]
+        elif mark == "." and (x, y) in traps:
+            mark = "^"
+        if tile.terrain in (Terrain.GRASS, Terrain.LAVA):
+            lost[tile.terrain.name.lower()] += 1
+        squares[x, y] = mark
+    notes += [f"{n} squares of {what} were written as floor"
+              for what, n in sorted(lost.items())]
+    return squares
+
+
+def _number(level: Level, squares: dict[Square, str],
+            ) -> list[tuple[int, Room]]:
+    """Write the rooms' numbers on free floor near their middles."""
+    numbered = []
+    order = sorted(level.rooms, key=lambda r: (r.rect.y, r.rect.x))
+    for room in order:
+        own = {s for s in room.floor_tiles() if squares.get(s) == "."}
+        number = len(numbered) + 1
+        text = str(number)
+        cx, cy = room.rect.center
+        spots = [
+            (x, y) for x, y in own
+            if all((x + i, y) in own for i in range(len(text)))]
+        if not spots:
+            continue            # no room to write it: it stays unnumbered
+        x, y = min(spots, key=lambda s: (
+            abs(s[0] - cx) + abs(s[1] - cy), s[1], s[0]))
+        for i, digit in enumerate(text):
+            squares[x + i, y] = digit
+        numbered.append((number, room))
+    return numbered
+
+
+def _things(level: Level, notes: list[str],
+            ) -> tuple[dict[Square, str], list[tuple[str, str]]]:
+    """A letter for each kind of thing, and where each stands."""
+    marks: dict[Square, str] = {}
+    letters: dict[str, str] = {}
+    moved = 0
+    for decor in level.decor:
+        what = f"{{thing: {decor.thing}"
+        if decor.facing:
+            what += f", facing: {decor.facing}"
+        if decor.size != 1.0:
+            what += f", size: {decor.size:.2g}"
+        what += "}"
+        if what == f"{{thing: {decor.thing}}}":
+            what = decor.thing
+        if what not in letters:
+            if len(letters) == len(_LETTERS):
+                continue
+            letters[what] = _LETTERS[len(letters)]
+        moved += bool(decor.dx or decor.dy)
+        marks.setdefault((decor.x, decor.y), letters[what])
+    if moved:
+        notes.append(f"{moved} things stood between two squares and now "
+                     "stand on one")
+    return marks, [(letter, what) for what, letter in letters.items()]
+
+
+def _room(level: Level, number: int, room: Room) -> list[str]:
+    own = room.floor_tiles()
+    here = [e for e in level.entities if (e.x, e.y) in own]
+    creatures = Counter(
+        e.entity_id for e in here if e.entity_type == "creature")
+    treasure = [
+        f"{{gold: {e.extra.get('gold_dice', '1d6')}}}"
+        if e.entity_id == "gold" else e.entity_id
+        for e in here if e.entity_type == "item"]
+    fields = []
+    if room.floor:
+        fields.append(f"floor: {room.floor}")
+    if creatures:
+        fields.append("creatures: [" + ", ".join(
+            f"{c} x{n}" if n > 1 else c
+            for c, n in creatures.items()) + "]")
+    if treasure:
+        fields.append("treasure: [" + ", ".join(treasure) + "]")
+    if not fields:
+        return []
+    return [f"  {number}:"] + [f"    {f}" for f in fields]
+
+
+def _locked(level: Level, numbered: list[tuple[int, Room]]) -> list[str]:
+    """Locked doors cannot be told on the plan; say how many there are."""
+    count = sum(t.feature == "door_locked" for t in level.iter_tiles())
+    if not count:
+        return []
+    return [f"# {count} doors were locked. To lock one, under \"doors\":",
+            "#   1-2: {state: locked}"]
