@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import random
 
+from nhc.dungeon.furnish import furnish_level
 from nhc.dungeon.generator import GenerationParams
 from nhc.dungeon.generators.bsp import BSPGenerator
 from nhc.dungeon.generators.cellular import CellularGenerator
@@ -72,6 +73,8 @@ def generate_level(params: GenerationParams) -> Level:
     _roll_room_dressing(level, dressing_rng)
     apply_terrain(level, rng)
     populate_level(level, rng=rng)
+    # Last, around what is already placed; draws from its own rng.
+    furnish_level(level, seed)
     return level
 
 

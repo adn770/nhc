@@ -1,13 +1,13 @@
 {
   "op_counts": {
-    "FixtureOp": 5,
+    "FixtureOp": 33,
     "HatchOp": 1,
-    "PaintOp": 1,
+    "PaintOp": 12,
     "ShadowOp": 7,
-    "StampOp": 2,
+    "StampOp": 13,
     "StrokeOp": 1
   },
-  "region_count": 9,
-  "region_polygon_rings": 4,
-  "region_polygon_vertices": 1023
+  "region_count": 20,
+  "region_polygon_rings": 6,
+  "region_polygon_vertices": 1592
 }

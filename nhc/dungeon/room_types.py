@@ -7,6 +7,7 @@ trap_room, shop) and paints its interior with appropriate contents.
 
 from __future__ import annotations
 
+import copy
 import logging
 import random
 from collections import Counter
@@ -270,22 +271,36 @@ def _paint_room(
     level: Level, room, room_type: str, rng: random.Random,
 ) -> None:
     """Paint a specialized room's interior."""
-    painters = {
-        "treasury": _paint_treasury,
-        "armory": _paint_armory,
-        "library": _paint_library,
-        "crypt": _paint_crypt,
-        "shrine": _paint_shrine,
-        "garden": _paint_garden,
-        "trap_room": _paint_trap_room,
-        "zoo": _paint_zoo,
-        "nest": _paint_nest,
-        "shop": _paint_shop,
-        "temple": _paint_temple,
-    }
-    painter = painters.get(room_type)
+    painter = ROOM_PAINTERS.get(room_type)
     if painter:
         painter(level, room, rng)
+
+
+def dress_room(
+    level: Level, room: Room, room_type: str, rng: random.Random,
+) -> None:
+    """Paint one chosen room, around what is already there.
+
+    The painters pick their own squares and may replace tiles (a
+    shrine floods its centre). Here the squares that hold something,
+    and the stairs, keep what they had.
+    """
+    held = {(e.x, e.y) for e in level.entities} | {
+        (d.x, d.y) for d in level.decor}
+    squares = room.floor_tiles()
+    before = {}
+    for x, y in squares:
+        tile = level.tile_at(x, y)
+        if (x, y) in held or tile.feature:
+            before[x, y] = copy.copy(tile)
+    count = len(level.entities)
+    _paint_room(level, room, room_type, rng)
+    for (x, y), tile in before.items():
+        level.set_tile(x, y, tile)
+    level.entities[count:] = [
+        e for e in level.entities[count:] if (e.x, e.y) not in before]
+    if room_type not in room.tags:
+        room.tags.append(room_type)
 
 
 def _random_floor(room: Room, rng: random.Random) -> tuple[int, int]:
@@ -308,7 +323,7 @@ def _paint_treasury(level: Level, room: Room, rng: random.Random) -> None:
         x, y = _random_floor(room, rng)
         level.entities.append(EntityPlacement(
             entity_type="item", entity_id="gold",
-            x=x, y=y, extra={"dice": "4d6"},
+            x=x, y=y, extra={"gold_dice": "4d6"},
         ))
     for _ in range(rng.randint(1, 2)):
         x, y = _random_floor(room, rng)
@@ -366,7 +381,7 @@ def _paint_crypt(level: Level, room: Room, rng: random.Random) -> None:
     x, y = _random_floor(room, rng)
     level.entities.append(EntityPlacement(
         entity_type="item", entity_id="gold", x=x, y=y,
-        extra={"dice": "3d6"},
+        extra={"gold_dice": "3d6"},
     ))
 
 
@@ -620,7 +635,7 @@ def _paint_lair_room(
     for (x, y) in remaining[:gold_count]:
         level.entities.append(EntityPlacement(
             entity_type="item", entity_id="gold",
-            x=x, y=y, extra={"dice": "3d6"},
+            x=x, y=y, extra={"gold_dice": "3d6"},
         ))
 
     food_count = rng.randint(1, 3)
@@ -724,3 +739,20 @@ def _paint_nest(level: Level, room: Room, rng: random.Random) -> None:
             entity_type="creature", entity_id=species,
             x=x, y=y,
         ))
+
+
+# What each special room type stamps. Public: an authored room may ask
+# for any of these by name (see ``dress_room``).
+ROOM_PAINTERS = {
+    "treasury": _paint_treasury,
+    "armory": _paint_armory,
+    "library": _paint_library,
+    "crypt": _paint_crypt,
+    "shrine": _paint_shrine,
+    "garden": _paint_garden,
+    "trap_room": _paint_trap_room,
+    "zoo": _paint_zoo,
+    "nest": _paint_nest,
+    "shop": _paint_shop,
+    "temple": _paint_temple,
+}
