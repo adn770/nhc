@@ -17,6 +17,7 @@ import random
 
 from nhc.dungeon.model import Level, SurfaceType, Terrain
 from nhc.hexcrawl.model import HexFeatureType, MinorFeatureType
+from nhc.sites._scenery import mushroom_ring, scatter_wild
 from nhc.sites._types import SITE_TIER_DIMS, SiteTier
 from nhc.sites._site import Site
 
@@ -47,6 +48,10 @@ def assemble_clearing(
         tile.terrain = Terrain.FLOOR
         tile.feature = tag
         tile.surface_type = SurfaceType.FIELD
+
+    if tag == "mushrooms":
+        mushroom_ring(surface, site_id, (fx, fy))
+    scatter_wild(surface, site_id)
 
     return Site(
         id=site_id,

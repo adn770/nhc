@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import random
 
-from nhc.dungeon.model import Level, SurfaceType, Terrain
+from nhc.dungeon.model import Decor, Level, SurfaceType, Terrain
 from nhc.hexcrawl.model import HexFeatureType, MinorFeatureType
 from nhc.sites._types import SITE_TIER_DIMS, SiteTier
 from nhc.sites._site import Site
@@ -59,6 +59,8 @@ def assemble_graveyard(
         tile.terrain = Terrain.FLOOR
         tile.feature = "tomb_entrance"
         tile.surface_type = SurfaceType.FIELD
+
+    _lay_graves(surface, site_id, (fx, fy))
 
     return Site(
         id=site_id,
@@ -125,3 +127,22 @@ def _pick_feature_tile(
     jx = rng.randint(-1, 1)
     jy = rng.randint(-1, 1)
     return (cx + jx, cy + jy)
+
+
+def _lay_graves(
+    surface: Level, site_id: str, tomb: tuple[int, int],
+) -> None:
+    """Rows of gravestones, with the path from the entry left clear.
+
+    Draws from an rng of its own, so that the scenery moves nothing
+    else that the caller's rng decides.
+    """
+    rng = random.Random(f"{site_id}:graves")
+    path = surface.width // 2
+    for y in range(2, surface.height - 2, 3):
+        for x in range(2, surface.width - 2, 2):
+            near_tomb = abs(x - tomb[0]) <= 2 and abs(y - tomb[1]) <= 2
+            if abs(x - path) <= 1 or near_tomb or rng.random() < 0.22:
+                continue
+            thing = "grave-cross" if rng.random() < 0.35 else "gravestone"
+            surface.decor.append(Decor(thing, x, y))

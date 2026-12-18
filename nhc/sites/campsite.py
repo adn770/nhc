@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import random
 
-from nhc.dungeon.model import Level, SurfaceType, Terrain
+from nhc.dungeon.model import Decor, Level, SurfaceType, Terrain
 from nhc.hexcrawl.model import HexFeatureType, MinorFeatureType
+from nhc.sites._scenery import scatter_wild
 from nhc.sites._types import SITE_TIER_DIMS, SiteTier
 from nhc.sites._site import Site
 
@@ -39,6 +40,9 @@ def assemble_campsite(
         tile.terrain = Terrain.FLOOR
         tile.feature = "campfire"
         tile.surface_type = SurfaceType.FIELD
+
+    _pitch_camp(surface, site_id, (fx, fy))
+    scatter_wild(surface, site_id)
 
     return Site(
         id=site_id,
@@ -78,3 +82,28 @@ def _pick_feature_tile(
     jx = rng.randint(-1, 1)
     jy = rng.randint(-1, 1)
     return (cx + jx, cy + jy)
+
+
+def _pitch_camp(
+    surface: Level, site_id: str, fire: tuple[int, int],
+) -> None:
+    """Tents and logs around the fire, open towards the entry.
+
+    Draws from an rng of its own, so that the scenery moves nothing
+    else that the caller's rng decides.
+    """
+    rng = random.Random(f"{site_id}:camp")
+    fx, fy = fire
+    spots = [
+        Decor("tent", fx - 4, fy, facing="east", size=2.6),
+        Decor("tent", fx, fy - 4, facing="south", size=2.6),
+        Decor("tent", fx + 4, fy, facing="west", size=2.6),
+        Decor("logs", fx - 2, fy + 1, size=1.4),
+        Decor("stump", fx + 2, fy - 1),
+        Decor("crate", fx + 3, fy + 3),
+    ]
+    for decor in spots:
+        inside = (1 <= decor.x < surface.width - 1
+                  and 1 <= decor.y < surface.height - 1)
+        if inside and rng.random() < 0.8:
+            surface.decor.append(decor)
