@@ -60,6 +60,15 @@ def _make_stroke_op(
     return op
 
 
+def _room_walls(room: Any, seed: int) -> Any:
+    """Wall material of a room: its own, or the plain stroke."""
+    name = getattr(room, "walls", "")
+    if not name:
+        return wall_material_plain_stroke()
+    from nhc.rendering.surfaces import WALLS
+    return WALLS[name](seed + 0xBE71)
+
+
 def emit_strokes(builder: Any) -> list[OpEntryT]:
     """Walk builder.ctx + level + site to produce V5StrokeOp entries.
 
@@ -71,7 +80,7 @@ def emit_strokes(builder: Any) -> list[OpEntryT]:
     from nhc.dungeon.generators.cellular import CaveShape
     from nhc.dungeon.model import (
         CircleShape, CrossShape, HybridShape, LShape, OctagonShape,
-        PillShape, RectShape, TempleShape,
+        PillShape, PolygonShape, RectShape, TempleShape,
     )
     from nhc.rendering._cave_geometry import _cave_raw_exterior_coords
     from nhc.rendering._floor_layers import (
@@ -101,9 +110,9 @@ def emit_strokes(builder: Any) -> list[OpEntryT]:
         # 1. Rect rooms.
         if not suppress_room_walls:
             for room in level.rooms:
-                if not isinstance(room.shape, RectShape):
+                if not isinstance(room.shape, (RectShape, PolygonShape)):
                     continue
-                wm = wall_material_plain_stroke()
+                wm = _room_walls(room, ctx.seed)
                 cuts = (
                     cuts_for_room_doors(room, level)
                     + cuts_for_room_corridor_openings(room, level)
@@ -125,7 +134,7 @@ def emit_strokes(builder: Any) -> list[OpEntryT]:
                     PillShape, CrossShape, HybridShape,
                 )):
                     continue
-                wm = wall_material_plain_stroke()
+                wm = _room_walls(room, ctx.seed)
                 cuts = (
                     cuts_for_room_doors(room, level)
                     + cuts_for_doorless_openings(room, level)

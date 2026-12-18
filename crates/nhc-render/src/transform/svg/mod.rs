@@ -29,7 +29,7 @@ use crate::ir::{floor_ir_buffer_has_identifier, root_as_floor_ir};
 use crate::painter::SvgPainter;
 
 use super::png::{
-    dispatch_ops, draw_extras, resolve_layer_filter, RenderOptions, BARE_SKIP_OPS, BG_B, BG_G, BG_R,
+    background, render_ops, resolve_layer_filter, RenderOptions, BARE_SKIP_OPS,
 };
 
 // Cross-rasteriser parity helper — used by the test harness
@@ -117,11 +117,12 @@ pub fn floor_ir_to_svg_with(
     let ph = (svg_h * scale).max(0.0);
 
     let mut painter = SvgPainter::new();
-    dispatch_ops(&fir, layer_filter, skip_filter, &mut painter);
-    draw_extras(&fir, layer_filter, options, &mut painter);
+    render_ops(&fir, layer_filter, skip_filter, options, &mut painter);
     let (defs, body) = painter.into_parts();
 
-    Ok(assemble_envelope(pw, ph, padding, scale, &defs, &body))
+    Ok(assemble_envelope(
+        pw, ph, padding, scale, background(options), &defs, &body,
+    ))
 }
 
 
@@ -135,6 +136,7 @@ fn assemble_envelope(
     ph: f32,
     padding: f32,
     scale: f32,
+    paper: (u8, u8, u8),
     defs: &str,
     body: &str,
 ) -> String {
@@ -162,7 +164,7 @@ fn assemble_envelope(
     let _ = write!(
         out,
         "<rect width=\"100%\" height=\"100%\" fill=\"#{r:02X}{g:02X}{b:02X}\"/>",
-        r = BG_R, g = BG_G, b = BG_B,
+        r = paper.0, g = paper.1, b = paper.2,
     );
     let _ = write!(
         out,

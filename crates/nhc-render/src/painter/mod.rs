@@ -21,6 +21,7 @@
 
 pub mod canvas;
 pub mod families;
+pub mod ink;
 pub mod material;
 pub mod raster_ctx;
 pub mod skia;

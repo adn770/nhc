@@ -151,6 +151,8 @@ pub struct RenderOptions {
     /// Draw doors and openings on the walls. The browser paints its
     /// own door layer, so the game leaves this off.
     pub doors: bool,
+    /// Print in ink: black, white and grey, on white paper.
+    pub ink: bool,
 }
 
 /// [`floor_ir_to_png`] with [`RenderOptions`].
@@ -180,14 +182,14 @@ pub fn floor_ir_to_png_with(
     let mut pixmap = Pixmap::new(pw, ph)
         .ok_or(PngError::InvalidCanvas { width: pw, height: ph })?;
 
-    pixmap.fill(Color::from_rgba8(BG_R, BG_G, BG_B, 0xFF));
+    let (r, g, b) = background(options);
+    pixmap.fill(Color::from_rgba8(r, g, b, 0xFF));
 
     let transform = Transform::from_translate(padding, padding)
         .post_scale(scale, scale);
     let mut painter = SkiaPainter::with_transform(&mut pixmap, transform);
 
-    dispatch_ops(&fir, layer_filter, None, &mut painter);
-    draw_extras(&fir, layer_filter, options, &mut painter);
+    render_ops(&fir, layer_filter, None, options, &mut painter);
 
     drop(painter);
     pixmap
@@ -276,9 +278,33 @@ pub(crate) fn dispatch_ops(
     }
 }
 
+/// The paper: parchment in the game, white for ink.
+pub(crate) fn background(options: RenderOptions) -> (u8, u8, u8) {
+    if options.ink { (0xFF, 0xFF, 0xFF) } else { (BG_R, BG_G, BG_B) }
+}
+
+/// The whole floor: its ops, then what the options add, through the
+/// ink painter when asked.
+pub(crate) fn render_ops(
+    fir: &FloorIR<'_>,
+    layer_filter: Option<&'static [Op]>,
+    skip_filter: Option<&'static [Op]>,
+    options: RenderOptions,
+    painter: &mut dyn Painter,
+) {
+    if options.ink {
+        let mut ink = crate::painter::ink::InkPainter::new(painter);
+        dispatch_ops(fir, layer_filter, skip_filter, &mut ink);
+        draw_extras(fir, layer_filter, options, &mut ink);
+    } else {
+        dispatch_ops(fir, layer_filter, skip_filter, painter);
+        draw_extras(fir, layer_filter, options, painter);
+    }
+}
+
 /// The passes [`RenderOptions`] adds after the ops. A single-layer
 /// render shows that layer alone.
-pub(crate) fn draw_extras(
+fn draw_extras(
     fir: &FloorIR<'_>,
     layer_filter: Option<&'static [Op]>,
     options: RenderOptions,

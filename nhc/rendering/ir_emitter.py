@@ -19,7 +19,7 @@ import flatbuffers
 from nhc.dungeon.generators.cellular import CaveShape
 from nhc.dungeon.model import (
     CircleShape, CrossShape, HybridShape, LShape, OctagonShape,
-    PillShape, RectShape, TempleShape,
+    PillShape, PolygonShape, RectShape, TempleShape,
 )
 from nhc.rendering._cave_geometry import (
     _build_cave_wall_geometry, _trace_cave_boundary_coords,
@@ -482,6 +482,13 @@ def _room_region_data(
     if isinstance(shape, RectShape):
         return bbox, "rect", None
 
+    if isinstance(shape, PolygonShape):
+        from nhc.rendering._floor_layers import _terrain_cluster_coords
+        coords = _terrain_cluster_coords(room.floor_tiles())
+        return (
+            [(float(x), float(y)) for x, y in coords], "polygon", None,
+        )
+
     # Phase 1.23b — HybridShape Region carries the tessellated
     # polyline outline (matches what ``outline_from_hybrid`` ships
     # to the FloorOp / ExteriorWallOp). The legacy
@@ -903,6 +910,67 @@ def _collect_building_footprint_mask(
 # ── Stages ──────────────────────────────────────────────────────
 
 
+def _rounded(geom: Any) -> Any:
+    """A tile union with flowing edges: steps straightened, then corners
+    cut again and again (Chaikin)."""
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+
+    def smooth(ring: Any) -> list[tuple[float, float]]:
+        points = list(ring.simplify(CELL * 0.75).coords)[:-1]
+        if len(points) < 4:
+            points = list(ring.coords)[:-1]
+        for _ in range(3):
+            points = [
+                (a[0] * (1 - t) + b[0] * t, a[1] * (1 - t) + b[1] * t)
+                for a, b in zip(points, points[1:] + points[:1])
+                for t in (0.25, 0.75)]
+        return points
+
+    return unary_union([
+        Polygon(smooth(part.exterior),
+                [smooth(hole) for hole in part.interiors]).buffer(0)
+        for part in getattr(geom, "geoms", [geom])])
+
+
+def _cave_pools(ctx: Any, terrain: Any) -> list[Any]:
+    """Shapely polygons of the pools of ``terrain`` inside a cave.
+
+    Tile unions with their steps smoothed into a shoreline, reaching
+    the winding wall and cut by it.
+    """
+    from shapely.geometry import box
+    from shapely.ops import unary_union
+
+    from nhc.rendering._floor_layers import _collect_predicate_components
+    wall = ctx.cave_wall_poly
+    cave = ctx.cave_tiles
+    if wall is None or wall.is_empty:
+        return []
+    components = _collect_predicate_components(
+        ctx.level,
+        lambda lv, x, y: (x, y) in cave
+        and lv.tile_at(x, y).terrain is terrain,
+    )
+    pools: list[Any] = []
+    for cluster in components:
+        # There is no shore where the pool meets rock: the squares of
+        # rock around it count as water here, and the wall cuts them.
+        rock = {
+            (x + i, y + j) for x, y in cluster
+            for i in (-1, 0, 1) for j in (-1, 0, 1)
+            if (x + i, y + j) not in cave}
+        water = unary_union([
+            box(x * CELL, y * CELL, (x + 1) * CELL, (y + 1) * CELL)
+            for x, y in cluster | rock])
+        pool = _rounded(water).intersection(wall)
+        for part in getattr(pool, "geoms", [pool]):
+            if (part.geom_type == "Polygon"
+                    and part.area > CELL * CELL / 4):
+                pools.append(part)
+    return pools
+
+
 def emit_regions(builder: FloorIRBuilder) -> None:
     """Register polygon regions ops reference by id.
 
@@ -1014,6 +1082,15 @@ def emit_regions(builder: FloorIRBuilder) -> None:
         systems = _collect_terrain_systems(
             ctx.level, terrain_kind, exclude=cave_tiles,
         )
+        # Pools inside a cavern: rounded shores, cut by its wall.
+        if cave_tiles and terrain_kind is not Terrain.GRASS:
+            pools = _cave_pools(ctx, terrain_kind)
+            for j, pool in enumerate(pools):
+                builder.add_region(
+                    id=f"{region_prefix}.{len(systems) + j}",
+                    polygon=_shapely_to_polygon(pool),
+                    shape_tag=region_prefix,
+                )
         for i, cluster in enumerate(systems):
             coords = _terrain_cluster_coords(cluster)
             if not coords or len(coords) < 4:

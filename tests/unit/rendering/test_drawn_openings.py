@@ -115,3 +115,19 @@ def test_secret_doors_stay_hidden_unless_revealed():
                    reveal_secrets=True)
     assert sum(hidden.getpixel(_WALL)) < 600, "a wall, for players"
     assert _changed(hidden, shown)
+
+
+def test_a_door_between_two_rooms_hangs_on_one_wall():
+    level = Level.create_empty("t", "t", 1, 16, 9)
+    level.rooms = [Room(id="1", rect=Rect(2, 2, 5, 5)),
+                   Room(id="2", rect=Rect(8, 2, 5, 5))]
+    for room in level.rooms:
+        for x, y in room.floor_tiles():
+            level.set_tile(x, y, Tile(Terrain.FLOOR))
+    level.set_tile(7, 4, Tile(
+        Terrain.FLOOR, surface_type=SurfaceType.CORRIDOR,
+        feature="door_closed", door_side="west"))
+    image = _image(level, doors=True)
+    y = PADDING + 4 * CELL + CELL // 2
+    assert image.getpixel((PADDING + 7 * CELL, y)) != (255, 255, 255)
+    assert image.getpixel((PADDING + 8 * CELL, y)) == (255, 255, 255)

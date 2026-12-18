@@ -308,6 +308,23 @@ class PillShape(RoomShape):
         return [(cx, rect.y - 1), (cx, rect.y2)]
 
 
+class PolygonShape(RoomShape):
+    """Any connected set of tiles, with straight walls around it.
+
+    For authored rooms that are none of the regular shapes. A
+    ``CaveShape`` holds tiles the same way and is drawn with the
+    winding outline of a cavern.
+    """
+
+    type_name = "polygon"
+
+    def __init__(self, tiles: set[tuple[int, int]]) -> None:
+        self._tiles = frozenset(tiles)
+
+    def floor_tiles(self, rect: Rect) -> set[tuple[int, int]]:
+        return set(self._tiles)
+
+
 class CrossShape(RoomShape):
     """Cross-shaped room — a + shape with both symmetry axes.
 
@@ -722,6 +739,11 @@ class Room:
     description: str = ""
     connections: list[str] = field(default_factory=list)
     dressing: dict[str, str] = field(default_factory=dict)
+    # What the room is made of, by the names of rendering/surfaces.py.
+    # Empty (and ``None`` for wear) leaves it to the renderer.
+    floor: str = ""
+    walls: str = ""
+    wear: tuple[str, ...] | None = None
 
     def floor_tiles(self) -> set[tuple[int, int]]:
         """Return the set of (x, y) tiles belonging to this room."""
@@ -793,6 +815,9 @@ class LevelMetadata:
     # the global default (Stone Ashlar Staggered) for any other
     # caller that taps ``SurfaceType.PAVEMENT``.
     pavement_material: tuple[int, int, int] | None = None
+    # What lies about the floor: "" leaves it to the theme; "stones"
+    # keeps the pebbles but no bones or webs; "none" is swept clean.
+    litter: str = ""
 
 
 # ─── Interior edge-wall primitive ─────────────────────────────

@@ -57,14 +57,15 @@ fn perlin2(x: f64, y: f64, base: i32) -> f64 {
 /// uses this to gate per-primitive 5.2 / 5.3 / 5.4 commits one
 /// layer at a time.
 #[pyfunction]
-#[pyo3(signature = (ir_bytes, scale = 1.0, layer = None, *, doors = false))]
+#[pyo3(signature = (ir_bytes, scale = 1.0, layer = None, *, doors = false, ink = false))]
 fn ir_to_png(
     ir_bytes: &[u8],
     scale: f32,
     layer: Option<&str>,
     doors: bool,
+    ink: bool,
 ) -> PyResult<Vec<u8>> {
-    let options = transform_png::RenderOptions { doors };
+    let options = transform_png::RenderOptions { doors, ink };
     transform_png::floor_ir_to_png_with(ir_bytes, scale, layer, options)
         .map_err(|e| PyValueError::new_err(e.to_string()))
 }
@@ -98,7 +99,7 @@ fn svg_to_png(svg: &str) -> PyResult<Vec<u8>> {
 /// 2.19, so this is the only SVG entry point on the wire.
 #[pyfunction]
 #[pyo3(signature = (
-    ir_bytes, scale = 1.0, layer = None, bare = false, *, doors = false,
+    ir_bytes, scale = 1.0, layer = None, bare = false, *, doors = false, ink = false,
 ))]
 fn ir_to_svg(
     ir_bytes: &[u8],
@@ -106,8 +107,9 @@ fn ir_to_svg(
     layer: Option<&str>,
     bare: bool,
     doors: bool,
+    ink: bool,
 ) -> PyResult<String> {
-    let options = transform_png::RenderOptions { doors };
+    let options = transform_png::RenderOptions { doors, ink };
     transform_svg::floor_ir_to_svg_with(
         ir_bytes, scale, layer, bare, options,
     )

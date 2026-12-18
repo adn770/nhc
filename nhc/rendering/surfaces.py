@@ -1,0 +1,106 @@
+"""Names for floors, walls and wear, and the materials behind them.
+
+Rooms say what they are made of by name (``Room.floor``, ``Room.walls``,
+``Room.wear``); this module turns the names into IR materials and
+decorator bits.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Callable
+
+from nhc.rendering.emit import materials as m
+from nhc.rendering.ir._fb.MaterialFamily import MaterialFamily
+
+
+def _stone(style: int, sub: int = 0) -> Callable[[int], Any]:
+    return lambda seed: m.material_stone(
+        style=style, sub_pattern=sub, seed=seed)
+
+
+def _wood(species: int, layout: int = m.WOOD_PLANK,
+          tone: int = m.WOOD_MEDIUM) -> Callable[[int], Any]:
+    return lambda seed: m.material_wood(
+        species=species, layout=layout, tone=tone, seed=seed)
+
+
+def _earth(style: int) -> Callable[[int], Any]:
+    return lambda seed: m.material_earth(style=style, seed=seed)
+
+
+# Every floor takes the seed its pattern is drawn with.
+FLOORS: dict[str, Callable[[int], Any]] = {
+    "plain": lambda seed: m.material_plain(seed=0),
+    "cobblestone": _stone(m.STONE_COBBLESTONE, m.STONE_COBBLE_RUBBLE),
+    "setts": _stone(m.STONE_COBBLESTONE, m.STONE_COBBLE_HERRINGBONE),
+    "mosaic": _stone(m.STONE_COBBLESTONE, m.STONE_COBBLE_MOSAIC),
+    "brick": _stone(m.STONE_BRICK, m.STONE_BRICK_RUNNING_BOND),
+    "flagstone": _stone(m.STONE_FLAGSTONE),
+    "opus-romano": _stone(m.STONE_OPUS_ROMANO),
+    "fieldstone": _stone(m.STONE_FIELDSTONE),
+    "pinwheel": _stone(m.STONE_PINWHEEL),
+    "hopscotch": _stone(m.STONE_HOPSCOTCH),
+    "crazy-paving": _stone(m.STONE_CRAZY_PAVING),
+    "ashlar": _stone(m.STONE_ASHLAR, m.STONE_ASHLAR_STAGGERED_JOINT),
+    "opus-reticulatum": _stone(m.STONE_OPUS_RETICULATUM),
+    "opus-spicatum": _stone(m.STONE_OPUS_SPICATUM),
+    "oak": _wood(m.WOOD_OAK),
+    "pine": _wood(m.WOOD_PINE, tone=m.WOOD_LIGHT),
+    "walnut": _wood(m.WOOD_WALNUT, tone=m.WOOD_DARK),
+    "weathered-wood": _wood(m.WOOD_WEATHERED, tone=m.WOOD_AGED),
+    "parquet": _wood(m.WOOD_OAK, m.WOOD_PARQUET),
+    "herringbone": _wood(m.WOOD_OAK, m.WOOD_HERRINGBONE),
+    "dirt": _earth(m.EARTH_DIRT),
+    "grass": _earth(m.EARTH_GRASS),
+    "sand": _earth(m.EARTH_SAND),
+    "mud": _earth(m.EARTH_MUD),
+    "snow": _earth(m.EARTH_SNOW),
+    "gravel": _earth(m.EARTH_GRAVEL),
+    "crops": _earth(m.EARTH_CROP_FIELD),
+}
+
+WALLS: dict[str, Callable[[int], Any]] = {
+    "plain": lambda seed: m.wall_material_plain_stroke(),
+    "stone": lambda seed: m.wall_material_masonry(
+        family=MaterialFamily.Stone, style=m.STONE_ASHLAR, seed=seed),
+    "brick": lambda seed: m.wall_material_masonry(
+        family=MaterialFamily.Stone, style=m.STONE_BRICK, seed=seed),
+    "drystone": lambda seed: m.wall_material_drystone(seed=seed),
+    "adobe": lambda seed: m.wall_material_adobe(seed=seed),
+    "iron": lambda seed: m.wall_material_iron(seed=seed),
+}
+
+# Decorator bits (``emit/stamp.py``), by name.
+WEAR: dict[str, int] = {
+    name: 1 << bit for bit, name in enumerate((
+        "grid", "cracks", "scratches", "ripples", "lava-cracks", "moss",
+        "blood", "ash", "puddles", "frost", "mold", "leaves", "snow",
+        "sand", "pollen", "stains", "inscriptions", "footprints",
+    ))
+}
+
+
+def wear_mask(room: Any) -> int:
+    """Decorator bits of a room.
+
+    Left to itself a plain floor has the broken grid with its cracks
+    and scratches; a paved or boarded one draws its own joints, so it
+    keeps only the cracks and scratches.
+    """
+    wear = getattr(room, "wear", None)
+    if wear is None:
+        plain = getattr(room, "floor", "") in ("", "plain")
+        wear = (("grid", "cracks", "scratches") if plain
+                else ("cracks", "scratches"))
+    mask = 0
+    for name in wear:
+        mask |= WEAR[name]
+    return mask
+
+
+def has_finishes(level: Any) -> bool:
+    """True when some room of the level says what it is made of."""
+    return any(
+        getattr(r, "floor", "") or getattr(r, "wear", None) is not None
+        for r in level.rooms
+    )

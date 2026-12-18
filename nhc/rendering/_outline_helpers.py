@@ -420,6 +420,34 @@ DOOR_STYLES: dict[str, int] = {
 }
 
 
+_SIDE_DELTA: dict[str, tuple[int, int]] = {
+    "north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0),
+}
+
+
+def _hangs_on_another_room(
+    level: Level, x: int, y: int, floor: set[tuple[int, int]],
+) -> bool:
+    """True when the door at ``(x, y)`` is the door of another room.
+
+    The square of a door between two rooms touches both. The door hangs
+    on one edge (``door_side``); for the other room that square is just
+    the end of a passage, an opening.
+    """
+    delta = _SIDE_DELTA.get(
+        getattr(level.tile_at(x, y), "door_side", ""))
+    if delta is None:
+        return False
+    beyond = (x + delta[0], y + delta[1])
+    tile = level.tile_at(*beyond)
+    return (
+        tile is not None and beyond not in floor
+        and tile.terrain is Terrain.FLOOR
+        and tile.surface_type is not SurfaceType.CORRIDOR
+        and tile.feature not in _DOOR_FEATURES
+    )
+
+
 def _cut_style_for_door(tile: Any) -> int:
     """Pick the CutStyle of a door tile.
 
@@ -479,7 +507,10 @@ def cuts_for_room_doors(
             cut = CutT()
             cut.start = _vec2(*start)
             cut.end = _vec2(*end)
-            cut.style = _cut_style_for_door(tile)
+            cut.style = (
+                CutStyle.None_
+                if _hangs_on_another_room(level, nx, ny, floor)
+                else _cut_style_for_door(tile))
             cuts.append(cut)
 
     return cuts

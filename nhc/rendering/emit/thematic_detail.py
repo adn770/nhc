@@ -109,6 +109,11 @@ def _candidates_with_wall_corners(level: Any) -> tuple[
     return thematic_payload, detail_payload
 
 
+def _litter(level: Any) -> str:
+    """What the level says lies about: see ``LevelMetadata.litter``."""
+    return getattr(getattr(level, "metadata", None), "litter", "")
+
+
 def _decor_squares(level: Any) -> set[tuple[int, int]]:
     """Squares with a thing on them: no bones or stones on top."""
     return {(d.x, d.y) for d in getattr(level, "decor", None) or []}
@@ -128,6 +133,8 @@ def emit_thematic_details(builder: Any) -> list[OpEntryT]:
     ctx = builder.ctx
     level = ctx.level
     if getattr(ctx, "interior_finish", "") == "wood":
+        return []
+    if _litter(level) in ("none", "stones"):
         return []
     if getattr(level, "_tiles", None) is None:
         return []
@@ -179,6 +186,8 @@ def emit_loose_stones(builder: Any) -> list[OpEntryT]:
     ctx = builder.ctx
     level = ctx.level
     if getattr(ctx, "interior_finish", "") == "wood":
+        return []
+    if _litter(level) == "none":
         return []
     if getattr(level, "_tiles", None) is None:
         return []

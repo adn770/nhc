@@ -12,7 +12,7 @@ from shapely.ops import unary_union
 from nhc.dungeon.generators.cellular import CaveShape
 from nhc.dungeon.model import (
     CircleShape, CrossShape, HybridShape, Level, LShape,
-    OctagonShape, PillShape, RectShape, TempleShape,
+    OctagonShape, PillShape, PolygonShape, RectShape, TempleShape,
 )
 from nhc.rendering._ir_helpers import CELL
 
@@ -51,6 +51,10 @@ def _room_shapely_polygon(room) -> Polygon | None:
             (px, py), (px + pw, py),
             (px + pw, py + ph), (px, py + ph),
         ])
+
+    if isinstance(shape, PolygonShape):
+        from nhc.rendering._floor_layers import _terrain_cluster_geom
+        return _terrain_cluster_geom(room.floor_tiles())
 
     if isinstance(shape, LShape):
         notch = shape._notch_rect(r)

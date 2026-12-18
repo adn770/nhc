@@ -106,6 +106,19 @@ def emit_stamps(builder: Any) -> list[OpEntryT]:
     region_ref = _dungeon_region_ref(ctx)
     has_corridor = _corridor_region_exists(builder)
 
+    # Rooms with finishes of their own are stamped one by one; the
+    # level-wide stamps below then cover the corridors alone.
+    from nhc.rendering.surfaces import has_finishes, wear_mask
+    by_room = ctx.floor_kind == "dungeon" and has_finishes(level)
+    if by_room:
+        region_ref = ""
+        for room in level.rooms:
+            mask = wear_mask(room)
+            if mask:
+                result.append(_wrap(_make_stamp_op(
+                    region_ref=room.id, mask=mask, seed=ctx.seed + 99,
+                )))
+
     # GridLines — emitted whenever any non-VOID tile exists. The
     # ``dungeon`` region polygon covers room interiors only;
     # corridors are a separate multi-ring region (see

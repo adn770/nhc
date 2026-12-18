@@ -75,9 +75,10 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
     from nhc.dungeon.generators.cellular import CaveShape
     from nhc.dungeon.model import (
         CircleShape, CrossShape, HybridShape, LShape, OctagonShape,
-        PillShape, RectShape, TempleShape,
+        PillShape, PolygonShape, RectShape, TempleShape,
     )
     from nhc.dungeon.model import Terrain
+    from nhc.rendering.surfaces import FLOORS
     from nhc.rendering._floor_layers import (
         _collect_cave_systems, _collect_corridor_components,
         _collect_corridor_tiles,
@@ -146,11 +147,13 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
         if not isinstance(shape, (
             RectShape, OctagonShape, LShape, TempleShape,
             CircleShape, PillShape, CrossShape, HybridShape,
+            PolygonShape,
         )):
             continue
         result.append(_wrap(_make_paint_op(
             region_ref=room.id,
-            material=material_plain(seed=0),
+            material=FLOORS[getattr(room, "floor", "") or "plain"](
+                ctx.seed + 333 + idx),
         )))
 
     # 3. Terrain regions — water / lava / chasm / grass clusters
