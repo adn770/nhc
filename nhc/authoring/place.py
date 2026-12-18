@@ -1,0 +1,499 @@
+"""The checked model of a place file.
+
+:func:`parse_place` turns text into :class:`Place`, or raises
+:class:`PlaceError` with everything it found wrong. Checks that need
+the squares (does the thing fit, does the door exist) are the
+compiler's.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from nhc.authoring.plan import MARKS, Plan, parse_plan
+from nhc.authoring.problems import PlaceError, Problem
+from nhc.authoring.source import Map, Seq, Text, read
+from nhc.dungeon.furnish import FURNISHINGS
+from nhc.dungeon.placing import (
+    SIDES, Phrase, PlacingError, find_thing, parse_phrase,
+)
+from nhc.rendering._outline_helpers import DOOR_STYLES
+from nhc.rendering.surfaces import FLOORS, WALLS, WEAR
+from nhc.utils.words import did_you_mean
+
+LANGUAGES = ("ca", "en", "es")
+DOOR_STATES = ("open", "closed", "locked", "secret")
+SHAPES = (
+    "rect", "circle", "octagon", "cross", "pill", "polygon",
+    "l_shape_nw", "l_shape_ne", "l_shape_sw", "l_shape_se",
+    "temple_n", "temple_s", "temple_e", "temple_w",
+)
+
+
+class Words(dict):
+    """A text in one or more languages."""
+
+    def in_language(self, lang: str = "ca") -> str:
+        for key in (lang, "", "en", "ca", "es"):
+            if key in self:
+                return self[key]
+        return ""
+
+
+@dataclass
+class ThingSpec:
+    phrase: Phrase
+    line: int = 0
+    hidden: bool = False
+
+
+@dataclass
+class MarkSpec:
+    thing: str
+    facing: str = ""
+    size: float = 1.0
+    hidden: bool = False
+
+
+@dataclass
+class CreatureSpec:
+    id: str
+    count: int = 1
+    like: str = ""
+    line: int = 0
+    notes: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
+class TreasureSpec:
+    kind: str                   # gold, silver, copper, or item
+    id: str = ""
+    amount: str = ""
+    hidden: bool = False
+    line: int = 0
+    notes: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
+class DoorSpec:
+    style: str = ""
+    state: str = ""
+    look: Words = field(default_factory=Words)
+    line: int = 0
+
+
+@dataclass
+class RoomSpec:
+    id: str
+    line: int = 0
+    name: Words = field(default_factory=Words)
+    read: Words = field(default_factory=Words)
+    secret: Words = field(default_factory=Words)
+    floor: str = ""
+    walls: str = ""
+    wear: tuple[str, ...] | None = None
+    shape: str = ""
+    dress: tuple[str, ...] = ()
+    things: list[ThingSpec] = field(default_factory=list)
+    creatures: list[CreatureSpec] = field(default_factory=list)
+    treasure: list[TreasureSpec] = field(default_factory=list)
+    tags: list[str] = field(default_factory=list)
+    light: str = ""
+
+
+@dataclass
+class LevelSpec:
+    id: str
+    plan: Plan
+    name: Words = field(default_factory=Words)
+    theme: str = "dungeon"
+    litter: str = "stones"      # bones and webs only when asked for
+    floor: str = ""
+    walls: str = ""             # "cave" winds like a cavern
+    wear: tuple[str, ...] | None = None
+    marks: dict[str, MarkSpec] = field(default_factory=dict)
+    rooms: dict[str, RoomSpec] = field(default_factory=dict)
+    doors: dict[tuple[str, str], DoorSpec] = field(default_factory=dict)
+    default_door: DoorSpec = field(default_factory=DoorSpec)
+    links: dict[str, str] = field(default_factory=dict)
+    line: int = 0
+
+
+@dataclass
+class Place:
+    id: str
+    name: Words = field(default_factory=Words)
+    seed: int = 0
+    levels: dict[str, LevelSpec] = field(default_factory=dict)
+    source: str = ""
+    warnings: list[Problem] = field(default_factory=list)
+
+
+class _Reader:
+    """Pulls typed values out of the file, gathering problems."""
+
+    def __init__(self) -> None:
+        self.problems: list[Problem] = []
+
+    def wrong(self, at: Any, message: str, warning: bool = False) -> None:
+        self.problems.append(Problem(
+            getattr(at, "line", 0), getattr(at, "column", 0), message,
+            warning))
+
+    def keys(self, data: Any, known: Iterable[str], what: str) -> Map:
+        if not isinstance(data, Map):
+            self.wrong(data, f"{what} is a list of keys")
+            return Map()
+        known = list(known)
+        for key in data:
+            if key not in known:
+                self.wrong(key, f'{what} has no "{key}"'
+                           f"{did_you_mean(key, known)}")
+        return data
+
+    def text(self, value: Any, what: str) -> Text:
+        if isinstance(value, Text):
+            return value
+        self.wrong(value, f"{what} is a word or a text")
+        return Text("")
+
+    def one_of(self, value: Any, known: Iterable[str], what: str) -> str:
+        word = self.text(value, what)
+        known = list(known)
+        if word and word not in known:
+            self.wrong(word, f'no {what} is called "{word}"'
+                       f"{did_you_mean(word, known)}")
+            return ""
+        return str(word)
+
+    def number(self, value: Any, what: str, least: int = 0) -> int:
+        word = self.text(value, what)
+        if not re.fullmatch(r"\d+", word) or int(word) < least:
+            self.wrong(word, f"{what} is a number"
+                       + (f" from {least} up" if least else ""))
+            return least
+        return int(word)
+
+    def yes(self, value: Any, what: str) -> bool:
+        word = self.text(value, what).lower()
+        if word not in ("true", "false", "yes", "no"):
+            self.wrong(value, f"{what} is yes or no")
+        return word in ("true", "yes")
+
+    def words(self, value: Any, what: str) -> Words:
+        """A plain text, or ``{ca: ..., en: ...}``."""
+        if value is None:
+            return Words()
+        if isinstance(value, Text):
+            return Words({"": str(value)})
+        data = self.keys(value, LANGUAGES, what)
+        return Words({str(k): str(self.text(v, what))
+                      for k, v in data.items()})
+
+    def listed(self, value: Any) -> list[Any]:
+        if value is None:
+            return []
+        return list(value) if isinstance(value, Seq) else [value]
+
+    def wear(self, value: Any) -> tuple[str, ...]:
+        if isinstance(value, Text) and value == "none":
+            return ()
+        names = (self.one_of(v, WEAR, "wear") for v in self.listed(value))
+        return tuple(n for n in names if n)
+
+
+_SURFACES = ("floor", "walls", "wear")
+LITTER = ("none", "stones", "bones")
+_LEVEL_KEYS = ("plan", "name", "theme", "litter", *_SURFACES, "marks", "rooms",
+               "doors", "links")
+_ROOM_KEYS = ("name", "read", "secret", *_SURFACES, "shape", "dress",
+              "things", "creatures", "treasure", "tags", "light")
+# Read and accepted, for the day the game plays them.
+_CREATURE_NOTES = ("state", "wakes", "wants", "name", "secret")
+_LATER = {"building", "site", "region"}
+
+
+def load_place(path: str | Path) -> Place:
+    path = Path(path)
+    return parse_place(path.read_text(encoding="utf-8"), str(path))
+
+
+def parse_place(text: str, source: str = "") -> Place:
+    data = read(text, source)
+    r = _Reader()
+    for key in data:
+        if key in _LATER:
+            r.wrong(key, f'"{key}" is planned but not built yet')
+    r.keys(data, ("place", "name", "seed", "levels", *_LEVEL_KEYS, *_LATER),
+           "a place")
+    if "place" not in data:
+        r.wrong(data, 'a place needs its id: "place: some-name"')
+    place_id = str(data.get("place") or "")
+    if place_id and not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", place_id):
+        r.wrong(data["place"], "a place's id is lower-case words joined "
+                "with hyphens")
+    seed = r.number(data["seed"], "the seed") if "seed" in data else 0
+    place = Place(place_id, r.words(data.get("name"), "a name"), seed,
+                  source=source)
+    if "levels" in data and "plan" in data:
+        r.wrong(data["plan"], "give a plan, or levels with a plan each")
+    if "levels" in data:
+        levels = data["levels"]
+        if not isinstance(levels, Map) or not levels:
+            r.wrong(levels, "levels are named, one under the other")
+            levels = Map()
+        for key, value in levels.items():
+            r.keys(value, _LEVEL_KEYS, "a level")
+            if isinstance(value, Map):
+                place.levels[str(key)] = _level(r, str(key), value, key.line)
+    elif "plan" in data:
+        level = _level(r, place_id, data, data.line)
+        place.levels[place_id] = level
+    elif not _LATER & set(data):
+        r.wrong(data, "a place needs a plan")
+    _check_links(r, place, data)
+    r.problems = list(dict.fromkeys(r.problems))
+    errors = [p for p in r.problems if not p.warning]
+    if errors:
+        raise PlaceError(sorted(
+            r.problems, key=lambda p: (p.line, p.column)), source)
+    place.warnings = r.problems
+    return place
+
+
+def _level(r: _Reader, level_id: str, data: Map, line: int) -> LevelSpec:
+    marks = _marks(r, data.get("marks"))
+    walls = ""
+    if "walls" in data:
+        walls = r.one_of(data["walls"], (*WALLS, "cave"), "wall")
+    if "plan" in data:
+        rows = r.text(data["plan"], "a plan")
+        plan = parse_plan(rows, line=rows.line, column=rows.column,
+                          cave=walls == "cave", things=set(marks))
+    else:
+        r.wrong(data, f'level "{level_id}" has no plan')
+        plan = Plan([])
+    r.problems.extend(plan.problems)
+    spec = LevelSpec(
+        level_id, plan, r.words(data.get("name"), "a name"),
+        walls=walls, marks=marks, line=line)
+    if "theme" in data:
+        spec.theme = str(r.text(data["theme"], "a theme"))
+    if "litter" in data:
+        spec.litter = r.one_of(data["litter"], LITTER, "litter")
+    if "floor" in data:
+        spec.floor = r.one_of(data["floor"], FLOORS, "floor")
+    if "wear" in data:
+        spec.wear = r.wear(data["wear"])
+    if data.get("rooms") is not None:
+        rooms = data["rooms"]
+        if not isinstance(rooms, Map):
+            r.wrong(rooms, "rooms go by their number")
+            rooms = Map()
+        known = {p.id for p in plan.rooms if p.numbered}
+        for key, value in rooms.items():
+            if key not in known:
+                r.wrong(key, f"room {key} is not on the plan")
+            spec.rooms[str(key)] = _room(r, key, value)
+    _doors(r, spec, data.get("doors"))
+    if data.get("links") is not None:
+        links = r.keys(data["links"], ("<", ">"), "links")
+        spec.links = {str(k): str(r.text(v, "a link"))
+                      for k, v in links.items()}
+    return spec
+
+
+def _marks(r: _Reader, data: Any) -> dict[str, MarkSpec]:
+    if data is None:
+        return {}
+    out: dict[str, MarkSpec] = {}
+    if not isinstance(data, Map):
+        r.wrong(data, 'marks say what a letter is: "A: altar"')
+        return out
+    for key, value in data.items():
+        if len(key) != 1:
+            r.wrong(key, "a mark is one character")
+            continue
+        if key in MARKS or key.isdigit():
+            r.wrong(key, f'"{key}" already means '
+                    f'{MARKS.get(key, "a room number")}')
+            continue
+        fields = Map({Text("thing"): value}) if isinstance(
+            value, Text) else r.keys(
+            value, ("thing", "facing", "size", "hidden"), "a mark")
+        mark = MarkSpec("")
+        try:
+            mark.thing = find_thing(r.text(fields.get("thing"), "a thing"))
+        except PlacingError as e:
+            r.wrong(fields.get("thing") or key, str(e))
+            continue
+        if "facing" in fields:
+            mark.facing = r.one_of(fields["facing"], SIDES, "side")
+        if "size" in fields:
+            mark.size = _size(r, fields["size"])
+        if "hidden" in fields:
+            mark.hidden = r.yes(fields["hidden"], "hidden")
+        out[str(key)] = mark
+    return out
+
+
+def _size(r: _Reader, value: Any) -> float:
+    word = r.text(value, "a size")
+    if not re.fullmatch(r"\d+(\.\d+)?", word) or not float(word):
+        r.wrong(word, "a size is in squares: 2, or 1.5")
+        return 1.0
+    return float(word)
+
+
+def _room(r: _Reader, key: Text, data: Any) -> RoomSpec:
+    spec = RoomSpec(str(key), key.line)
+    if isinstance(data, Text):          # "7: Dormitori"
+        spec.name = r.words(data, "a name")
+        return spec
+    data = r.keys(data, _ROOM_KEYS, "a room")
+    spec.name = r.words(data.get("name"), "a name")
+    spec.read = r.words(data.get("read"), "a text")
+    spec.secret = r.words(data.get("secret"), "a text")
+    if "floor" in data:
+        spec.floor = r.one_of(data["floor"], FLOORS, "floor")
+    if "walls" in data:
+        spec.walls = r.one_of(data["walls"], WALLS, "wall")
+    if "wear" in data:
+        spec.wear = r.wear(data["wear"])
+    if "shape" in data:
+        spec.shape = r.one_of(data["shape"], SHAPES, "shape")
+    if "light" in data:
+        spec.light = r.one_of(data["light"], ("lit", "dark"), "light")
+    spec.dress = tuple(filter(None, (
+        r.one_of(v, FURNISHINGS, "dressing")
+        for v in r.listed(data.get("dress")))))
+    spec.tags = [str(r.text(v, "a tag")) for v in r.listed(data.get("tags"))]
+    for value in r.listed(data.get("things")):
+        _thing(r, spec, value)
+    for value in r.listed(data.get("creatures")):
+        _creature(r, spec, value)
+    for value in r.listed(data.get("treasure")):
+        _treasure(r, spec, value)
+    return spec
+
+
+def _thing(r: _Reader, spec: RoomSpec, value: Any) -> None:
+    hidden = False
+    words = value
+    if isinstance(value, Map):
+        data = r.keys(value, ("thing", "hidden"), "a thing")
+        words = data.get("thing")
+        hidden = "hidden" in data and r.yes(data["hidden"], "hidden")
+    words = r.text(words, "a thing")
+    if not words:
+        return
+    try:
+        spec.things.append(ThingSpec(parse_phrase(words), words.line, hidden))
+    except PlacingError as e:
+        r.wrong(words, str(e))
+
+
+_COUNTED = re.compile(r"^(?:(\d+)\s*[x×]?\s+)?(.+?)(?:\s+x\s*(\d+))?$")
+
+
+def _creature(r: _Reader, spec: RoomSpec, value: Any) -> None:
+    """``skeleton x6``, ``6 skeleton``, or ``{is: skeleton, count: 6}``."""
+    if isinstance(value, Text):
+        match = _COUNTED.match(value.strip())
+        if match is None:
+            r.wrong(value, "a creature is a name and how many")
+            return
+        spec.creatures.append(CreatureSpec(
+            match[2], int(match[1] or match[3] or 1), line=value.line))
+        return
+    data = r.keys(value, ("is", "count", "like", *_CREATURE_NOTES),
+                  "a creature")
+    if "is" not in data:
+        r.wrong(value, 'a creature says what it is: "is: skeleton"')
+        return
+    spec.creatures.append(CreatureSpec(
+        str(r.text(data["is"], "a creature")),
+        r.number(data["count"], "a count", 1) if "count" in data else 1,
+        str(data.get("like") or ""), data.line,
+        {str(k): str(v) for k, v in data.items() if k in _CREATURE_NOTES}))
+
+
+_COINS = ("gold", "silver", "copper")
+
+
+def _treasure(r: _Reader, spec: RoomSpec, value: Any) -> None:
+    """``{gold: 60}``, ``{gold: 2d6}``, ``{item: dagger}``, ``dagger``."""
+    if isinstance(value, Text):
+        spec.treasure.append(TreasureSpec(
+            "item", str(value), line=value.line))
+        return
+    data = r.keys(value, (*_COINS, "item", "value", "hidden", "name"),
+                  "a treasure")
+    kinds = [k for k in (*_COINS, "item") if k in data]
+    if len(kinds) != 1:
+        r.wrong(value, "a treasure is gold, silver, copper or an item")
+        return
+    kind = kinds[0]
+    amount = str(r.text(data[kind], "an amount")) if kind != "item" else ""
+    if amount and not re.fullmatch(r"\d+|\d+d\d+([+-]\d+)?", amount):
+        r.wrong(data[kind], "an amount is a number or dice: 60, 2d6")
+    spec.treasure.append(TreasureSpec(
+        kind, str(data["item"]) if kind == "item" else "", amount,
+        "hidden" in data and r.yes(data["hidden"], "hidden"), data.line,
+        {k: str(data[k]) for k in ("value", "name") if k in data}))
+
+
+def _doors(r: _Reader, spec: LevelSpec, data: Any) -> None:
+    if data is None:
+        return
+    if not isinstance(data, Map):
+        r.wrong(data, 'doors go by the rooms they join: "5-6: iron"')
+        return
+    rooms = {p.id for p in spec.plan.rooms if p.numbered}
+    for key, value in data.items():
+        door = DoorSpec(line=key.line)
+        if isinstance(value, Text):
+            door.style = r.one_of(value, DOOR_STYLES, "door")
+        else:
+            fields = r.keys(value, ("is", "state", "look"), "a door")
+            if "is" in fields:
+                door.style = r.one_of(fields["is"], DOOR_STYLES, "door")
+            if "state" in fields:
+                door.state = r.one_of(
+                    fields["state"], DOOR_STATES, "door state")
+            door.look = r.words(fields.get("look"), "a text")
+        if key == "default":
+            spec.default_door = door
+            continue
+        pair = key.split("-")
+        if len(pair) != 2 or not all(pair):
+            r.wrong(key, "doors go by the rooms they join: 5-6")
+            continue
+        for number in pair:
+            if number not in rooms:
+                r.wrong(key, f"room {number} is not on the plan")
+        spec.doors[tuple(sorted(pair, key=lambda n: (len(n), n)))] = door
+
+
+def _check_links(r: _Reader, place: Place, data: Map) -> None:
+    """``"<": cellers.down`` names the stairs at the other end."""
+    for level in place.levels.values():
+        for mark, target in level.links.items():
+            at = Problem(level.line, 0, "")
+            name, _, end = target.partition(".")
+            other = place.levels.get(name)
+            if not level.plan.stairs(mark):
+                r.wrong(at, f'level "{level.id}" links "{mark}" but has '
+                        "no such stairs")
+            elif other is None:
+                r.wrong(at, f'no level is called "{name}"'
+                        f"{did_you_mean(name, place.levels)}")
+            elif end not in ("up", "down"):
+                r.wrong(at, f'"{target}": say which stairs, '
+                        f"{name}.up or {name}.down")
+            elif not other.plan.stairs("<" if end == "up" else ">"):
+                r.wrong(at, f'level "{name}" has no stairs {end}')
