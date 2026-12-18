@@ -1186,6 +1186,7 @@ def build_floor_ir(
     building_footprint: set[tuple[int, int]] | None = None,
     building_polygon: list[tuple[float, float]] | None = None,
     site: Any | None = None,
+    reveal_secrets: bool = False,
 ) -> bytes:
     """Build a ``FloorIR`` FlatBuffer for ``level``.
 
@@ -1206,7 +1207,9 @@ def build_floor_ir(
     # truth: the wall material, not a hardcoded client colour). See
     # ``mask_secret_doors_as_walls`` — render-only, the live level is
     # untouched.
-    level = mask_secret_doors_as_walls(level)
+    # ``reveal_secrets`` keeps them as doors, for a referee's map.
+    if not reveal_secrets:
+        level = mask_secret_doors_as_walls(level)
     ctx = build_render_context(
         level,
         seed=seed,

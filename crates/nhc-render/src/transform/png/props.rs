@@ -1,0 +1,421 @@
+//! Props seen from above: furniture and landmarks for maps.
+//!
+//! `fixture_op.rs` paints many fixtures in side view (an altar, a
+//! statue, a barrel), which suits a screen but not a floor plan. This
+//! module paints plan views of those, chosen by setting
+//! [`PLAN`] in `Anchor.variant`, and the fixture kinds that only exist
+//! in plan view. Every shape has a dark outline, so that it still
+//! reads when a map is printed in ink.
+//!
+//! Shapes are given in the unit tile, facing south: the front of a
+//! thing is towards `y = 1`. Turning and placing is the caller's work.
+
+use crate::ir::{Anchor, FixtureKind};
+use crate::painter::{
+    Color, FillRule, LineCap, LineJoin, Paint, Painter, PathOps, Stroke,
+    Vec2,
+};
+
+const CELL: f32 = 32.0;
+
+/// `Anchor.variant` flag: paint the plan view.
+pub(crate) const PLAN: u8 = 0x80;
+
+const INK: Color = Color::rgba(0x2A, 0x24, 0x1C, 1.0);
+const STONE: Color = Color::rgba(0xD4, 0xD0, 0xC6, 1.0);
+const STONE_DARK: Color = Color::rgba(0xA4, 0x9E, 0x92, 1.0);
+const WOOD: Color = Color::rgba(0xB0, 0x86, 0x56, 1.0);
+const WOOD_DARK: Color = Color::rgba(0x7C, 0x58, 0x34, 1.0);
+const IRON: Color = Color::rgba(0x6C, 0x70, 0x74, 1.0);
+const BRASS: Color = Color::rgba(0xC8, 0xA2, 0x4C, 1.0);
+const CLOTH: Color = Color::rgba(0xA8, 0x44, 0x3C, 1.0);
+const LINEN: Color = Color::rgba(0xF0, 0xEA, 0xDA, 1.0);
+const CANVAS_SHADE: Color = Color::rgba(0xD6, 0xC8, 0xA4, 1.0);
+const FLAME: Color = Color::rgba(0xF2, 0x9C, 0x38, 1.0);
+const CRYSTAL: Color = Color::rgba(0xA8, 0xD8, 0xD4, 1.0);
+const GLOW: Color = Color::rgba(0x9A, 0x8C, 0xD8, 1.0);
+
+/// Kinds that have a plan view besides their side view.
+pub(crate) fn has_plan(kind: FixtureKind) -> bool {
+    matches!(
+        kind,
+        FixtureKind::Altar | FixtureKind::Statue | FixtureKind::Pillar
+            | FixtureKind::Pedestal | FixtureKind::Barrel
+            | FixtureKind::Brazier | FixtureKind::Chest
+            | FixtureKind::Gravestone | FixtureKind::Bed
+            | FixtureKind::Bookshelf | FixtureKind::Table
+            | FixtureKind::Chair | FixtureKind::Tent
+            | FixtureKind::Trapdoor | FixtureKind::Boulder
+    )
+}
+
+/// Kinds that this module alone paints.
+pub(crate) fn is_prop(kind: FixtureKind) -> bool {
+    kind.0 >= FixtureKind::Sarcophagus.0 && kind.0 <= FixtureKind::Cairn.0
+}
+
+/// Drawing surface in unit-tile coordinates.
+struct Tile<'a> {
+    painter: &'a mut dyn Painter,
+    x: f32,
+    y: f32,
+}
+
+impl Tile<'_> {
+    fn at(&self, x: f32, y: f32) -> Vec2 {
+        Vec2::new(self.x + x * CELL, self.y + y * CELL)
+    }
+
+    fn shape(&mut self, points: &[(f32, f32)], fill: Color, width: f32) {
+        let mut path = PathOps::new();
+        for (i, (x, y)) in points.iter().enumerate() {
+            let p = self.at(*x, *y);
+            if i == 0 { path.move_to(p) } else { path.line_to(p) };
+        }
+        path.close();
+        self.painter.fill_path(
+            &path, &Paint::solid(fill), FillRule::Winding,
+        );
+        if width > 0.0 {
+            self.painter.stroke_path(
+                &path, &Paint::solid(INK), &stroke(width),
+            );
+        }
+    }
+
+    fn rect(
+        &mut self, x0: f32, y0: f32, x1: f32, y1: f32, fill: Color,
+        width: f32,
+    ) {
+        self.shape(&[(x0, y0), (x1, y0), (x1, y1), (x0, y1)], fill, width);
+    }
+
+    /// Dark disc with the filled one inside: an outlined circle.
+    fn disc(&mut self, x: f32, y: f32, r: f32, fill: Color, width: f32) {
+        let c = self.at(x, y);
+        let r = r * CELL;
+        if width > 0.0 {
+            self.painter.fill_circle(
+                c.x, c.y, r + width / 2.0, &Paint::solid(INK),
+            );
+        }
+        self.painter.fill_circle(
+            c.x, c.y, (r - width / 2.0).max(0.1), &Paint::solid(fill),
+        );
+    }
+
+    fn line(&mut self, points: &[(f32, f32)], width: f32) {
+        let mut path = PathOps::new();
+        for (i, (x, y)) in points.iter().enumerate() {
+            let p = self.at(*x, *y);
+            if i == 0 { path.move_to(p) } else { path.line_to(p) };
+        }
+        self.painter.stroke_path(
+            &path, &Paint::solid(INK), &stroke(width),
+        );
+    }
+}
+
+fn stroke(width: f32) -> Stroke {
+    Stroke {
+        width,
+        line_cap: LineCap::Round,
+        line_join: LineJoin::Round,
+    }
+}
+
+/// Points of a regular star or polygon around the tile's centre.
+fn ring(n: usize, outer: f32, inner: f32, turn: f32) -> Vec<(f32, f32)> {
+    let steps = if (outer - inner).abs() < 1e-6 { n } else { n * 2 };
+    (0..steps)
+        .map(|i| {
+            let r = if i % 2 == 0 { outer } else { inner };
+            let r = if steps == n { outer } else { r };
+            let a = std::f32::consts::TAU * i as f32 / steps as f32 + turn;
+            (0.5 + r * a.sin(), 0.5 - r * a.cos())
+        })
+        .collect()
+}
+
+/// Paint the plan view of `kind` on the anchor's tile.
+pub(crate) fn paint(kind: FixtureKind, a: &Anchor, painter: &mut dyn Painter) {
+    let variant = a.variant() & !PLAN;
+    let mut t = Tile {
+        painter,
+        x: a.x() as f32 * CELL,
+        y: a.y() as f32 * CELL,
+    };
+    match kind {
+        FixtureKind::Altar => {
+            t.rect(0.06, 0.24, 0.94, 0.76, STONE, 1.4);
+            t.rect(0.14, 0.32, 0.86, 0.68, LINEN, 0.8);
+            if variant == 1 {
+                t.disc(0.45, 0.50, 0.10, CLOTH, 0.0);
+                t.disc(0.60, 0.56, 0.05, CLOTH, 0.0);
+            } else {
+                t.line(&[(0.5, 0.38), (0.5, 0.62)], 1.6);
+                t.line(&[(0.42, 0.45), (0.58, 0.45)], 1.6);
+            }
+        }
+        FixtureKind::Statue => {
+            t.disc(0.5, 0.5, 0.36, STONE, 1.4);
+            t.shape(&ring(5, 0.27, 0.11, 0.0), STONE_DARK, 0.9);
+        }
+        FixtureKind::Pillar => {
+            if variant == 1 {
+                t.rect(0.24, 0.24, 0.76, 0.76, STONE_DARK, 1.4);
+            } else {
+                t.disc(0.5, 0.5, 0.28, STONE_DARK, 1.4);
+            }
+        }
+        FixtureKind::Pedestal => {
+            t.rect(0.22, 0.22, 0.78, 0.78, STONE, 1.2);
+            t.disc(0.5, 0.5, 0.16, STONE_DARK, 1.0);
+        }
+        FixtureKind::Barrel => {
+            t.disc(0.5, 0.5, 0.33, WOOD, 1.4);
+            t.line(&[(0.38, 0.21), (0.38, 0.79)], 0.6);
+            t.line(&[(0.62, 0.21), (0.62, 0.79)], 0.6);
+            t.line(&[(0.5, 0.19), (0.5, 0.81)], 0.6);
+        }
+        FixtureKind::Brazier => {
+            t.disc(0.5, 0.5, 0.30, IRON, 1.4);
+            t.disc(0.5, 0.5, 0.19, FLAME, 0.8);
+            for (x, y) in [(0.22, 0.22), (0.78, 0.22), (0.22, 0.78),
+                           (0.78, 0.78)] {
+                t.line(&[(0.5 + (x - 0.5) * 0.76, 0.5 + (y - 0.5) * 0.76),
+                         (x, y)], 1.6);
+            }
+        }
+        FixtureKind::Chest => {
+            t.rect(0.14, 0.28, 0.86, 0.74, WOOD, 1.4);
+            if variant == 1 {
+                t.rect(0.20, 0.34, 0.80, 0.68, INK, 0.0);
+                t.rect(0.14, 0.12, 0.86, 0.28, WOOD_DARK, 1.2);
+            } else {
+                t.line(&[(0.30, 0.28), (0.30, 0.74)], 1.0);
+                t.line(&[(0.70, 0.28), (0.70, 0.74)], 1.0);
+                t.rect(0.44, 0.62, 0.56, 0.80, BRASS, 0.8);
+            }
+        }
+        FixtureKind::Gravestone => {
+            t.rect(0.22, 0.30, 0.78, 0.96, STONE, 0.8);
+            t.rect(0.18, 0.08, 0.82, 0.26, STONE_DARK, 1.2);
+            if variant >= 1 {
+                t.line(&[(0.5, 0.40), (0.5, 0.80)], 1.2);
+                t.line(&[(0.38, 0.52), (0.62, 0.52)], 1.2);
+            }
+        }
+        FixtureKind::Bed => {
+            t.rect(0.16, 0.03, 0.84, 0.97, WOOD, 1.2);
+            t.rect(0.21, 0.08, 0.79, 0.92, LINEN, 0.6);
+            t.rect(0.28, 0.12, 0.72, 0.28, LINEN, 0.8);
+            t.rect(0.21, 0.40, 0.79, 0.92, CLOTH, 0.7);
+        }
+        FixtureKind::Bookshelf => {
+            t.rect(0.02, 0.04, 0.98, 0.36, WOOD, 1.2);
+            let mut x = 0.10;
+            while x < 0.94 {
+                t.line(&[(x, 0.09), (x, 0.31)], 0.9);
+                x += 0.105;
+            }
+        }
+        FixtureKind::Table => {
+            if variant == 1 {
+                t.disc(0.5, 0.5, 0.38, WOOD, 1.4);
+            } else {
+                t.rect(0.06, 0.20, 0.94, 0.80, WOOD, 1.4);
+                t.line(&[(0.08, 0.40), (0.92, 0.40)], 0.5);
+                t.line(&[(0.08, 0.60), (0.92, 0.60)], 0.5);
+            }
+        }
+        FixtureKind::Chair => {
+            t.rect(0.30, 0.30, 0.70, 0.70, WOOD, 1.0);
+            t.rect(0.28, 0.24, 0.72, 0.33, WOOD_DARK, 0.9);
+        }
+        FixtureKind::Tent => {
+            // Ridge tent, its flaps open at the front.
+            t.rect(0.08, 0.10, 0.50, 0.90, LINEN, 0.0);
+            t.rect(0.50, 0.10, 0.92, 0.90, CANVAS_SHADE, 0.0);
+            t.line(&[(0.08, 0.90), (0.08, 0.10), (0.92, 0.10),
+                     (0.92, 0.90)], 0.7);
+            t.line(&[(0.5, 0.04), (0.5, 0.80)], 0.7);
+            t.shape(&[(0.08, 0.90), (0.5, 0.80), (0.92, 0.90)], INK, 0.5);
+            for (x, y) in [(0.08, 0.10), (0.92, 0.10), (0.08, 0.90),
+                           (0.92, 0.90)] {
+                let (ox, oy) = ((x - 0.5) * 1.14 + 0.5,
+                                (y - 0.5) * 1.14 + 0.5);
+                t.line(&[(x, y), (ox, oy)], 0.4);
+            }
+        }
+        FixtureKind::Trapdoor => {
+            // Variant 0: a hole in the ground, for dens and shafts.
+            t.shape(&[(0.22, 0.30), (0.50, 0.14), (0.80, 0.26),
+                      (0.90, 0.54), (0.72, 0.84), (0.38, 0.88),
+                      (0.12, 0.62)], STONE_DARK, 1.2);
+            t.shape(&[(0.30, 0.38), (0.51, 0.25), (0.72, 0.34),
+                      (0.79, 0.54), (0.66, 0.74), (0.41, 0.77),
+                      (0.23, 0.59)], INK, 0.0);
+        }
+        FixtureKind::Boulder => {
+            let r = if variant == 1 { 0.6 } else { 1.0 };
+            let s = |p: f32| 0.5 + (p - 0.5) * r;
+            let body: Vec<(f32, f32)> = [
+                (0.14, 0.52), (0.28, 0.22), (0.60, 0.14), (0.86, 0.38),
+                (0.82, 0.72), (0.52, 0.88), (0.24, 0.78),
+            ].iter().map(|(x, y)| (s(*x), s(*y))).collect();
+            t.shape(&body, STONE, 1.2);
+            t.line(&[(s(0.60), s(0.14)), (s(0.50), s(0.46)),
+                     (s(0.82), s(0.72))], 0.7);
+            t.line(&[(s(0.50), s(0.46)), (s(0.24), s(0.78))], 0.7);
+        }
+        FixtureKind::Sarcophagus => {
+            t.shape(&[(0.30, 0.02), (0.70, 0.02), (0.84, 0.26),
+                      (0.70, 0.98), (0.30, 0.98), (0.16, 0.26)],
+                    STONE, 1.4);
+            t.shape(&[(0.36, 0.10), (0.64, 0.10), (0.74, 0.28),
+                      (0.63, 0.90), (0.37, 0.90), (0.26, 0.28)],
+                    if variant == 1 { INK } else { STONE_DARK }, 0.9);
+            if variant == 0 {
+                t.line(&[(0.5, 0.20), (0.5, 0.60)], 1.2);
+                t.line(&[(0.38, 0.32), (0.62, 0.32)], 1.2);
+            }
+        }
+        FixtureKind::Throne => {
+            t.rect(0.12, 0.10, 0.88, 0.90, STONE, 1.4);
+            t.rect(0.12, 0.10, 0.88, 0.30, STONE_DARK, 1.2);
+            t.rect(0.28, 0.34, 0.72, 0.84, CLOTH, 0.9);
+        }
+        FixtureKind::Rug => {
+            t.rect(0.03, 0.14, 0.97, 0.86, CLOTH, 1.0);
+            t.rect(0.11, 0.23, 0.89, 0.77, LINEN, 0.7);
+            t.shape(&[(0.5, 0.30), (0.74, 0.5), (0.5, 0.70), (0.26, 0.5)],
+                    CLOTH, 0.7);
+        }
+        FixtureKind::Bars => {
+            t.line(&[(0.0, 0.5), (1.0, 0.5)], 1.0);
+            for i in 0..4 {
+                t.disc(0.125 + 0.25 * i as f32, 0.5, 0.055, IRON, 1.0);
+            }
+        }
+        FixtureKind::WeaponRack => {
+            t.rect(0.04, 0.06, 0.96, 0.24, WOOD, 1.2);
+            for x in [0.20, 0.50, 0.80] {
+                t.line(&[(x, 0.15), (x, 0.62)], 1.4);
+                t.shape(&[(x - 0.06, 0.60), (x + 0.06, 0.60), (x, 0.78)],
+                        IRON, 0.7);
+            }
+        }
+        FixtureKind::Telescope => {
+            for (x, y) in [(0.5, 0.86), (0.18, 0.30), (0.82, 0.30)] {
+                t.line(&[(0.5, 0.5), (x, y)], 1.4);
+            }
+            t.shape(&[(0.43, 0.96), (0.57, 0.96), (0.63, 0.04),
+                      (0.37, 0.04)], BRASS, 1.2);
+            t.line(&[(0.40, 0.40), (0.60, 0.40)], 0.9);
+            t.line(&[(0.42, 0.70), (0.58, 0.70)], 0.9);
+        }
+        FixtureKind::Bench => {
+            t.rect(0.02, 0.36, 0.98, 0.64, WOOD, 1.2);
+            t.line(&[(0.04, 0.50), (0.96, 0.50)], 0.5);
+        }
+        FixtureKind::Crystal => {
+            t.shape(&[(0.30, 0.92), (0.16, 0.52), (0.28, 0.30),
+                      (0.44, 0.56)], CRYSTAL, 1.0);
+            t.shape(&[(0.66, 0.92), (0.86, 0.60), (0.78, 0.38),
+                      (0.60, 0.58)], CRYSTAL, 1.0);
+            t.shape(&[(0.48, 0.96), (0.36, 0.40), (0.52, 0.06),
+                      (0.66, 0.42)], CRYSTAL, 1.2);
+            t.line(&[(0.52, 0.06), (0.49, 0.90)], 0.7);
+        }
+        FixtureKind::Portal => {
+            t.disc(0.5, 0.5, 0.47, STONE, 1.4);
+            t.disc(0.5, 0.5, 0.36, GLOW, 1.0);
+            t.shape(&ring(6, 0.32, 0.14, 0.0), LINEN, 0.7);
+            t.disc(0.5, 0.5, 0.08, GLOW, 0.8);
+        }
+        FixtureKind::Cart => {
+            t.rect(0.18, 0.26, 0.82, 0.96, WOOD, 1.3);
+            t.line(&[(0.40, 0.28), (0.40, 0.94)], 0.5);
+            t.line(&[(0.60, 0.28), (0.60, 0.94)], 0.5);
+            t.rect(0.06, 0.48, 0.16, 0.78, WOOD_DARK, 1.0);
+            t.rect(0.84, 0.48, 0.94, 0.78, WOOD_DARK, 1.0);
+            t.line(&[(0.34, 0.26), (0.40, 0.02)], 1.4);
+            t.line(&[(0.66, 0.26), (0.60, 0.02)], 1.4);
+        }
+        FixtureKind::Boat => {
+            t.shape(&[(0.5, 0.0), (0.74, 0.22), (0.80, 0.55),
+                      (0.70, 0.96), (0.30, 0.96), (0.20, 0.55),
+                      (0.26, 0.22)], WOOD, 1.4);
+            t.shape(&[(0.5, 0.12), (0.66, 0.28), (0.71, 0.55),
+                      (0.63, 0.88), (0.37, 0.88), (0.29, 0.55),
+                      (0.34, 0.28)], WOOD_DARK, 0.7);
+            t.rect(0.28, 0.40, 0.72, 0.50, WOOD, 0.8);
+            t.rect(0.30, 0.68, 0.70, 0.78, WOOD, 0.8);
+        }
+        FixtureKind::Cage => {
+            t.rect(0.12, 0.12, 0.88, 0.88, LINEN, 1.6);
+            for i in 1..4 {
+                let p = 0.12 + 0.19 * i as f32;
+                t.line(&[(p, 0.12), (p, 0.88)], 0.9);
+                t.line(&[(0.12, p), (0.88, p)], 0.9);
+            }
+        }
+        FixtureKind::Anvil => {
+            t.rect(0.30, 0.28, 0.70, 0.84, WOOD_DARK, 0.9);
+            t.shape(&[(0.06, 0.50), (0.26, 0.38), (0.90, 0.38),
+                      (0.90, 0.62), (0.26, 0.62)], IRON, 1.2);
+        }
+        FixtureKind::Monolith => {
+            t.shape(&[(0.28, 0.16), (0.62, 0.10), (0.84, 0.34),
+                      (0.78, 0.80), (0.40, 0.90), (0.16, 0.60)],
+                    STONE, 1.4);
+            t.shape(&[(0.38, 0.28), (0.60, 0.24), (0.72, 0.40),
+                      (0.66, 0.68), (0.42, 0.74), (0.30, 0.54)],
+                    STONE_DARK, 0.7);
+        }
+        FixtureKind::Cairn => {
+            for (x, y, r) in [(0.30, 0.66, 0.19), (0.68, 0.68, 0.20),
+                              (0.50, 0.36, 0.20), (0.50, 0.58, 0.16)] {
+                t.disc(x, y, r, STONE, 1.1);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::painter::test_util::MockPainter;
+
+    const PLAN_VIEWS: [FixtureKind; 15] = [
+        FixtureKind::Tent, FixtureKind::Trapdoor, FixtureKind::Boulder,
+        FixtureKind::Altar, FixtureKind::Statue, FixtureKind::Pillar,
+        FixtureKind::Pedestal, FixtureKind::Barrel, FixtureKind::Brazier,
+        FixtureKind::Chest, FixtureKind::Gravestone, FixtureKind::Bed,
+        FixtureKind::Bookshelf, FixtureKind::Table, FixtureKind::Chair,
+    ];
+
+    fn painted(kind: FixtureKind) -> usize {
+        let mut p = MockPainter::default();
+        paint(kind, &Anchor::new(1, 1, PLAN, 0, 0, 0, 0, 0, 0), &mut p);
+        p.calls.len()
+    }
+
+    #[test]
+    fn every_plan_view_is_painted() {
+        for kind in PLAN_VIEWS {
+            assert!(has_plan(kind) && painted(kind) >= 2, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn every_prop_is_painted() {
+        for id in FixtureKind::Sarcophagus.0..=FixtureKind::Cairn.0 {
+            let kind = FixtureKind(id);
+            assert!(is_prop(kind) && painted(kind) >= 2, "{kind:?}");
+        }
+        assert!(!is_prop(FixtureKind::Flower));
+    }
+}

@@ -829,269 +829,339 @@ impl<'a> ::flatbuffers::Verifiable for PathStyle {
 
 impl ::flatbuffers::SimpleToVerifyInSlice for PathStyle {}
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-pub const ENUM_MIN_FIXTURE_KIND: u8 = 0;
-#[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-pub const ENUM_MAX_FIXTURE_KIND: u8 = 46;
-#[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-#[allow(non_camel_case_types)]
-pub const ENUM_VALUES_FIXTURE_KIND: [FixtureKind; 47] = [
-  FixtureKind::Web,
-  FixtureKind::Skull,
-  FixtureKind::Bone,
-  FixtureKind::LooseStone,
-  FixtureKind::Tree,
-  FixtureKind::Bush,
-  FixtureKind::Well,
-  FixtureKind::Fountain,
-  FixtureKind::Stair,
-  FixtureKind::Gravestone,
-  FixtureKind::Sign,
-  FixtureKind::Mushroom,
-  FixtureKind::Chest,
-  FixtureKind::Crate,
-  FixtureKind::Barrel,
-  FixtureKind::Altar,
-  FixtureKind::Brazier,
-  FixtureKind::Statue,
-  FixtureKind::Pillar,
-  FixtureKind::Pedestal,
-  FixtureKind::Ladder,
-  FixtureKind::Trapdoor,
-  FixtureKind::Footprint,
-  FixtureKind::ChalkCircle,
-  FixtureKind::Cow,
-  FixtureKind::Sheep,
-  FixtureKind::Pig,
-  FixtureKind::Chicken,
-  FixtureKind::Goat,
-  FixtureKind::Horse,
-  FixtureKind::Hayrick,
-  FixtureKind::Trough,
-  FixtureKind::Beehive,
-  FixtureKind::Scarecrow,
-  FixtureKind::Plough,
-  FixtureKind::Table,
-  FixtureKind::Chair,
-  FixtureKind::Bed,
-  FixtureKind::Bookshelf,
-  FixtureKind::Hearth,
-  FixtureKind::Cauldron,
-  FixtureKind::Campfire,
-  FixtureKind::Tent,
-  FixtureKind::Logs,
-  FixtureKind::Stump,
-  FixtureKind::Boulder,
-  FixtureKind::Flower,
-];
+                pub const ENUM_MIN_FIXTURE_KIND: u8 = 0;
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-#[repr(transparent)]
-pub struct FixtureKind(pub u8);
-#[allow(non_upper_case_globals)]
-impl FixtureKind {
-  pub const Web: Self = Self(0);
-  pub const Skull: Self = Self(1);
-  pub const Bone: Self = Self(2);
-  pub const LooseStone: Self = Self(3);
-  pub const Tree: Self = Self(4);
-  pub const Bush: Self = Self(5);
-  pub const Well: Self = Self(6);
-  pub const Fountain: Self = Self(7);
-  pub const Stair: Self = Self(8);
-  pub const Gravestone: Self = Self(9);
-  pub const Sign: Self = Self(10);
-  pub const Mushroom: Self = Self(11);
-  pub const Chest: Self = Self(12);
-  pub const Crate: Self = Self(13);
-  pub const Barrel: Self = Self(14);
-  pub const Altar: Self = Self(15);
-  pub const Brazier: Self = Self(16);
-  pub const Statue: Self = Self(17);
-  pub const Pillar: Self = Self(18);
-  pub const Pedestal: Self = Self(19);
-  pub const Ladder: Self = Self(20);
-  pub const Trapdoor: Self = Self(21);
-  pub const Footprint: Self = Self(22);
-  pub const ChalkCircle: Self = Self(23);
-  pub const Cow: Self = Self(24);
-  pub const Sheep: Self = Self(25);
-  pub const Pig: Self = Self(26);
-  pub const Chicken: Self = Self(27);
-  pub const Goat: Self = Self(28);
-  pub const Horse: Self = Self(29);
-  pub const Hayrick: Self = Self(30);
-  pub const Trough: Self = Self(31);
-  pub const Beehive: Self = Self(32);
-  pub const Scarecrow: Self = Self(33);
-  pub const Plough: Self = Self(34);
-  pub const Table: Self = Self(35);
-  pub const Chair: Self = Self(36);
-  pub const Bed: Self = Self(37);
-  pub const Bookshelf: Self = Self(38);
-  pub const Hearth: Self = Self(39);
-  pub const Cauldron: Self = Self(40);
-  pub const Campfire: Self = Self(41);
-  pub const Tent: Self = Self(42);
-  pub const Logs: Self = Self(43);
-  pub const Stump: Self = Self(44);
-  pub const Boulder: Self = Self(45);
-  pub const Flower: Self = Self(46);
+                #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
+                pub const ENUM_MAX_FIXTURE_KIND: u8 = 61;
 
-  pub const ENUM_MIN: u8 = 0;
-  pub const ENUM_MAX: u8 = 46;
-  pub const ENUM_VALUES: &'static [Self] = &[
-    Self::Web,
-    Self::Skull,
-    Self::Bone,
-    Self::LooseStone,
-    Self::Tree,
-    Self::Bush,
-    Self::Well,
-    Self::Fountain,
-    Self::Stair,
-    Self::Gravestone,
-    Self::Sign,
-    Self::Mushroom,
-    Self::Chest,
-    Self::Crate,
-    Self::Barrel,
-    Self::Altar,
-    Self::Brazier,
-    Self::Statue,
-    Self::Pillar,
-    Self::Pedestal,
-    Self::Ladder,
-    Self::Trapdoor,
-    Self::Footprint,
-    Self::ChalkCircle,
-    Self::Cow,
-    Self::Sheep,
-    Self::Pig,
-    Self::Chicken,
-    Self::Goat,
-    Self::Horse,
-    Self::Hayrick,
-    Self::Trough,
-    Self::Beehive,
-    Self::Scarecrow,
-    Self::Plough,
-    Self::Table,
-    Self::Chair,
-    Self::Bed,
-    Self::Bookshelf,
-    Self::Hearth,
-    Self::Cauldron,
-    Self::Campfire,
-    Self::Tent,
-    Self::Logs,
-    Self::Stump,
-    Self::Boulder,
-    Self::Flower,
-  ];
-  /// Returns the variant's name or "" if unknown.
-  pub fn variant_name(self) -> Option<&'static str> {
-    match self {
-      Self::Web => Some("Web"),
-      Self::Skull => Some("Skull"),
-      Self::Bone => Some("Bone"),
-      Self::LooseStone => Some("LooseStone"),
-      Self::Tree => Some("Tree"),
-      Self::Bush => Some("Bush"),
-      Self::Well => Some("Well"),
-      Self::Fountain => Some("Fountain"),
-      Self::Stair => Some("Stair"),
-      Self::Gravestone => Some("Gravestone"),
-      Self::Sign => Some("Sign"),
-      Self::Mushroom => Some("Mushroom"),
-      Self::Chest => Some("Chest"),
-      Self::Crate => Some("Crate"),
-      Self::Barrel => Some("Barrel"),
-      Self::Altar => Some("Altar"),
-      Self::Brazier => Some("Brazier"),
-      Self::Statue => Some("Statue"),
-      Self::Pillar => Some("Pillar"),
-      Self::Pedestal => Some("Pedestal"),
-      Self::Ladder => Some("Ladder"),
-      Self::Trapdoor => Some("Trapdoor"),
-      Self::Footprint => Some("Footprint"),
-      Self::ChalkCircle => Some("ChalkCircle"),
-      Self::Cow => Some("Cow"),
-      Self::Sheep => Some("Sheep"),
-      Self::Pig => Some("Pig"),
-      Self::Chicken => Some("Chicken"),
-      Self::Goat => Some("Goat"),
-      Self::Horse => Some("Horse"),
-      Self::Hayrick => Some("Hayrick"),
-      Self::Trough => Some("Trough"),
-      Self::Beehive => Some("Beehive"),
-      Self::Scarecrow => Some("Scarecrow"),
-      Self::Plough => Some("Plough"),
-      Self::Table => Some("Table"),
-      Self::Chair => Some("Chair"),
-      Self::Bed => Some("Bed"),
-      Self::Bookshelf => Some("Bookshelf"),
-      Self::Hearth => Some("Hearth"),
-      Self::Cauldron => Some("Cauldron"),
-      Self::Campfire => Some("Campfire"),
-      Self::Tent => Some("Tent"),
-      Self::Logs => Some("Logs"),
-      Self::Stump => Some("Stump"),
-      Self::Boulder => Some("Boulder"),
-      Self::Flower => Some("Flower"),
-      _ => None,
-    }
-  }
-}
-impl ::core::fmt::Debug for FixtureKind {
-  fn fmt(&self, f: &mut ::core::fmt::Formatter) -> ::core::fmt::Result {
-    if let Some(name) = self.variant_name() {
-      f.write_str(name)
-    } else {
-      f.write_fmt(format_args!("<UNKNOWN {:?}>", self.0))
-    }
-  }
-}
-impl<'a> ::flatbuffers::Follow<'a> for FixtureKind {
-  type Inner = Self;
-  #[inline]
-  unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
-    let b = unsafe { ::flatbuffers::read_scalar_at::<u8>(buf, loc) };
-    Self(b)
-  }
-}
+                #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
+                #[allow(non_camel_case_types)]
+                pub const ENUM_VALUES_FIXTURE_KIND: [FixtureKind; 62] = [
+                    FixtureKind::Web,
+                    FixtureKind::Skull,
+                    FixtureKind::Bone,
+                    FixtureKind::LooseStone,
+                    FixtureKind::Tree,
+                    FixtureKind::Bush,
+                    FixtureKind::Well,
+                    FixtureKind::Fountain,
+                    FixtureKind::Stair,
+                    FixtureKind::Gravestone,
+                    FixtureKind::Sign,
+                    FixtureKind::Mushroom,
+                    FixtureKind::Chest,
+                    FixtureKind::Crate,
+                    FixtureKind::Barrel,
+                    FixtureKind::Altar,
+                    FixtureKind::Brazier,
+                    FixtureKind::Statue,
+                    FixtureKind::Pillar,
+                    FixtureKind::Pedestal,
+                    FixtureKind::Ladder,
+                    FixtureKind::Trapdoor,
+                    FixtureKind::Footprint,
+                    FixtureKind::ChalkCircle,
+                    FixtureKind::Cow,
+                    FixtureKind::Sheep,
+                    FixtureKind::Pig,
+                    FixtureKind::Chicken,
+                    FixtureKind::Goat,
+                    FixtureKind::Horse,
+                    FixtureKind::Hayrick,
+                    FixtureKind::Trough,
+                    FixtureKind::Beehive,
+                    FixtureKind::Scarecrow,
+                    FixtureKind::Plough,
+                    FixtureKind::Table,
+                    FixtureKind::Chair,
+                    FixtureKind::Bed,
+                    FixtureKind::Bookshelf,
+                    FixtureKind::Hearth,
+                    FixtureKind::Cauldron,
+                    FixtureKind::Campfire,
+                    FixtureKind::Tent,
+                    FixtureKind::Logs,
+                    FixtureKind::Stump,
+                    FixtureKind::Boulder,
+                    FixtureKind::Flower,
+                    FixtureKind::Sarcophagus,
+                    FixtureKind::Throne,
+                    FixtureKind::Rug,
+                    FixtureKind::Bars,
+                    FixtureKind::WeaponRack,
+                    FixtureKind::Telescope,
+                    FixtureKind::Bench,
+                    FixtureKind::Crystal,
+                    FixtureKind::Portal,
+                    FixtureKind::Cart,
+                    FixtureKind::Boat,
+                    FixtureKind::Cage,
+                    FixtureKind::Anvil,
+                    FixtureKind::Monolith,
+                    FixtureKind::Cairn,
+                ];
 
-impl ::flatbuffers::Push for FixtureKind {
-    type Output = FixtureKind;
-    #[inline]
-    unsafe fn push(&self, dst: &mut [u8], _written_len: usize) {
-        unsafe { ::flatbuffers::emplace_scalar::<u8>(dst, self.0) };
-    }
-}
+                #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+                #[repr(transparent)]
+                pub struct FixtureKind(pub u8);
 
-impl ::flatbuffers::EndianScalar for FixtureKind {
-  type Scalar = u8;
-  #[inline]
-  fn to_little_endian(self) -> u8 {
-    self.0.to_le()
-  }
-  #[inline]
-  #[allow(clippy::wrong_self_convention)]
-  fn from_little_endian(v: u8) -> Self {
-    let b = u8::from_le(v);
-    Self(b)
-  }
-}
+                #[allow(non_upper_case_globals)]
+                impl FixtureKind {
+                    pub const Web: Self = Self(0);
+                    pub const Skull: Self = Self(1);
+                    pub const Bone: Self = Self(2);
+                    pub const LooseStone: Self = Self(3);
+                    pub const Tree: Self = Self(4);
+                    pub const Bush: Self = Self(5);
+                    pub const Well: Self = Self(6);
+                    pub const Fountain: Self = Self(7);
+                    pub const Stair: Self = Self(8);
+                    pub const Gravestone: Self = Self(9);
+                    pub const Sign: Self = Self(10);
+                    pub const Mushroom: Self = Self(11);
+                    pub const Chest: Self = Self(12);
+                    pub const Crate: Self = Self(13);
+                    pub const Barrel: Self = Self(14);
+                    pub const Altar: Self = Self(15);
+                    pub const Brazier: Self = Self(16);
+                    pub const Statue: Self = Self(17);
+                    pub const Pillar: Self = Self(18);
+                    pub const Pedestal: Self = Self(19);
+                    pub const Ladder: Self = Self(20);
+                    pub const Trapdoor: Self = Self(21);
+                    pub const Footprint: Self = Self(22);
+                    pub const ChalkCircle: Self = Self(23);
+                    pub const Cow: Self = Self(24);
+                    pub const Sheep: Self = Self(25);
+                    pub const Pig: Self = Self(26);
+                    pub const Chicken: Self = Self(27);
+                    pub const Goat: Self = Self(28);
+                    pub const Horse: Self = Self(29);
+                    pub const Hayrick: Self = Self(30);
+                    pub const Trough: Self = Self(31);
+                    pub const Beehive: Self = Self(32);
+                    pub const Scarecrow: Self = Self(33);
+                    pub const Plough: Self = Self(34);
+                    pub const Table: Self = Self(35);
+                    pub const Chair: Self = Self(36);
+                    pub const Bed: Self = Self(37);
+                    pub const Bookshelf: Self = Self(38);
+                    pub const Hearth: Self = Self(39);
+                    pub const Cauldron: Self = Self(40);
+                    pub const Campfire: Self = Self(41);
+                    pub const Tent: Self = Self(42);
+                    pub const Logs: Self = Self(43);
+                    pub const Stump: Self = Self(44);
+                    pub const Boulder: Self = Self(45);
+                    pub const Flower: Self = Self(46);
+                    pub const Sarcophagus: Self = Self(47);
+                    pub const Throne: Self = Self(48);
+                    pub const Rug: Self = Self(49);
+                    pub const Bars: Self = Self(50);
+                    pub const WeaponRack: Self = Self(51);
+                    pub const Telescope: Self = Self(52);
+                    pub const Bench: Self = Self(53);
+                    pub const Crystal: Self = Self(54);
+                    pub const Portal: Self = Self(55);
+                    pub const Cart: Self = Self(56);
+                    pub const Boat: Self = Self(57);
+                    pub const Cage: Self = Self(58);
+                    pub const Anvil: Self = Self(59);
+                    pub const Monolith: Self = Self(60);
+                    pub const Cairn: Self = Self(61);
 
-impl<'a> ::flatbuffers::Verifiable for FixtureKind {
-  #[inline]
-  fn run_verifier(
-    v: &mut ::flatbuffers::Verifier, pos: usize
-  ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
-    u8::run_verifier(v, pos)
-  }
-}
+                    pub const ENUM_MIN: u8 = 0;
+                    pub const ENUM_MAX: u8 = 61;
+                    pub const ENUM_VALUES: &'static [Self] = &[
+                        Self::Web,
+                        Self::Skull,
+                        Self::Bone,
+                        Self::LooseStone,
+                        Self::Tree,
+                        Self::Bush,
+                        Self::Well,
+                        Self::Fountain,
+                        Self::Stair,
+                        Self::Gravestone,
+                        Self::Sign,
+                        Self::Mushroom,
+                        Self::Chest,
+                        Self::Crate,
+                        Self::Barrel,
+                        Self::Altar,
+                        Self::Brazier,
+                        Self::Statue,
+                        Self::Pillar,
+                        Self::Pedestal,
+                        Self::Ladder,
+                        Self::Trapdoor,
+                        Self::Footprint,
+                        Self::ChalkCircle,
+                        Self::Cow,
+                        Self::Sheep,
+                        Self::Pig,
+                        Self::Chicken,
+                        Self::Goat,
+                        Self::Horse,
+                        Self::Hayrick,
+                        Self::Trough,
+                        Self::Beehive,
+                        Self::Scarecrow,
+                        Self::Plough,
+                        Self::Table,
+                        Self::Chair,
+                        Self::Bed,
+                        Self::Bookshelf,
+                        Self::Hearth,
+                        Self::Cauldron,
+                        Self::Campfire,
+                        Self::Tent,
+                        Self::Logs,
+                        Self::Stump,
+                        Self::Boulder,
+                        Self::Flower,
+                        Self::Sarcophagus,
+                        Self::Throne,
+                        Self::Rug,
+                        Self::Bars,
+                        Self::WeaponRack,
+                        Self::Telescope,
+                        Self::Bench,
+                        Self::Crystal,
+                        Self::Portal,
+                        Self::Cart,
+                        Self::Boat,
+                        Self::Cage,
+                        Self::Anvil,
+                        Self::Monolith,
+                        Self::Cairn,
+                    ];
 
-impl ::flatbuffers::SimpleToVerifyInSlice for FixtureKind {}
+                    /// Returns the variant's name or "" if unknown.
+                    pub fn variant_name(self) -> Option<&'static str> {
+                        match self {
+                            Self::Web => Some("Web"),
+                            Self::Skull => Some("Skull"),
+                            Self::Bone => Some("Bone"),
+                            Self::LooseStone => Some("LooseStone"),
+                            Self::Tree => Some("Tree"),
+                            Self::Bush => Some("Bush"),
+                            Self::Well => Some("Well"),
+                            Self::Fountain => Some("Fountain"),
+                            Self::Stair => Some("Stair"),
+                            Self::Gravestone => Some("Gravestone"),
+                            Self::Sign => Some("Sign"),
+                            Self::Mushroom => Some("Mushroom"),
+                            Self::Chest => Some("Chest"),
+                            Self::Crate => Some("Crate"),
+                            Self::Barrel => Some("Barrel"),
+                            Self::Altar => Some("Altar"),
+                            Self::Brazier => Some("Brazier"),
+                            Self::Statue => Some("Statue"),
+                            Self::Pillar => Some("Pillar"),
+                            Self::Pedestal => Some("Pedestal"),
+                            Self::Ladder => Some("Ladder"),
+                            Self::Trapdoor => Some("Trapdoor"),
+                            Self::Footprint => Some("Footprint"),
+                            Self::ChalkCircle => Some("ChalkCircle"),
+                            Self::Cow => Some("Cow"),
+                            Self::Sheep => Some("Sheep"),
+                            Self::Pig => Some("Pig"),
+                            Self::Chicken => Some("Chicken"),
+                            Self::Goat => Some("Goat"),
+                            Self::Horse => Some("Horse"),
+                            Self::Hayrick => Some("Hayrick"),
+                            Self::Trough => Some("Trough"),
+                            Self::Beehive => Some("Beehive"),
+                            Self::Scarecrow => Some("Scarecrow"),
+                            Self::Plough => Some("Plough"),
+                            Self::Table => Some("Table"),
+                            Self::Chair => Some("Chair"),
+                            Self::Bed => Some("Bed"),
+                            Self::Bookshelf => Some("Bookshelf"),
+                            Self::Hearth => Some("Hearth"),
+                            Self::Cauldron => Some("Cauldron"),
+                            Self::Campfire => Some("Campfire"),
+                            Self::Tent => Some("Tent"),
+                            Self::Logs => Some("Logs"),
+                            Self::Stump => Some("Stump"),
+                            Self::Boulder => Some("Boulder"),
+                            Self::Flower => Some("Flower"),
+                            Self::Sarcophagus => Some("Sarcophagus"),
+                            Self::Throne => Some("Throne"),
+                            Self::Rug => Some("Rug"),
+                            Self::Bars => Some("Bars"),
+                            Self::WeaponRack => Some("WeaponRack"),
+                            Self::Telescope => Some("Telescope"),
+                            Self::Bench => Some("Bench"),
+                            Self::Crystal => Some("Crystal"),
+                            Self::Portal => Some("Portal"),
+                            Self::Cart => Some("Cart"),
+                            Self::Boat => Some("Boat"),
+                            Self::Cage => Some("Cage"),
+                            Self::Anvil => Some("Anvil"),
+                            Self::Monolith => Some("Monolith"),
+                            Self::Cairn => Some("Cairn"),
+                            _ => None,
+                        }
+                    }
+                }
+
+                impl ::core::fmt::Debug for FixtureKind {
+                    fn fmt(&self, f: &mut ::core::fmt::Formatter) -> ::core::fmt::Result {
+                        if let Some(name) = self.variant_name() {
+                            f.write_str(name)
+                        } else {
+                            f.write_fmt(format_args!("<UNKNOWN {:?}>", self.0))
+                        }
+                    }
+                }
+
+                impl<'a> ::flatbuffers::Follow<'a> for FixtureKind {
+                    type Inner = Self;
+
+                    #[inline]
+                    unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                        let b = unsafe { ::flatbuffers::read_scalar_at::<u8>(buf, loc) };
+                        Self(b)
+                    }
+                }
+
+                impl ::flatbuffers::Push for FixtureKind {
+                    type Output = FixtureKind;
+
+                    #[inline]
+                    unsafe fn push(&self, dst: &mut [u8], _written_len: usize) {
+                        unsafe { ::flatbuffers::emplace_scalar::<u8>(dst, self.0) };
+                    }
+                }
+
+                impl ::flatbuffers::EndianScalar for FixtureKind {
+                    type Scalar = u8;
+
+                    #[inline]
+                    fn to_little_endian(self) -> u8 {
+                        self.0.to_le()
+                    }
+
+                    #[inline]
+                    #[allow(clippy::wrong_self_convention)]
+                    fn from_little_endian(v: u8) -> Self {
+                        let b = u8::from_le(v);
+                        Self(b)
+                    }
+                }
+
+                impl<'a> ::flatbuffers::Verifiable for FixtureKind {
+                    #[inline]
+                    fn run_verifier(
+                        v: &mut ::flatbuffers::Verifier, pos: usize
+                    ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                        u8::run_verifier(v, pos)
+                    }
+                }
+
+                impl ::flatbuffers::SimpleToVerifyInSlice for FixtureKind {}
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MIN_ROOF_STYLE: u8 = 0;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]

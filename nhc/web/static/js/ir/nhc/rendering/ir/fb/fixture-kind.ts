@@ -49,5 +49,20 @@ export enum FixtureKind {
   Logs = 43,
   Stump = 44,
   Boulder = 45,
-  Flower = 46
+  Flower = 46,
+  Sarcophagus = 47,
+  Throne = 48,
+  Rug = 49,
+  Bars = 50,
+  WeaponRack = 51,
+  Telescope = 52,
+  Bench = 53,
+  Crystal = 54,
+  Portal = 55,
+  Cart = 56,
+  Boat = 57,
+  Cage = 58,
+  Anvil = 59,
+  Monolith = 60,
+  Cairn = 61
 }

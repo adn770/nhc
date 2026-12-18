@@ -196,27 +196,16 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
                 material=material_plain(seed=0),
             )))
 
-    # 4. Building polygon base fill.
-    building_polygon = getattr(ctx, "building_polygon", None)
-    if building_polygon:
+    # 4. Building floor base fill. A building's interior is the
+    # ``dungeon`` region (``build_render_context`` gives it the
+    # building's polygon); an empty ``region_ref`` would be dropped by
+    # the rasteriser and leave the boards unpainted.
+    if getattr(ctx, "building_polygon", None) or is_wood:
         material = material_wood(seed=0) if is_wood else material_plain(seed=0)
         result.append(_wrap(_make_paint_op(
-            region_ref="",
+            region_ref="dungeon",
             material=material,
         )))
-    elif is_wood:
-        # Per-tile wood floor coverage when no polygon set.
-        for y in range(level.origin_y, level.origin_y + level.height):
-            for x in range(level.origin_x, level.origin_x + level.width):
-                tile = level.tile_at(x, y)
-                if tile.terrain is not Terrain.FLOOR:
-                    continue
-                if (x, y) in cave_tiles:
-                    continue
-                result.append(_wrap(_make_paint_op(
-                    region_ref="",
-                    material=material_wood(seed=0),
-                )))
 
     # 5. Stone-variant decorators — emit one PaintOp per disjoint
     # ``<prefix>.<i>`` region registered by ``_emit_floor_layers``.

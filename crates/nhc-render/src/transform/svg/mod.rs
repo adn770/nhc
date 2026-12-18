@@ -29,7 +29,7 @@ use crate::ir::{floor_ir_buffer_has_identifier, root_as_floor_ir};
 use crate::painter::SvgPainter;
 
 use super::png::{
-    dispatch_ops, resolve_layer_filter, BARE_SKIP_OPS, BG_B, BG_G, BG_R,
+    dispatch_ops, draw_extras, resolve_layer_filter, RenderOptions, BARE_SKIP_OPS, BG_B, BG_G, BG_R,
 };
 
 // Cross-rasteriser parity helper — used by the test harness
@@ -84,6 +84,19 @@ pub fn floor_ir_to_svg(
     layer: Option<&str>,
     bare: bool,
 ) -> Result<String, SvgError> {
+    floor_ir_to_svg_with(
+        buf, scale, layer, bare, RenderOptions::default(),
+    )
+}
+
+/// [`floor_ir_to_svg`] with [`RenderOptions`].
+pub fn floor_ir_to_svg_with(
+    buf: &[u8],
+    scale: f32,
+    layer: Option<&str>,
+    bare: bool,
+    options: RenderOptions,
+) -> Result<String, SvgError> {
     if buf.len() < 8 || !floor_ir_buffer_has_identifier(buf) {
         return Err(SvgError::InvalidBuffer(
             "buffer does not carry the NIR5 file_identifier".to_string(),
@@ -105,6 +118,7 @@ pub fn floor_ir_to_svg(
 
     let mut painter = SvgPainter::new();
     dispatch_ops(&fir, layer_filter, skip_filter, &mut painter);
+    draw_extras(&fir, layer_filter, options, &mut painter);
     let (defs, body) = painter.into_parts();
 
     Ok(assemble_envelope(pw, ph, padding, scale, &defs, &body))

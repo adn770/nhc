@@ -1918,11 +1918,57 @@ pub fn draw<'a>(
             .pre_concat(Transform::translate(-pivot_x as f32, -pivot_y as f32));
         painter.push_transform(xform);
     }
+    let placed = placement(kind, &anchors.get(0));
+    if let Some(xform) = placed {
+        painter.push_transform(xform);
+    }
     let painted = draw_fixture_kind(kind, anchors, op, painter);
+    if placed.is_some() {
+        painter.pop_transform();
+    }
     if scaled {
         painter.pop_transform();
     }
     painted
+}
+
+/// Turn and shift asked for by an op's first anchor. An op that turns
+/// or shifts carries that anchor alone.
+///
+/// - `orientation`: quarter turns clockwise, about the tile's centre.
+///   Stairs keep their direction in bit 0 and their turns in bits 1-2.
+/// - `cx_off` / `cy_off`: shift in 64ths of a tile from 128 (no
+///   shift); 0 means unset.
+///
+/// The scattered details (webs, skulls, bones, stones) give these
+/// fields meanings of their own and are left alone.
+fn placement(kind: FixtureKind, a: &Anchor) -> Option<Transform> {
+    if matches!(
+        kind,
+        FixtureKind::Web | FixtureKind::Skull | FixtureKind::Bone
+            | FixtureKind::LooseStone
+    ) {
+        return None;
+    }
+    let turns = if kind == FixtureKind::Stair {
+        (a.orientation() >> 1) & 3
+    } else {
+        a.orientation() & 3
+    };
+    let shift = |v: u8| {
+        if v == 0 { 0.0 } else { (f64::from(v) - 128.0) / 64.0 * CELL }
+    };
+    let (dx, dy) = (shift(a.cx_off()), shift(a.cy_off()));
+    if turns == 0 && dx == 0.0 && dy == 0.0 {
+        return None;
+    }
+    let cx = ((f64::from(a.x()) + 0.5) * CELL) as f32;
+    let cy = ((f64::from(a.y()) + 0.5) * CELL) as f32;
+    let angle = f32::from(turns) * std::f32::consts::FRAC_PI_2;
+    Some(
+        Transform::translate(dx as f32, dy as f32)
+            .pre_concat(Transform::rotate_around(angle, cx, cy)),
+    )
 }
 
 fn draw_fixture_kind<'a>(
@@ -1931,6 +1977,14 @@ fn draw_fixture_kind<'a>(
     op: FixtureOp<'a>,
     painter: &mut dyn Painter,
 ) -> bool {
+    let plan = super::props::has_plan(kind)
+        && anchors.get(0).variant() & super::props::PLAN != 0;
+    if plan || super::props::is_prop(kind) {
+        for i in 0..anchors.len() {
+            super::props::paint(kind, &anchors.get(i), painter);
+        }
+        return true;
+    }
     match kind {
         FixtureKind::Tree => {
             let (free, groves) = split_by_group(&anchors);
@@ -1972,7 +2026,7 @@ fn draw_fixture_kind<'a>(
             let stairs: Vec<(i32, i32, u8)> = (0..anchors.len())
                 .map(|i| {
                     let a = anchors.get(i);
-                    (a.x(), a.y(), a.orientation())
+                    (a.x(), a.y(), a.orientation() & 1)
                 })
                 .collect();
             paint_stairs(painter, &stairs, "dungeon", "#FFFFFF");

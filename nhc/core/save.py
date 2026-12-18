@@ -239,6 +239,8 @@ def _serialize_level(level: Level) -> dict[str, Any]:
                 td["surface_type"] = tile.surface_type.value
             if tile.door_side:
                 td["door_side"] = tile.door_side
+            if getattr(tile, "door_style", ""):
+                td["door_style"] = tile.door_style
             if tile.opened_at_turn is not None:
                 td["opened_at_turn"] = tile.opened_at_turn
             row_data.append(td)
@@ -305,6 +307,7 @@ def _deserialize_level(data: dict[str, Any]) -> Level:
                     if "surface_type" in td else SurfaceType.NONE
                 ),
                 door_side=td.get("door_side", ""),
+                door_style=td.get("door_style", ""),
                 opened_at_turn=td.get("opened_at_turn"),
             )
             row.append(tile)

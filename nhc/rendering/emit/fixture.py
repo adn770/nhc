@@ -83,6 +83,56 @@ def _make_fixture_op(
     return op
 
 
+def _offset_byte(shift: float) -> int:
+    """Sub-tile shift, in squares, as ``Anchor.cx_off`` / ``cy_off``."""
+    if not shift:
+        return 0
+    return max(1, min(255, round(128 + shift * 64)))
+
+
+def _thing_ops(level: Any, seed: int) -> list[OpEntryT]:
+    """Ops for ``Level.decor`` and for the tagged centrepiece tiles.
+
+    Things that are neither turned, shifted nor resized share one op
+    per drawing; the painter turns and scales a whole op, so any other
+    thing gets an op of its own.
+    """
+    from nhc.dungeon.model import Decor
+    from nhc.rendering.things import (
+        FEATURE_THINGS, THINGS, quarter_turns,
+    )
+
+    placed: list[Decor] = []
+    for x, y, tile in level.iter_world():
+        tagged = FEATURE_THINGS.get(tile.feature)
+        if tagged is not None:
+            placed.append(Decor(tagged[0], x, y, size=tagged[1]))
+    placed.extend(getattr(level, "decor", None) or [])
+
+    plain: dict[tuple[int, int], list[AnchorT]] = {}
+    single: list[OpEntryT] = []
+    for item in placed:
+        thing = THINGS[item.thing]
+        turns = quarter_turns(thing, item.facing)
+        if not (turns or item.dx or item.dy) and item.size == 1.0:
+            plain.setdefault((thing.kind, thing.variant), []).append(
+                _make_anchor(item.x, item.y, variant=thing.variant))
+            continue
+        anchor = _make_anchor(
+            item.x, item.y, variant=thing.variant, orientation=turns)
+        anchor.cxOff = _offset_byte(item.dx)
+        anchor.cyOff = _offset_byte(item.dy)
+        op = _make_fixture_op(
+            region_ref="", kind=thing.kind, anchors=[anchor], seed=seed)
+        op.scale = float(item.size)
+        single.append(_wrap(op))
+    return [
+        _wrap(_make_fixture_op(
+            region_ref="", kind=kind, anchors=anchors, seed=seed))
+        for (kind, _), anchors in plain.items()
+    ] + single
+
+
 def emit_fixtures(builder: Any) -> list[OpEntryT]:
     """Walk level features to produce V5FixtureOp entries.
 
@@ -249,6 +299,9 @@ def emit_fixtures(builder: Any) -> list[OpEntryT]:
             anchors=flower_anchors,
             seed=seed,
         )))
+
+    # 7. Things: the centrepiece tags of small sites, and decor.
+    result.extend(_thing_ops(level, seed))
 
     # Stable-sort by canopy height so taller features paint last and
     # cover the shorter ones planted beneath them (e.g. a tree's canopy

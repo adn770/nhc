@@ -442,18 +442,29 @@ def test_cuts_for_room_doors_no_doors_returns_empty() -> None:
     assert cuts_for_room_doors(room, level) == []
 
 
-def test_cuts_for_room_doors_open_locked_closed_all_door_wood() -> None:
-    """door_open / door_closed / door_locked all map to DoorWood."""
+def test_cuts_for_room_doors_closed_and_locked_are_door_wood() -> None:
+    """door_closed / door_locked map to DoorWood: a drawn map does not
+    give away which doors are locked."""
     from nhc.rendering._outline_helpers import cuts_for_room_doors
     from nhc.rendering.ir._fb.CutStyle import CutStyle
 
-    for feature in ("door_open", "door_closed", "door_locked", "door"):
+    for feature in ("door_closed", "door_locked", "door"):
         level, room = _make_room_with_door(feature, "east")
         cuts = cuts_for_room_doors(room, level)
         assert len(cuts) == 1, f"expected 1 cut for {feature!r}"
         assert cuts[0].style == CutStyle.DoorWood, (
             f"{feature!r} should map to DoorWood"
         )
+
+
+def test_cuts_for_room_doors_open_is_an_archway() -> None:
+    """An open door is drawn as an open doorway."""
+    from nhc.rendering._outline_helpers import cuts_for_room_doors
+    from nhc.rendering.ir._fb.CutStyle import CutStyle
+
+    level, room = _make_room_with_door("door_open", "east")
+    cuts = cuts_for_room_doors(room, level)
+    assert [c.style for c in cuts] == [CutStyle.Archway]
 
 
 def test_cuts_for_room_doors_iron_maps_to_door_iron() -> None:

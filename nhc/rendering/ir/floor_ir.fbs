@@ -280,6 +280,23 @@ enum FixtureKind : ubyte {
   // Garden flower clump — a small petalled bloom for manicured
   // formal-garden flower beds. Appended (no renumber).
   Flower      = 46,
+  // Furniture and landmarks of authored places, all seen from
+  // above (``transform/png/props.rs``). Appended (no renumber).
+  Sarcophagus = 47,
+  Throne      = 48,
+  Rug         = 49,
+  Bars        = 50,
+  WeaponRack  = 51,
+  Telescope   = 52,
+  Bench       = 53,
+  Crystal     = 54,
+  Portal      = 55,
+  Cart        = 56,
+  Boat        = 57,
+  Cage        = 58,
+  Anvil       = 59,
+  Monolith    = 60,
+  Cairn       = 61,
 }
 
 // RoofOp dispatches geometry directly off ``style`` (today's

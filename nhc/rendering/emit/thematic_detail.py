@@ -109,6 +109,11 @@ def _candidates_with_wall_corners(level: Any) -> tuple[
     return thematic_payload, detail_payload
 
 
+def _decor_squares(level: Any) -> set[tuple[int, int]]:
+    """Squares with a thing on them: no bones or stones on top."""
+    return {(d.x, d.y) for d in getattr(level, "decor", None) or []}
+
+
 def emit_thematic_details(builder: Any) -> list[OpEntryT]:
     """Walk the candidate set and emit Web / Skull / Bone fixtures.
 
@@ -142,7 +147,10 @@ def emit_thematic_details(builder: Any) -> list[OpEntryT]:
     )
 
     per_kind: dict[int, list[AnchorT]] = {}
+    taken = _decor_squares(level)
     for kind_u8, x, y, orientation in placements:
+        if (int(x), int(y)) in taken:
+            continue
         v5_kind = _THEM_KIND_TO_V5.get(int(kind_u8))
         if v5_kind is None:
             continue
@@ -188,6 +196,8 @@ def emit_loose_stones(builder: Any) -> list[OpEntryT]:
     coords = floor_detail_loose_stone_anchors(
         detail_payload, seed, theme, macabre,
     )
+    taken = _decor_squares(level)
+    coords = [c for c in coords if (int(c[0]), int(c[1])) not in taken]
     if not coords:
         return []
     anchors = [_make_anchor(int(x), int(y)) for (x, y) in coords]

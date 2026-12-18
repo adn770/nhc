@@ -53,7 +53,7 @@ class TestTileEmpty:
         assert Tile.__slots__ == (
             "terrain", "feature", "explored", "visible", "door_side",
             "opened_at_turn", "buried", "dug_floor", "dug_wall",
-            "surface_type",
+            "surface_type", "door_style",
         )
 
 

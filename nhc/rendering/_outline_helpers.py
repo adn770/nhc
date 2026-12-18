@@ -58,7 +58,7 @@ CELL = 32  # mirrors nhc.rendering._ir_helpers.CELL
 # (no current generator emits it; defensive entry for future use).
 _DOOR_FEATURE_TO_CUT_STYLE: dict[str, int] = {
     "door": CutStyle.DoorWood,
-    "door_open": CutStyle.DoorWood,
+    "door_open": CutStyle.Archway,
     "door_closed": CutStyle.DoorWood,
     "door_locked": CutStyle.DoorWood,
     "door_secret": CutStyle.DoorSecret,
@@ -403,6 +403,35 @@ def outline_from_polygon(
 # ── Door cut resolution ────────────────────────────────────────
 
 
+# ``Tile.door_style`` → how the door is drawn. The style says what the
+# door is made of; its state (closed, locked, secret) stays in
+# ``Tile.feature``, and a locked door looks like any closed one.
+DOOR_STYLES: dict[str, int] = {
+    "wood": CutStyle.DoorWood,
+    "oak": CutStyle.DoorWoodOak,
+    "stone": CutStyle.DoorStone,
+    "iron": CutStyle.DoorIron,
+    "banded": CutStyle.DoorIronBanded,
+    "bronze": CutStyle.DoorBronze,
+    "magical": CutStyle.DoorMagical,
+    "portcullis": CutStyle.PortcullisGate,
+    "gate": CutStyle.WoodGate,
+    "archway": CutStyle.Archway,
+}
+
+
+def _cut_style_for_door(tile: Any) -> int:
+    """Pick the CutStyle of a door tile.
+
+    A secret door is drawn as such whatever it is made of, and an open
+    one as an open doorway.
+    """
+    style = _DOOR_FEATURE_TO_CUT_STYLE[tile.feature]
+    if tile.feature in ("door_secret", "door_open"):
+        return style
+    return DOOR_STYLES.get(getattr(tile, "door_style", ""), style)
+
+
 def cuts_for_room_doors(
     room: Room, level: Level,
 ) -> list[CutT]:
@@ -450,7 +479,7 @@ def cuts_for_room_doors(
             cut = CutT()
             cut.start = _vec2(*start)
             cut.end = _vec2(*end)
-            cut.style = _DOOR_FEATURE_TO_CUT_STYLE[tile.feature]
+            cut.style = _cut_style_for_door(tile)
             cuts.append(cut)
 
     return cuts

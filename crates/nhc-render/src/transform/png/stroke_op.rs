@@ -195,6 +195,32 @@ pub fn draw<'a>(
         _ => {}
     }
 
+    // An open line: the partitions inside a building.
+    if !outline.closed() {
+        let verts = match outline.vertices() {
+            Some(v) if v.len() >= 2 => v,
+            _ => return false,
+        };
+        let mut path = PathOps::new();
+        path.move_to(Vec2::new(verts.get(0).x(), verts.get(0).y()));
+        for i in 1..verts.len() {
+            path.line_to(Vec2::new(verts.get(i).x(), verts.get(i).y()));
+        }
+        let color = substance_color(
+            family, wm.style(), wm.tone(), PaletteRole::Shadow,
+        );
+        painter.stroke_path(
+            &path,
+            &Paint::solid(color),
+            &Stroke {
+                width: treatment_stroke_width(wm.treatment()),
+                line_cap: LineCap::Round,
+                ..Stroke::default()
+            },
+        );
+        return true;
+    }
+
     let (path, _multi) = match outline_to_path(&outline) {
         Some(p) => p,
         None => return false,

@@ -25,9 +25,11 @@ use crate::painter::{Painter, SkiaPainter};
 pub mod enclosure;
 pub mod fixture_op;
 pub mod hatch_op;
+mod openings;
 pub mod masonry;
 pub mod paint_op;
 pub mod path_op;
+mod props;
 pub mod region_path;
 mod roof;
 pub mod roof_op;
@@ -139,6 +141,25 @@ pub fn floor_ir_to_png(
     scale: f32,
     layer: Option<&str>,
 ) -> Result<Vec<u8>, PngError> {
+    floor_ir_to_png_with(buf, scale, layer, RenderOptions::default())
+}
+
+/// What a render may add to, or change in, the floor as the game
+/// shows it. The default is the game's own look, to the pixel.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RenderOptions {
+    /// Draw doors and openings on the walls. The browser paints its
+    /// own door layer, so the game leaves this off.
+    pub doors: bool,
+}
+
+/// [`floor_ir_to_png`] with [`RenderOptions`].
+pub fn floor_ir_to_png_with(
+    buf: &[u8],
+    scale: f32,
+    layer: Option<&str>,
+    options: RenderOptions,
+) -> Result<Vec<u8>, PngError> {
     if buf.len() < 8 || !floor_ir_buffer_has_identifier(buf) {
         return Err(PngError::InvalidBuffer(
             "buffer does not carry the NIR5 file_identifier".to_string(),
@@ -166,6 +187,7 @@ pub fn floor_ir_to_png(
     let mut painter = SkiaPainter::with_transform(&mut pixmap, transform);
 
     dispatch_ops(&fir, layer_filter, None, &mut painter);
+    draw_extras(&fir, layer_filter, options, &mut painter);
 
     drop(painter);
     pixmap
@@ -251,6 +273,19 @@ pub(crate) fn dispatch_ops(
             }
             _ => {}
         }
+    }
+}
+
+/// The passes [`RenderOptions`] adds after the ops. A single-layer
+/// render shows that layer alone.
+pub(crate) fn draw_extras(
+    fir: &FloorIR<'_>,
+    layer_filter: Option<&'static [Op]>,
+    options: RenderOptions,
+    painter: &mut dyn Painter,
+) {
+    if options.doors && layer_filter.is_none() {
+        openings::draw(fir, painter);
     }
 }
 

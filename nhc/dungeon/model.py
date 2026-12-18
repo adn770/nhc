@@ -684,6 +684,8 @@ class Tile:
     dug_floor: bool = False  # True after first floor dig (second dig = fall)
     dug_wall: bool = False  # True when a wall was dug into a passage
     surface_type: SurfaceType = SurfaceType.NONE
+    door_style: str = ""  # what the door is made of, for maps that draw
+                          # doors: "iron", "stone"... (see DOOR_STYLES)
 
     @classmethod
     def empty(cls) -> Tile:
@@ -742,6 +744,22 @@ class EntityPlacement:
     x: int = 0
     y: int = 0
     extra: dict = field(default_factory=dict)  # patrol routes, hidden, dc, etc.
+
+
+@dataclass
+class Decor:
+    """A thing placed on a level for the eye.
+
+    ``thing`` is an id of the registry (``nhc/rendering/things.py``).
+    Decor is scenery: it neither blocks nor does anything in play.
+    """
+    thing: str
+    x: int
+    y: int
+    facing: str = ""        # "north", "south", "east", "west"
+    size: float = 1.0       # in squares, about the tile's centre
+    dx: float = 0.0         # shift from the tile's centre, in squares
+    dy: float = 0.0
 
 
 @dataclass
@@ -872,6 +890,8 @@ class Level:
     teleporter_pairs: dict[
         tuple[int, int], tuple[int, int]
     ] = field(default_factory=dict)
+    # Scenery placed by site assemblers and authored places.
+    decor: list[Decor] = field(default_factory=list)
     # World-space origin of the tile grid. Surfaces and dungeons keep
     # ``(0, 0)`` so ``tiles[y][x]`` is a world coordinate. Building
     # floors allocate a footprint-sized grid anchored at the building's

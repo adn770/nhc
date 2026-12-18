@@ -219,10 +219,26 @@ def _collect_terrain_systems(
     owned by another region — water tiles inside a cave system stay
     on the cave region.
     """
+    if terrain is Terrain.GRASS:
+        predicate = _is_grass_tile
+    else:
+        def predicate(lv: Any, x: int, y: int) -> bool:
+            return lv.tile_at(x, y).terrain == terrain
     return _collect_predicate_components(
-        level,
-        lambda lv, x, y: lv.tile_at(x, y).terrain == terrain,
-        exclude=exclude,
+        level, predicate, exclude=exclude,
+    )
+
+
+def _is_grass_tile(level: Any, x: int, y: int) -> bool:
+    """Grass, or the open ground of a small site.
+
+    Graveyards, camps and the like lay ``FLOOR`` tagged ``FIELD`` with
+    no room over it, so nothing else would paint their ground.
+    """
+    tile = level.tile_at(x, y)
+    return tile.terrain is Terrain.GRASS or (
+        tile.terrain is Terrain.FLOOR
+        and tile.surface_type in (SurfaceType.FIELD, SurfaceType.GARDEN)
     )
 
 
