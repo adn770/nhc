@@ -203,7 +203,16 @@ def _thing_ops(
     )
 
     placed: list[Decor] = list(stairs or [])
+    trees = getattr(level.metadata, "trees", "") if getattr(
+        level, "metadata", None) else ""
     for x, y, tile in level.iter_world():
+        if trees and tile.feature == "tree":
+            # No two alike, though a map draws them the same each time.
+            placed.append(Decor(
+                trees, x, y, size=1.5 + (x * 7 + y * 13) % 5 * 0.2,
+                facing=("north", "east", "south", "west")[
+                    (x * 3 + y * 5) % 4]))
+            continue
         tagged = FEATURE_THINGS.get(tile.feature)
         if tagged is not None:
             placed.append(Decor(tagged[0], x, y, size=tagged[1]))
@@ -336,7 +345,9 @@ def emit_fixtures(builder: Any) -> list[OpEntryT]:
     free_tree_tiles: list[tuple[int, int]] = []
     tree_groves: list[list[tuple[int, int]]] = []
     from nhc.rendering._features_svg import _connected_tree_groves
-    for grove in _connected_tree_groves(level):
+    other_trees = getattr(level.metadata, "trees", "") if getattr(
+        level, "metadata", None) else ""
+    for grove in () if other_trees else _connected_tree_groves(level):
         tiles = sorted(grove)
         if len(tiles) <= 2:
             free_tree_tiles.extend(tiles)

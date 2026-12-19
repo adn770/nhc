@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import random
 
-from nhc.dungeon.model import Level, SurfaceType, Terrain
+from nhc.dungeon.model import Decor, Level, SurfaceType, Terrain
 from nhc.hexcrawl.model import Biome, HexFeatureType, MinorFeatureType
 from nhc.sites._ground import trample
 from nhc.sites._scenery import rocks_around, scatter_wild
@@ -43,6 +43,8 @@ def assemble_den(
         tile.surface_type = SurfaceType.FIELD
 
     rocks_around(surface, site_id, (fx, fy))
+    if feature is MinorFeatureType.NEST:
+        surface.decor.append(Decor("nest", fx, fy, size=2.4))
     trample(surface, site_id, (fx, fy), 3)
     scatter_wild(surface, site_id)
 

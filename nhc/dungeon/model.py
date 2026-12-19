@@ -840,8 +840,10 @@ class LevelMetadata(FillsDefaults):
     narrative_hooks: list[str] = field(default_factory=list)
     faction: str | None = None
     ambient: str = ""
-    # The ground of an open place, in place of grass.
+    # The ground of an open place, in place of grass, and the thing its
+    # trees are drawn as, when they are not the leafy ones.
     ground: str = ""
+    trees: str = ""
     template: str | None = None
     # Site surfaces (town, keep, ruin, cottage, temple courtyards)
     # ship prerevealed so the client renders the layout without fog

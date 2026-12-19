@@ -307,3 +307,56 @@ def test_a_walk_does_not_lie_on_the_paving():
             assert walk.kind == "gravel"
             assert all(surface.tile_at(*s).terrain is Terrain.GRASS
                        for s in walk.squares)
+
+
+def test_the_smallest_farm_has_a_field_too():
+    from nhc.sites._types import SiteTier
+    tilled = 0
+    for seed in range(20):
+        surface = assemble_farm(
+            "s", random.Random(seed), tier=SiteTier.TINY).surface
+        tilled += any(p.kind != "dirt" for p in surface.patches)
+        for x, y in (q for p in surface.patches for q in p.squares):
+            assert surface.tile_at(x, y).terrain is Terrain.GRASS
+        assert sum(d.thing == "scarecrow" for d in surface.decor) <= 1
+    assert tilled >= 17
+
+
+def test_trees_are_those_of_the_land():
+    looks = set()
+    for biome in (Biome.GREENLANDS, Biome.SANDLANDS, Biome.ICELANDS,
+                  Biome.DEADLANDS):
+        surface = assemble_site(
+            "cottage", "t", random.Random(6), biome=biome).surface
+        assert any(t.feature == "tree" for t in surface.iter_tiles())
+        assert surface.metadata.trees in ("", *THINGS)
+        looks.add(surface.metadata.trees)
+    assert len(looks) == 4
+
+
+def test_deserts_have_fewer_trees():
+    def trees(biome):
+        surface = assemble_site("town", "t", random.Random(3),
+                                size_class="hamlet", biome=biome).surface
+        return sum(t.feature == "tree" for t in surface.iter_tiles())
+    assert trees(Biome.SANDLANDS) < trees(Biome.FOREST) / 3
+
+
+def test_bones_and_herbs_lie_about():
+    from nhc.sites.clearing import assemble_clearing
+    for feature, thing in ((MinorFeatureType.BONE_PILE, "bones"),
+                           (MinorFeatureType.HERB_PATCH, "flowers")):
+        surface = assemble_clearing(
+            "c", random.Random(2), feature=feature).surface
+        assert sum(d.thing == thing for d in surface.decor) >= 4
+        places = [(d.x, d.y) for d in surface.decor]
+        assert len(places) == len(set(places))
+
+
+def test_a_nest_is_not_a_burrow():
+    from nhc.sites.den import assemble_den
+    for feature, has in ((MinorFeatureType.NEST, True),
+                         (MinorFeatureType.BURROW, False)):
+        surface = assemble_den("d", random.Random(2), biome=Biome.FOREST,
+                               feature=feature).surface
+        assert any(d.thing == "nest" for d in surface.decor) is has

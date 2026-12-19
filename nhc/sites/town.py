@@ -51,7 +51,9 @@ from nhc.sites._site import (
     paint_outer_grass_ring, paint_surface_doors,
     stamp_building_door, stamp_building_door_on_floor,
 )
-from nhc.sites._ground import BARREN, beside_doors, cultivate
+from nhc.sites._ground import (
+    BARREN, beside_doors, cultivate, thin_woods,
+)
 from nhc.sites._interiors import INTERIORS, furnish_building
 from nhc.sites._placement import (
     safe_floor_near, smallest_leaf_door,
@@ -722,6 +724,7 @@ def assemble_town(
     _place_watch(site, size_class, rng)
     _place_street_margins(site, size_class, rng)
     _connect_cross_building_doors(site, cluster_plans)
+    thin_woods(surface, site_id, biome)
     # Small places live off the land around them.
     share, at_most = _TILLED.get(size_class, (0.0, 0))
     if share and biome not in BARREN:

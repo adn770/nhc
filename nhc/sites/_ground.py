@@ -32,6 +32,20 @@ BIOME_GROUND: dict[Biome, str] = {
     Biome.SWAMP: "marsh",
 }
 
+# And where a leafy tree would not stand.
+BIOME_TREES: dict[Biome, str] = {
+    Biome.SANDLANDS: "palm",
+    Biome.ICELANDS: "fir",
+    Biome.MOUNTAIN: "fir",
+    Biome.DEADLANDS: "dead-tree",
+}
+
+# How much of a settlement's wood the poorest lands can feed.
+BIOME_WOODS: dict[Biome, float] = {
+    Biome.SANDLANDS: 0.15, Biome.DEADLANDS: 0.25, Biome.ICELANDS: 0.5,
+    Biome.DRYLANDS: 0.5,
+}
+
 # What is grown, the commonest first, and where nothing is.
 CROPS = ("wheat", "vegetables", "ploughed", "wheat", "stubble", "meadow",
          "vineyard")
@@ -42,6 +56,21 @@ BARREN = frozenset({Biome.SANDLANDS, Biome.ICELANDS, Biome.DEADLANDS,
 def lay_biome_ground(surface: Level, biome: Biome | None) -> None:
     if not surface.metadata.ground:
         surface.metadata.ground = BIOME_GROUND.get(biome, "")
+    trees = BIOME_TREES.get(biome, "")
+    surface.metadata.trees = trees
+    for decor in surface.decor if trees else ():
+        if decor.thing == "tree":
+            decor.thing = trees
+            decor.size *= 1.6
+
+
+def thin_woods(surface: Level, site_id: str, biome: Biome | None) -> None:
+    """Leave a poor land only some of its trees and bushes."""
+    share = BIOME_WOODS.get(biome, 1.0)
+    rng = random.Random(f"{site_id}:woods")
+    for _, _, tile in surface.iter_world() if share < 1 else ():
+        if tile.feature in ("tree", "bush") and rng.random() > share:
+            tile.feature = None
 
 
 def lay_path(surface: Level, squares: Iterable[Square],
@@ -121,21 +150,30 @@ def road_across(surface: Level, site_id: str, line: int) -> None:
 
 
 def _arable(surface: Level, keep_off: set[Square]) -> set[Square]:
-    """Open field with nothing on it but scrub, a step from all else."""
+    """Open field with nothing on it but scrub, a step from all else.
+
+    A small plot has no land to spare: there the garden round the house
+    is planted too, right up to the wall.
+    """
+    small = surface.width <= 20
+    ground = ((SurfaceType.FIELD, SurfaceType.GARDEN) if small
+              else (SurfaceType.FIELD,))
+    step = 0 if small else 1
     def open_field(x: int, y: int) -> bool:
         tile = surface.tile_at(x, y)
         return (tile is not None and tile.terrain is Terrain.GRASS
-                and tile.surface_type is SurfaceType.FIELD
+                and tile.surface_type in ground
                 and tile.feature in (None, "tree", "bush", "flower")
                 and (x, y) not in keep_off)
 
-    edge = 3
+    edge = 1 if small else 3
     return {
         (x, y) for x, y, _ in surface.iter_world()
         if edge <= x < surface.width - edge
         and edge <= y < surface.height - edge
         and all(open_field(x + i, y + j)
-                for i in range(-1, 2) for j in range(-1, 2))}
+                for i in range(-step, step + 1)
+                for j in range(-step, step + 1))}
 
 
 def cultivate(
@@ -163,6 +201,8 @@ def cultivate(
         # Big fields first, smaller ones in what is left.
         most = 12 if attempt < 150 else 7
         w, h = rng.randint(4, most), rng.randint(4, max(5, most - 3))
+        if attempt > 250:
+            w, h = rng.randint(2, 4), rng.randint(2, 4)
         x, y = rng.choice(spots)
         own = {(x + i, y + j) for i in range(w) for j in range(h)}
         if not own <= free:
@@ -185,16 +225,18 @@ def _furnish_field(
     surface: Level, field: Rect, kind: str, rng: random.Random,
 ) -> None:
     cx, cy = field.center
-    if kind in ("wheat", "vegetables") and rng.random() < 0.6:
+    guards = sum(d.thing == "scarecrow" for d in surface.decor)
+    if (kind in ("wheat", "vegetables") and rng.random() < 0.6
+            and guards < (1 if surface.width <= 20 else 4)):
         surface.decor.append(Decor("scarecrow", cx, cy))
     elif kind == "stubble":
-        for _ in range(2):
+        for _ in range(2 if min(field.width, field.height) > 3 else 0):
             surface.decor.append(Decor(
                 "hayrick", rng.randrange(field.x + 1, field.x2 - 1),
                 rng.randrange(field.y + 1, field.y2 - 1), size=1.4))
     elif kind == "ploughed" and rng.random() < 0.5:
         surface.decor.append(Decor("plough", cx, cy, facing="east"))
-    elif kind == "meadow":
+    elif kind == "meadow" and min(field.width, field.height) > 3:
         fence_round(surface, field, gap=rng.choice(("north", "south")))
         surface.decor.append(Decor("trough", cx, cy, long=2, dx=0.5))
 

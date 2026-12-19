@@ -73,6 +73,26 @@ def mushroom_ring(
             dy=rng.uniform(-0.2, 0.2)))
 
 
+def strew(
+    surface: Level, site_id: str, centre: tuple[int, int],
+    things: tuple[str, ...], count: int,
+) -> None:
+    """More of the same around a centrepiece, thinning outwards."""
+    rng = random.Random(f"{site_id}:strewn")
+    cx, cy = centre
+    taken = {(d.x, d.y) for d in surface.decor} | {centre}
+    for _ in range(count):
+        x = cx + round(rng.gauss(0, 1.6))
+        y = cy + round(rng.gauss(0, 1.3))
+        if (x, y) in taken or not (1 <= x < surface.width - 1
+                                   and 1 <= y < surface.height - 1):
+            continue
+        taken.add((x, y))
+        surface.decor.append(Decor(
+            rng.choice(things), x, y, dx=rng.uniform(-0.25, 0.25),
+            dy=rng.uniform(-0.25, 0.25)))
+
+
 def rocks_around(
     surface: Level, site_id: str, centre: tuple[int, int],
 ) -> None:

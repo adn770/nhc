@@ -284,6 +284,24 @@ Macro kinds flow through the `_enter_*_site` helpers
 `_enter_farm_site`); they share the cache wiring on
 `SiteCacheManager` since M6d-3.
 
+## Ground, scenery and furniture
+
+What a site looks like beyond its layout comes last, from rngs seeded by the site's id. Nothing of it
+moves what the assembler's own rng decides, blocks a step, or is needed for play: it is `Decor`,
+`Level.patches` and `LevelMetadata.ground` / `.trees`.
+
+- `nhc/sites/_ground.py`: the ground and the trees of each biome, fields (`cultivate`), fences, paths
+  to the doors, roads, trampled earth.
+- `nhc/sites/_scenery.py`: belts of trees and stones, rubble and breaches, a garrison's yard.
+- `nhc/sites/_interiors.py`: what the rooms of each kind of building are for, floor by floor. The
+  furniture itself is in `nhc/dungeon/furnish.py`, shared with dungeons and authored places.
+
+`assemble_site` applies the ground of the biome and furnishes the buildings. Sites built by their own
+assembler get their ground in `Game._lay_ground_of`.
+
+To look at them all at once, render each kind over a few seeds and biomes side by side: most faults
+are plain in a contact sheet and in no test.
+
 ## What the player sees
 
 End-to-end UX flow for entering a town:
