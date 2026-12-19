@@ -79,6 +79,7 @@ def _squares(level: Level, marks: dict[Square, str],
     """Every square of the plan, as its mark."""
     squares: dict[Square, str] = {}
     lost: Counter[str] = Counter()
+    mouths = {(x, y) for x, y, _ in level.mouths}
     traps = {(e.x, e.y) for e in level.entities
              if e.entity_id.startswith("trap_")}
     for x, y, tile in level.iter_world():
@@ -96,7 +97,9 @@ def _squares(level: Level, marks: dict[Square, str],
             mark = _STAIRS.get(tile.feature or "", ".")
         if mark == "#" and tile.feature in _STAIRS:
             mark = _STAIRS[tile.feature]
-        if mark == "." and (x, y) in marks:
+        if mark == "." and (x, y) in mouths:
+            mark = "@"
+        elif mark == "." and (x, y) in marks:
             mark = marks[x, y]
         elif mark == "." and (x, y) in traps:
             mark = "^"

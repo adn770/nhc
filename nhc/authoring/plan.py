@@ -22,11 +22,13 @@ TRAP = "^"
 RUBBLE = "%"
 UP = "<"
 DOWN = ">"
+MOUTH = "@"
 
 MARKS: dict[str, str] = {
     FLOOR: "floor", PASSAGE: "passage", WATER: "water", DOOR: "door",
     SECRET: "secret door", OPEN: "open door", TRAP: "trap",
     RUBBLE: "rubble", UP: "stairs up", DOWN: "stairs down",
+    MOUTH: "a way out of a cave",
 }
 DOORS = {DOOR: "door_closed", SECRET: "door_secret", OPEN: "door_open"}
 
@@ -54,6 +56,8 @@ class Plan:
     line: int = 0                       # of the first row in the file
     column: int = 0
     cave: bool = False
+    # Squares where the cave opens to the outside, and on what side.
+    mouths: list[tuple[Square, str]] = field(default_factory=list)
     squares: dict[Square, str] = field(default_factory=dict)
     rooms: list[PlanRoom] = field(default_factory=list)
     doors: list[PlanDoor] = field(default_factory=list)
@@ -141,7 +145,37 @@ def parse_plan(
                      'say what it is under "marks"')
     _find_rooms(plan, numbers)
     _hang_doors(plan)
+    _open_mouths(plan)
     return plan
+
+
+_STEPS = {"north": (0, -1), "south": (0, 1), "west": (-1, 0),
+          "east": (1, 0)}
+
+
+def _open_mouths(plan: Plan) -> None:
+    """The side each run of ``@`` opens on: away from the cave."""
+    for patch in patches(
+            {s for s, c in plan.squares.items() if c == MOUTH}):
+        first = min(patch, key=lambda s: (s[1], s[0]))
+        if not plan.cave:
+            plan.problem(first, '"@" is the mouth of a cave: '
+                         'say "walls: cave"')
+            continue
+
+        def beyond(side: str) -> list[bool]:
+            dx, dy = _STEPS[side]
+            return [(x + dx, y + dy) in plan.squares for x, y in patch]
+
+        opposite = {"north": "south", "south": "north",
+                    "west": "east", "east": "west"}
+        sides = [s for s in _STEPS
+                 if not any(beyond(s)) and all(beyond(opposite[s]))]
+        if not sides:
+            plan.problem(first, 'the "@" of a mouth go in a line at the '
+                         "edge of the cave, with floor behind each")
+            continue
+        plan.mouths += [(s, sides[0]) for s in sorted(patch)]
 
 
 def _find_rooms(

@@ -163,6 +163,7 @@ One character to the square, as today. These are fixed; anything else is declare
 | `~` | water | | `/` | open door or archway |
 | `^` | trap | | `<` `>` | stairs up, stairs down |
 | `1`-`99` | the room's number, on floor | | `%` | rubble |
+| `@` | where a cave opens to the outside | | | |
 
 Numbers of two digits take two squares, so letters stay free for things.
 

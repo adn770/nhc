@@ -516,6 +516,41 @@ def cuts_for_room_doors(
     return cuts
 
 
+def cuts_for_cave_mouths(
+    level: Any, squares: set[tuple[int, int]],
+) -> list[CutT]:
+    """One cut for each run of mouth squares of a cavern.
+
+    A cut runs so that the outside lies to its right on the map, as the
+    painter of mouths expects.
+    """
+    lines: dict[tuple[str, int], list[int]] = {}
+    for x, y, side in getattr(level, "mouths", None) or ():
+        if (x, y) in squares:
+            flat = side in ("north", "south")
+            lines.setdefault(
+                (side, y if flat else x), []).append(x if flat else y)
+    cuts = []
+    for (side, line), run in lines.items():
+        run.sort()
+        while run:
+            n = 1
+            while n < len(run) and run[n] == run[0] + n:
+                n += 1
+            a, b = run[0] * CELL, (run[0] + n) * CELL
+            run = run[n:]
+            far = (line + (side in ("south", "east"))) * CELL
+            start, end = {
+                "south": ((a, far), (b, far)), "north": ((b, far), (a, far)),
+                "west": ((far, a), (far, b)), "east": ((far, b), (far, a)),
+            }[side]
+            cut = CutT()
+            cut.start, cut.end = _vec2(*start), _vec2(*end)
+            cut.style = CutStyle.None_
+            cuts.append(cut)
+    return cuts
+
+
 # ── Enclosure gate cut resolution ─────────────────────────────
 
 

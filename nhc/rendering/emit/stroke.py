@@ -88,7 +88,7 @@ def emit_strokes(builder: Any) -> list[OpEntryT]:
         _collect_cave_systems, _collect_corridor_tiles,
     )
     from nhc.rendering._outline_helpers import (
-        cuts_for_doorless_openings, cuts_for_room_corridor_openings,
+        cuts_for_cave_mouths, cuts_for_doorless_openings, cuts_for_room_corridor_openings,
         cuts_for_room_doors,
     )
 
@@ -156,7 +156,7 @@ def emit_strokes(builder: Any) -> list[OpEntryT]:
                 result.append(_wrap(_make_stroke_op(
                     region_ref=f"cave.{i}",
                     wall_material=wm,
-                    cuts=[],
+                    cuts=cuts_for_cave_mouths(level, set(tile_group)),
                 )))
 
         # 4. Corridor (single op).

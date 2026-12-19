@@ -979,6 +979,9 @@ class Level(FillsDefaults):
     # Stairs that are more than a plain flight into the nearest wall.
     stair_looks: dict[tuple[int, int], StairLook] = field(
         default_factory=dict)
+    # Where a cave opens to the outside: the squares of its mouths, and
+    # the side each opens on.
+    mouths: list[tuple[int, int, str]] = field(default_factory=list)
     # The building around this floor, as a ``Site`` of one building, when
     # the level is walked like a dungeon floor but is drawn as a
     # building's (the towers of authored places).

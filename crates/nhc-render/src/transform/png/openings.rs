@@ -12,8 +12,8 @@
 use crate::ir::{CutStyle, FloorIR, Op, WallTreatment};
 use crate::painter::material::{substance_color, Family, PaletteRole};
 use crate::painter::{
-    Color, FillRule, LineCap, LineJoin, Paint, Painter, PathOps, Stroke,
-    Vec2,
+    Color, FillRule, LineCap, LineJoin, Paint, Painter, PathOp, PathOps,
+    Stroke, Vec2,
 };
 
 use super::material_from_fb;
@@ -222,6 +222,128 @@ fn draw_secret(
     );
 }
 
+const CELL: f32 = 32.0;
+
+/// How far inside the mouth its jaws take over from the wall.
+const JAW: f32 = 0.2 * CELL;
+
+/// Where a wall crosses the mouth, at each side of it: places along the
+/// cut, nearest to its two ends.
+fn crossings(f: &Frame, wall: &PathOps) -> (f32, f32) {
+    let local = |p: Vec2| {
+        let (dx, dy) = (p.x - f.mid.x, p.y - f.mid.y);
+        (dx * f.u.x + dy * f.u.y, dx * f.v.x + dy * f.v.y)
+    };
+    let mut line: Vec<Vec2> = Vec::new();
+    let mut found: Vec<f32> = Vec::new();
+    let mut scan = |line: &mut Vec<Vec2>| {
+        for pair in line.windows(2) {
+            let (a, b) = (local(pair[0]), local(pair[1]));
+            if (a.1 + JAW) * (b.1 + JAW) <= 0.0 && a.1 != b.1 {
+                let t = (-JAW - a.1) / (b.1 - a.1);
+                found.push(a.0 + (b.0 - a.0) * t);
+            }
+        }
+        line.clear();
+    };
+    for op in &wall.ops {
+        match *op {
+            PathOp::MoveTo(p) => {
+                scan(&mut line);
+                line.push(p);
+            }
+            PathOp::LineTo(p) => line.push(p),
+            PathOp::QuadTo(c, p) => {
+                let a = *line.last().unwrap_or(&p);
+                for i in 1..=8 {
+                    let t = i as f32 / 8.0;
+                    let m = 1.0 - t;
+                    line.push(Vec2::new(
+                        m * m * a.x + 2.0 * m * t * c.x + t * t * p.x,
+                        m * m * a.y + 2.0 * m * t * c.y + t * t * p.y,
+                    ));
+                }
+            }
+            PathOp::CubicTo(c, d, p) => {
+                let a = *line.last().unwrap_or(&p);
+                for i in 1..=8 {
+                    let t = i as f32 / 8.0;
+                    let m = 1.0 - t;
+                    let (w0, w1, w2, w3) = (
+                        m * m * m, 3.0 * m * m * t, 3.0 * m * t * t, t * t * t,
+                    );
+                    line.push(Vec2::new(
+                        w0 * a.x + w1 * c.x + w2 * d.x + w3 * p.x,
+                        w0 * a.y + w1 * c.y + w2 * d.y + w3 * p.y,
+                    ));
+                }
+            }
+            PathOp::Close => {
+                if let Some(first) = line.first().copied() {
+                    line.push(first);
+                }
+                scan(&mut line);
+            }
+        }
+    }
+    scan(&mut line);
+    let nearest = |end: f32| {
+        found
+            .iter()
+            .copied()
+            .filter(|u| (u - end).abs() < 0.8 * CELL)
+            .min_by(|a, b| (a - end).abs().total_cmp(&(b - end).abs()))
+            .unwrap_or(end)
+    };
+    (nearest(-f.len / 2.0), nearest(f.len / 2.0))
+}
+
+/// The mouth of a cave: its winding wall gives way to the open air
+/// between two broken jaws that spread outwards. The cut runs so that
+/// the outside is on its `v` side.
+fn draw_mouth(
+    f: &Frame, wall: &PathOps, wall_width: f32, floor: Color,
+    painter: &mut dyn Painter,
+) {
+    let (from, to) = crossings(f, wall);
+    // Spread and height of each break, in tiles.
+    let jaw = |start: f32, side: f32| {
+        [(0.0, -JAW / CELL), (0.10, 0.10), (0.02, 0.34), (0.24, 0.62),
+         (0.20, 0.88), (0.48, 1.20)]
+            .map(|(out, v)| f.at(start + side * out * CELL, v * CELL))
+    };
+    let (left, right) = (jaw(from, -1.0), jaw(to, 1.0));
+    // What is cleared reaches a little into the wall's own line, where
+    // the old end of the cave bulges.
+    let edge = wall_width;
+    let mut open = vec![
+        f.at(from - edge, -JAW + wall_width * 0.5),
+        f.at(from - 0.30 * CELL, 0.50 * CELL),
+        f.at(from - 0.75 * CELL, 3.4 * CELL),
+        f.at(to + 0.75 * CELL, 3.4 * CELL),
+        f.at(to + 0.30 * CELL, 0.50 * CELL),
+        f.at(to + edge, -JAW + wall_width * 0.5),
+    ];
+    open.dedup();
+    fill(painter, &open, floor);
+    for side in [left, right] {
+        let mut path = PathOps::new();
+        path.move_to(side[0]);
+        for p in &side[1..] {
+            path.line_to(*p);
+        }
+        painter.stroke_path(
+            &path,
+            &Paint::solid(INK),
+            &Stroke {
+                width: wall_width,
+                line_cap: LineCap::Round,
+                line_join: LineJoin::Round,
+            },
+        );
+    }
+}
+
 /// Colour of the floor the named region was painted with.
 fn floor_color(fir: &FloorIR<'_>, region: &str) -> Color {
     if let Some(ops) = fir.ops() {
@@ -266,11 +388,23 @@ pub(crate) fn draw(
             WallTreatment::Masonry | WallTreatment::Partition => 8.0,
             _ => 5.0,
         };
-        let floor = floor_color(fir, op.region_ref().unwrap_or(""));
+        let region = op.region_ref().unwrap_or("");
+        let floor = floor_color(fir, region);
+        if cuts.is_empty() {
+            continue;
+        }
+        let winding = fir.regions().and_then(
+            |regions| super::stroke_op::cave_wall(&op, regions));
         for cut in cuts.iter() {
             let (Some(a), Some(b)) = (cut.start(), cut.end()) else {
                 continue;
             };
+            if let (Some(wall), CutStyle::None) = (&winding, cut.style()) {
+                if let Some(f) = Frame::new((a.x(), a.y()), (b.x(), b.y())) {
+                    draw_mouth(&f, wall, width, floor, painter);
+                }
+                continue;
+            }
             draw_opening(
                 (a.x(), a.y()), (b.x(), b.y()), cut.style(), width,
                 floor, painter,
@@ -306,6 +440,23 @@ mod tests {
         ] {
             assert!(calls(style) > 1, "{style:?}");
         }
+    }
+
+    #[test]
+    fn a_mouth_is_open_ground_between_two_jaws() {
+        let mut p = MockPainter::default();
+        let f = Frame::new((32.0, 0.0), (0.0, 0.0)).unwrap();
+        assert!(f.v.y < 0.0, "a cut that runs west opens northwards");
+        // Walls that come up to it off their squares, and a cap.
+        let mut wall = PathOps::new();
+        wall.move_to(Vec2::new(-4.0, 60.0));
+        wall.line_to(Vec2::new(-4.0, -6.0));
+        wall.line_to(Vec2::new(30.0, -6.0));
+        wall.line_to(Vec2::new(30.0, 60.0));
+        let (from, to) = crossings(&f, &wall);
+        assert!((from + 14.0).abs() < 0.01 && (to - 20.0).abs() < 0.01);
+        draw_mouth(&f, &wall, 5.0, PAPER, &mut p);
+        assert_eq!(p.calls.len(), 3);
     }
 
     #[test]

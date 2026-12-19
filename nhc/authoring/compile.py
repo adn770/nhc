@@ -19,7 +19,7 @@ from nhc.authoring.place import (
     DoorSpec, LevelSpec, MarkSpec, Place, RoomSpec, Words,
 )
 from nhc.authoring.plan import (
-    DOORS, DOWN, PASSAGE, RUBBLE, TRAP, UP, WATER, Plan, PlanRoom,
+    DOORS, DOWN, MOUTH, PASSAGE, RUBBLE, TRAP, UP, WATER, Plan, PlanRoom,
     neighbours, patches,
 )
 from nhc.authoring.problems import PlaceError, Problem
@@ -321,6 +321,7 @@ def _lay_squares(level: Level, plan: Plan) -> None:
         elif mark == TRAP:
             level.entities.append(EntityPlacement(
                 "feature", "trap_pit", x, y, {"hidden": True}))
+    level.mouths = [(*_shift(s), side) for s, side in plan.mouths]
     # Stairs that end a passage are part of it.
     owned = {s for r in plan.rooms for s in r.squares}
     for square, mark in plan.squares.items():
@@ -418,6 +419,8 @@ def find_exits(plan: Plan) -> dict[str, list[str]]:
     for room in plan.rooms:
         ways[room.id] |= {plan.squares[s] for s in room.squares
                           if plan.squares[s] in (UP, DOWN)}
+        if any(plan.squares[s] == MOUTH for s in room.squares):
+            ways[room.id].add("")
         # Parts of one cavern touch without a passage.
         for other in plan.rooms:
             if other is not room and any(
