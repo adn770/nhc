@@ -322,19 +322,35 @@ numbers. Outdoor plans are maps for now: the game starts indoors.
 
 ### 4.8 Regions
 
+The land about the places, by hexes, in a file of its own (`nhc/authoring/region.py`):
+
 ```yaml
-region: baronia-de-castellvell
+region: vall
+name: {ca: La Vall, en: The Vale}
 hex: {miles: 6}
-hexes:
-  "0503": {biome: hills, place: brucxop, name: Brucxop, number: 3}
-  "0507": {biome: greenlands, place: castellvell, hub: true}
-rivers: [0501 0502 0503 0504 0505]
-roads: [0503 0504 0506 0507]
-rumours:
-  - {text: {ca: Els llops de Brucxop obren portes}, truth: true, reveals: brucxop}
+plan: |
+  m m h
+  f g h
+  w w w
+places:
+  vila: {at: 0202, name: Vila, number: 1, is: town}
+  fonda: {at: 0202 south, name: Fonda, number: 2, is: inn, label: west}
+  temple: {at: 0201 east, name: Temple, number: 3, is: temple, known: no}
+rivers: [0201 0202 west 0203]
+roads: [0202 0202 south]
 ```
 
-This is the `hexes.yaml` that `overland_hexcrawl.md` already foresees. **Not built yet.**
+- **Plan:** one letter to the hex: `g` greenlands, `f` forest, `h` hills, `m` mountain, `s` swamp,
+  `r` marsh, `w` water, `d` drylands, `x` deadlands, `a` sandlands, `i` icelands, the biomes of the game.
+  Hexes are flat-topped, and every second column stands half a hex lower.
+- **Where:** `0203` is the second column, third row. A side after it (`north`, `south`, `east`, `west`)
+  moves a point that way, so two places can share a hex, and a river run beside a road.
+- **Places:** `is` picks the mark (`MARKS`), and `label` the side its name is on. `known: no` keeps a
+  place off the players' map, where its ground is drawn like any other.
+
+`check` and `draw` take regions as they take places, with `--for players`, `--json` and `--no-labels`.
+Drawings are always in ink. **Not played yet:** a region should become the `hexes.yaml` that
+`overland_hexcrawl.md` foresees, with the place file behind each place, and its rumours.
 
 ## 5. The generators as a toolbox
 
@@ -434,7 +450,8 @@ python -m nhc.authoring freeze dungeon|crypt|cave --seed N [-o FILE]
 | `freeze` | done for dungeons and caves; not for sites |
 | Things that block, and are looked at, searched or drunk from | done |
 | Walk outdoors, and enter buildings from there | to do |
-| Regions: the hex map, drawn and travelled (§4.8) | to do |
+| Regions: the hex map, drawn (§4.8) | done |
+| Regions, travelled | to do |
 | Keyed packs: a hex that points at a place file | to do |
 
 ## 12. Open questions

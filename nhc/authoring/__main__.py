@@ -1,4 +1,4 @@
-"""Work with place files from the command line.
+"""Work with place and region files from the command line.
 
 ::
 
@@ -22,6 +22,7 @@ from nhc.authoring.draw import AUDIENCES, draw_level, to_png
 from nhc.authoring.freeze import freeze
 from nhc.authoring.place import TERRAINS, Place, load_place
 from nhc.authoring.problems import PlaceError
+from nhc.authoring.region import draw_region, is_region_file, load_region
 from nhc.authoring.sheet import draw_sheet
 from nhc.dungeon.furnish import FURNISHINGS
 from nhc.dungeon.generator import GenerationParams
@@ -33,6 +34,11 @@ from nhc.rendering.things import GROUPS, THINGS
 
 
 def _check(args: argparse.Namespace) -> int:
+    if is_region_file(args.file):
+        region = load_region(args.file)
+        print(f"{region.id}: {region.columns} by {region.rows} hexes, "
+              f"{len(region.places)} places")
+        return 0
     place = load_place(args.file)
     for problem in place.warnings:
         print(f"{args.file}:{problem}")
@@ -66,7 +72,28 @@ def _outputs(args: argparse.Namespace, place: Place) -> list[tuple[str, Path]]:
             for l in levels]
 
 
+def _draw_region(args: argparse.Namespace) -> int:
+    region = load_region(args.file)
+    out = Path(args.out) if args.out else Path(args.file).with_suffix(".svg")
+    drawing = draw_region(region, args.audience, args.lang,
+                          labels=not args.no_labels)
+    if out.suffix == ".png":
+        out.write_bytes(nhc_render.svg_to_png(drawing.svg))
+    else:
+        out.write_text(drawing.svg, encoding="utf-8")
+    if args.json:
+        out.with_suffix(".json").write_text(json.dumps({
+            "width": drawing.width, "height": drawing.height,
+            "hex": drawing.hex, "name": region.name.in_language(args.lang),
+            "labels": [vars(label) for label in drawing.labels],
+        }, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(out)
+    return 0
+
+
 def _draw(args: argparse.Namespace) -> int:
+    if is_region_file(args.file):
+        return _draw_region(args)
     place = load_place(args.file)
     for level_id, out in _outputs(args, place):
         compiled = compile_level(place, level_id, args.lang)
