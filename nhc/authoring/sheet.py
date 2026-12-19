@@ -42,12 +42,20 @@ def draw_sheet(lang: str = "ca", ink: bool = False) -> str:
         texts.append((1.0, y + 0.7, title, "title"))
         y += 2
         for i, (name, other) in enumerate(names):
-            at = (1 + (i % COLUMNS) * STEP_X, y + i // COLUMNS * STEP_Y)
+            if i and i % COLUMNS == 0:
+                y += STEP_Y + tall - 1
+            if i % COLUMNS == 0:
+                # What is bigger than a square makes its row taller.
+                tall = 3 if any(
+                    _is_big(title, n)
+                    for n, _ in names[i:i + COLUMNS]) else 1
+            at = (1 + (i % COLUMNS) * STEP_X, y + (tall - 1) // 2)
             put.append((title, name, *at))
+            at = (at[0], y + (tall - 1) * 1.15)
             texts.append((at[0] + 1.5, at[1] + 1.4, name, "name"))
             if other:
                 texts.append((at[0] + 1.5, at[1] + 1.8, other, "other"))
-        y += ((len(names) - 1) // COLUMNS + 1) * STEP_Y
+        y += STEP_Y + tall - 1
 
     level = Level.create_empty("index", "", 0, COLUMNS * STEP_X + 2, y)
     level.metadata.litter = "none"
@@ -59,16 +67,24 @@ def draw_sheet(lang: str = "ca", ink: bool = False) -> str:
     return svg.replace("</svg>", _writing(texts) + "</svg>")
 
 
+def _is_big(title: str, name: str) -> bool:
+    return title in GROUPS and (
+        THINGS[name].span > 1 or THINGS[name].spills)
+
+
 def _sample(level: Level, title: str, name: str, x: int, y: int) -> None:
     """One sample, on a floor of its own three squares wide."""
+    tall = 3 if _is_big(title, name) else 1
+    top = y - (tall - 1) // 2
     # (a ladder is a thing and a kind of stairs)
-    room = Room(id=f"{title}:{name}", rect=Rect(x, y, 3, 1), wear=())
+    room = Room(id=f"{title}:{name}", rect=Rect(x, top, 3, tall), wear=())
     if title == "Floors":
         room.floor = name
+    ground = (TERRAINS.get(name, Terrain.FLOOR) if title == "Ground"
+              else Terrain.FLOOR)
     for i in range(3):
-        level.set_tile(x + i, y, Tile(TERRAINS.get(name, Terrain.FLOOR)
-                                      if title == "Ground"
-                                      else Terrain.FLOOR))
+        for j in range(tall):
+            level.set_tile(x + i, top + j, Tile(ground))
     level.rooms.append(room)
     if name in THINGS and title in GROUPS:
         thing = THINGS[name]

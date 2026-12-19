@@ -148,6 +148,8 @@ def parse_phrase(text: str) -> Phrase:
                            "a corner, the centre, rows or X:Y")
     thing = find_thing(word)
     check_extent(thing, **sides)
+    if THINGS[thing].span > 1:
+        sides = dict.fromkeys(sides, THINGS[thing].span)
     return Phrase(thing, count, where, arg, along, facing, size, **sides)
 
 

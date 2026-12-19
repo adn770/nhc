@@ -30,6 +30,7 @@ from nhc.dungeon.placing import (
 from nhc.rendering._outline_helpers import DOOR_STYLES
 from nhc.rendering.ir._fb.MaterialFamily import MaterialFamily
 from nhc.rendering.surfaces import FLOORS, WALLS, WEAR
+from nhc.rendering.things import THINGS
 from nhc.utils.words import did_you_mean
 
 LANGUAGES = ("ca", "en", "es")
@@ -556,7 +557,8 @@ def _marks(r: _Reader, data: Any) -> dict[str, MarkSpec]:
         if "join" in fields:
             mark.join = r.yes(fields["join"], "join")
             try:
-                check_extent(mark.thing, 2 if mark.join else 1, 1)
+                if mark.join and THINGS[mark.thing].span == 1:
+                    check_extent(mark.thing, 2, 1)
             except PlacingError as e:
                 r.wrong(fields["join"], str(e))
         out[str(key)] = mark

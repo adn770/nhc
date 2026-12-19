@@ -374,7 +374,7 @@ pub(crate) const PROPS: &[Prop] = &[
         D(0.5, 0.5, 0.22, STONE, 1.3), D(0.5, 0.5, 0.13, STONE_DARK, 0.9),
         D(0.5, 0.5, 0.04, INK, 0.0),
     ]),
-    one("font", &[
+    one("baptismal-font", &[
         S(8, 0.40, 0.37, STONE, 1.4), D(0.5, 0.5, 0.27, STONE_DARK, 0.9),
         D(0.5, 0.5, 0.21, WATER, 0.6),
     ]),

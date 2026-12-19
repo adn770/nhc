@@ -133,3 +133,16 @@ def test_the_index_shows_everything(tmp_path, capsys):
         assert f">{thing}<" in text
     for word in ("flagstone", "spiral", "Furniture", "lava"):
         assert f">{word}<" in text
+
+
+def test_a_fountain_is_frozen_where_it_stood():
+    level = build("place: t\nplan: |\n  ......\n  .FF.1.\n  .FF...\n"
+                  "marks: {F: {thing: fountain, join: yes}}").level
+    (was,) = level.decor
+    assert (was.long, was.deep, was.dx, was.dy) == (2, 2, 0.5, 0.5)
+    (now,) = build(freeze(level, "x", 1)).level.decor
+    assert (now.thing, now.x, now.y, now.dx, now.dy) == (
+        "fountain", was.x, was.y, 0.5, 0.5)
+    assert "2 squares each way" in wrong(
+        "place: t\nplan: '1.FFF.'\n"
+        "marks: {F: {thing: fountain, join: yes}}")

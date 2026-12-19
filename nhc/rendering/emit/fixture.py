@@ -180,6 +180,10 @@ def _stair_ops(level: Any) -> tuple[list[OpEntryT], list[Any]]:
 
 def _extent_byte(item: Any) -> int:
     """Length and depth as ``Anchor.scale``: half squares beyond one."""
+    from nhc.rendering.things import THINGS
+
+    if not THINGS[item.thing].grows:
+        return 0
     return (item.long - 1) * 2 | (item.deep - 1) * 2 << 4
 
 
@@ -219,15 +223,19 @@ def _ops_of(placed: list[Any], seed: int) -> list[OpEntryT]:
         thing = THINGS[item.thing]
         turns = quarter_turns(thing, item.facing)
         extent = _extent_byte(item)
-        if not (turns or item.dx or item.dy or extent) and item.size == 1.0:
+        # Painters of big things start at their north-west square; a
+        # thing is placed by its middle.
+        back = (thing.span - 1) / 2 * item.size
+        dx, dy = item.dx - back, item.dy - back
+        if not (turns or dx or dy or extent) and item.size == 1.0:
             plain.setdefault((thing.kind, thing.variant), []).append(
                 _make_anchor(item.x, item.y, variant=thing.variant))
             continue
         anchor = _make_anchor(
             item.x, item.y, variant=thing.variant, orientation=turns,
             scale=extent)
-        anchor.cxOff = _offset_byte(item.dx)
-        anchor.cyOff = _offset_byte(item.dy)
+        anchor.cxOff = _offset_byte(dx)
+        anchor.cyOff = _offset_byte(dy)
         op = _make_fixture_op(
             region_ref="", kind=thing.kind, anchors=[anchor], seed=seed)
         op.scale = float(item.size)

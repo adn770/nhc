@@ -36,6 +36,7 @@ from nhc.dungeon.placing import (
     LONGEST, SIDES, Floor, PlacingError, Square, place,
 )
 from nhc.dungeon.room_types import ROOM_PAINTERS, dress_room
+from nhc.rendering.things import THINGS
 from nhc.sites._site import Site
 
 # Squares of rock around the plan, so the hatching is not cut short.
@@ -532,6 +533,11 @@ def _marked(
             problems.append(Problem(
                 0, 0, f'the "{mark}" that touch are one {said.thing}: they '
                 f"have to make a rectangle, {LONGEST} squares at most"))
+            continue
+        span = THINGS[said.thing].span
+        if span > 1 and (w, h) != (span, span):
+            problems.append(Problem(
+                0, 0, f'"{mark}": a {said.thing} is {span} squares each way'))
             continue
         # A thing is longest along its front unless told otherwise.
         facing = said.facing or ("east" if h > w else "")

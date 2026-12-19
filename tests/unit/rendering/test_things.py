@@ -127,6 +127,19 @@ def test_a_big_thing_between_two_squares_stays_between_them():
         assert (x0 + x1) / 2 == pytest.approx(6.0, abs=0.06)
 
 
+@pytest.mark.parametrize("thing, span", [
+    ("fountain", 2), ("square-fountain", 2), ("large-fountain", 3),
+    ("large-square-fountain", 3), ("cross-fountain", 3)])
+def test_a_fountain_stands_about_its_middle(thing, span):
+    assert THINGS[thing].span == span
+    for size in (1.0, 1.5):
+        level = _room()
+        level.decor = [Decor(thing, 5, 5, size=size)]
+        x0, y0, x1, y1 = _ink_box(level)
+        assert (x0 + x1) / 2 == pytest.approx(5.5, abs=0.06)
+        assert (y0 + y1) / 2 == pytest.approx(5.5, abs=0.06)
+
+
 def test_a_thing_can_be_long_and_deep():
     level = _room()
     level.decor = [Decor("table", 5, 5, long=3)]

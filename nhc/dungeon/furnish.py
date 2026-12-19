@@ -69,7 +69,7 @@ FURNISHINGS: dict[str, tuple[str, ...]] = {
     "bathhouse": ("bathtub in rows 3x1 size 1.2", "washbasin at north wall",
                   "screen at south wall long 2"),
     "chapel": ("dais at north wall long 3 deep 2",
-               "altar at north wall size 1.4", "font in corner sw",
+               "altar at north wall size 1.4", "baptismal font in corner sw",
                "bench in rows 2x2 long 2"),
     "granary": ("sack pile along north wall", "sack x6", "basket x2",
                 "millstone at centre size 1.6"),

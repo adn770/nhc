@@ -32,6 +32,26 @@ def test_things_are_found_in_three_languages():
         find_thing("altra")
 
 
+def test_a_word_finds_what_it_means_in_its_language():
+    from nhc.rendering.things import THINGS
+    for thing in THINGS.values():
+        for lang, name in thing.names.items():
+            assert find_thing(name) == thing.id, (lang, name)
+
+
+def test_a_fountain_takes_all_its_squares():
+    on = floor(6, 6)
+    (fountain,) = put("fountain at centre", on)
+    assert (fountain.x, fountain.dx, fountain.long) == (2, 0.5, 2)
+    assert on.reserved == {(2, 2), (3, 2), (2, 3), (3, 3)}
+    (corner,) = put("large fountain in corner nw", floor(6, 6))
+    assert (corner.x, corner.y, corner.dx) == (1, 1, 0.0)
+    with pytest.raises(PlacingError, match="one shape"):
+        put("fountain long 3", floor(6, 6))
+    with pytest.raises(PlacingError, match="no room"):
+        put("large fountain", floor(5, 2))
+
+
 def test_one_thing_stands_in_the_middle_of_a_wall():
     (altar,) = put("altar at north wall size 2", floor(7, 5))
     assert (altar.x, altar.y, altar.dx, altar.facing, altar.size) == (

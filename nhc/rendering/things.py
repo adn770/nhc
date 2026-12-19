@@ -41,6 +41,8 @@ class Thing:
     wall: bool = False      # belongs against a wall
     back: float = 0.04      # gap between its back and the square's edge
     grows: bool = False     # can be several squares long or deep
+    span: int = 1           # squares each way, if it is always that big
+    spills: bool = False    # is drawn a little over the squares around
     flat: bool = False      # lies on the floor, under everything else
 
 
@@ -80,7 +82,7 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
     _p("burial-niche", "nínxol", "nicho", wall=True, grows=True),
     _p("grave-mound", "túmul", "túmulo"),
     _p("urn", "urna", "urna", turns=False),
-    _p("font", "pica", "pila", turns=False, solid=True),
+    _p("baptismal-font", "pica", "pila", turns=False, solid=True),
     _p("idol", "ídol", "ídolo", solid=True),
     _p("gong", "gong", "gong"),
     _p("bell", "campana", "campana"),
@@ -98,11 +100,20 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
     _t("pedestal", _K.Pedestal, "pedestal", "pedestal", PLAN,
        turns=False, solid=True),
     _t("throne", _K.Throne, "tron", "trono", wall=True),
-    _t("well", _K.Well, "pou", "pozo", turns=False, solid=True),
+    _t("well", _K.Well, "pou", "pozo", turns=False, solid=True,
+       spills=True),
     _t("square-well", _K.Well, "pou quadrat", "pozo cuadrado", 1,
-       turns=False, solid=True),
+       turns=False, solid=True, spills=True),
     _t("fountain", _K.Fountain, "font", "fuente", turns=False,
-       solid=True),
+       solid=True, span=2),
+    _t("square-fountain", _K.Fountain, "font quadrada",
+       "fuente cuadrada", 1, turns=False, solid=True, span=2),
+    _t("large-fountain", _K.Fountain, "font gran", "fuente grande", 2,
+       turns=False, solid=True, span=3),
+    _t("large-square-fountain", _K.Fountain, "font gran quadrada",
+       "fuente grande cuadrada", 3, turns=False, solid=True, span=3),
+    _t("cross-fountain", _K.Fountain, "font en creu",
+       "fuente en cruz", 4, turns=False, solid=True, span=3),
     _t("monolith", _K.Monolith, "menhir", "menhir", turns=False,
        solid=True),
     _t("cairn", _K.Cairn, "munt de pedres", "mojón", turns=False),
@@ -218,7 +229,8 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
     _p("skull", "crani", "cráneo", turns=False),
     _p("mushroom", "bolet", "seta", turns=False),
     _p("flowers", "flors", "flores", turns=False),
-    _t("tree", _K.Tree, "arbre", "árbol", turns=False, solid=True),
+    _t("tree", _K.Tree, "arbre", "árbol", turns=False, solid=True,
+       spills=True),
     _t("bush", _K.Bush, "arbust", "arbusto", turns=False),
     _t("crystal", _K.Crystal, "cristall", "cristal", turns=False,
        solid=True),
