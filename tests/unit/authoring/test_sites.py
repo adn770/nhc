@@ -136,6 +136,74 @@ def test_an_interior_is_divided_as_the_generator_would():
     assert again.interior_edges == level.interior_edges
 
 
+INN = """
+place: fonda
+footprint: rect 9x7
+walls: brick
+interior: |
+  111111222
+  111111222
+  111111222
+  555555555
+  333334aaa
+  333334aaa
+  333334aaa
+ways: [1-2, 1-5, 3-5 at 2:5, 4-5, 10-5, 1-north, 10-east at 9:7]
+rooms: {1: Menjador, 10: {things: [bed at south wall]}}
+"""
+
+
+def test_an_interior_can_be_drawn():
+    out = build(INN)
+    level = out.level
+    assert {r.id: (r.rect.width, r.rect.height) for r in level.rooms} == {
+        "1": (6, 3), "2": (3, 3), "5": (9, 1), "3": (5, 3), "4": (1, 3),
+        "10": (3, 3)}
+    assert out.exits == {
+        "1": ["2", "5", ""], "2": ["1"], "3": ["5"], "4": ["5"],
+        "5": ["1", "3", "4", "10"], "10": ["5", ""]}
+    # The wall between two rooms runs all along them, door and all.
+    assert sum(side == "west" and x == MARGIN + 6 and y < MARGIN + 3
+               for x, y, side in level.interior_edges) == 3
+    # In the middle of the wall they share, unless it says where.
+    doors = {(x - MARGIN, y - MARGIN, t.door_side)
+             for x, y, t in level.iter_world() if t.feature == "door_closed"}
+    assert {(6, 1, "west"), (1, 4, "north"), (2, 0, "north"),
+            (8, 6, "east")} <= doors
+    assert len(doors) == 7
+    assert sorted(l.text for l in out.labels) == [
+        "1", "10", "2", "3", "4", "5"]
+    assert out.site.buildings[0].wall_material == "brick"
+    assert out.site.buildings[0].interior_wall_material == "wood"
+    draw_level(out, ink=True)
+
+
+def test_a_drawn_interior_of_one_room_keeps_its_number():
+    out = build("place: x\nfootprint: rect 4x3\ninterior: |\n"
+                "  4444\n  4444\n  4444\nways: [4-south]\n")
+    assert [l.text for l in out.labels] == ["4"]
+
+
+def test_what_is_wrong_in_a_drawn_interior():
+    assert "does not fill its footprint" in wrong(
+        INN.replace("rect 9x7", "rect 9x8"))
+    assert "room 3 is not a rectangle" in wrong(
+        INN.replace("  333334aaa\nways", "  333344aaa\nways"))
+    assert "rooms 2 and 4 share no wall" in wrong(
+        INN.replace("[1-2", "[2-4"))
+    assert "there is no room 7" in wrong(INN.replace("[1-2", "[1-7"))
+    assert "room 4 has no outer wall to the north" in wrong(
+        INN.replace("1-north", "4-north"))
+    assert "no wall between rooms 3 and 5 at 5:1" in wrong(
+        INN.replace("2:5", "5:1"))
+    assert 'a way joins two rooms, like "1-2"' in wrong(
+        INN.replace("[1-2", "[1+2"))
+    assert '"ways" goes with a drawn interior' in wrong(
+        HOUSE.replace("    entrance: south", "    ways: [1-2]"))
+    assert "room 8 is not in the interior" in wrong(
+        INN.replace("{1: Menjador", "{8: Menjador"))
+
+
 def test_what_is_wrong_indoors():
     assert "a footprint is a shape and a size" in wrong(
         HOUSE.replace("circle 11", "round 11"))

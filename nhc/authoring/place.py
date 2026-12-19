@@ -14,7 +14,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from nhc.authoring.indoors import parse_footprint, parse_stairs
+from nhc.authoring.indoors import (
+    Way, parse_footprint, parse_interior, parse_stairs, parse_way,
+)
 from nhc.authoring.outdoors import (
     CORNERS, ENCLOSURES, GROUNDS, OUTDOOR_MARKS, ROOF_STYLES,
     ROOF_TILES,
@@ -176,7 +178,9 @@ class LevelSpec:
     outdoors: OutdoorSpec | None = None
     buildings: dict[str, BuildingSpec] = field(default_factory=dict)
     footprint: tuple[str, int, int] | None = None
-    interior: str = ""
+    interior: str = ""          # an archetype, or
+    drawn: dict[str, set] = field(default_factory=dict)     # its rooms
+    ways: list[Way] = field(default_factory=list)
     entrance: str = ""
     stairs: dict[str, str] = field(default_factory=dict)
 
@@ -279,7 +283,7 @@ _SURFACES = ("floor", "walls", "wear")
 LITTER = ("none", "stones", "bones")
 _LEVEL_KEYS = ("plan", "name", "theme", "litter", *_SURFACES, "marks", "rooms",
                "doors", "links", "outdoors", "buildings", "things",
-               "footprint", "interior", "entrance", "stairs")
+               "footprint", "interior", "ways", "entrance", "stairs")
 _ROOM_KEYS = ("name", "read", "secret", *_SURFACES, "shape", "dress",
               "things", "creatures", "treasure", "tags", "light")
 # Read and accepted, for the day the game plays them.
@@ -405,11 +409,12 @@ def _level(r: _Reader, level_id: str, data: Map, line: int) -> LevelSpec:
             rooms = Map()
         known = {p.id for p in plan.rooms if p.numbered}
         if footprint and not spec.interior:
-            known = {"1"}
+            known = set(spec.drawn) or {"1"}
         for key, value in rooms.items():
             # (the rooms of an interior are known once it is divided)
             if key not in known and not spec.interior:
-                r.wrong(key, f"room {key} is not on the plan")
+                r.wrong(key, f"room {key} is not "
+                        f"{'in the interior' if spec.drawn else 'on the plan'}")
             spec.rooms[str(key)] = _room(r, key, value)
     _doors(r, spec, data.get("doors"))
     if data.get("links") is not None:
@@ -522,7 +527,7 @@ def _buildings(r: _Reader, spec: LevelSpec, data: Any) -> None:
 
 
 def _indoors(r: _Reader, spec: LevelSpec, data: Map) -> None:
-    given = [k for k in ("interior", "entrance") if k in data]
+    given = [k for k in ("interior", "ways", "entrance") if k in data]
     if "stairs" in data:
         _stairs(r, spec, data["stairs"])
     if given and spec.footprint is None:
@@ -530,9 +535,22 @@ def _indoors(r: _Reader, spec: LevelSpec, data: Map) -> None:
             r.wrong(data[given[0]], f'"{given[0]}" goes with a footprint; '
                     "a plan shows its own")
         return
-    if "interior" in data:
+    interior = data.get("interior")
+    if isinstance(interior, Text) and "\n" in interior.strip("\n"):
+        try:
+            spec.drawn = parse_interior(interior)
+        except ValueError as e:
+            r.wrong(interior, str(e))
+    elif "interior" in data:
         spec.interior = r.one_of(
             data["interior"], ARCHETYPE_CONFIG, "interior")
+    if "ways" in data and not spec.drawn:
+        r.wrong(data["ways"], '"ways" goes with a drawn interior')
+    for value in r.listed(data.get("ways")):
+        try:
+            spec.ways.append(parse_way(r.text(value, "a way")))
+        except ValueError as e:
+            r.wrong(value, str(e))
     if "entrance" in data:
         spec.entrance = r.one_of(data["entrance"], SIDES, "side")
 

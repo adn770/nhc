@@ -292,6 +292,22 @@ levels:
 With `interior: tavern`, or any archetype of `interior/registry.py`, the generator's own partitioner
 divides the floor, and its rooms are numbered in reading order; `check` lists them.
 
+The interior can also be drawn, a character to a square: the number of its room, with `a` for 10, `b`
+for 11 and so on. Rooms are rectangles with a thin wall between them, and `ways` says where the doors
+are: in the middle of the wall that two rooms share, or beside the square that it names.
+
+```yaml
+footprint: rect 9x5
+walls: brick
+interior: |
+  111111222
+  111111222
+  111111333
+  111111333
+  111111333
+ways: [1-2, 1-3 at 6:4, 1-south, 3-east]
+```
+
 ### 4.7 Outdoors
 
 The same text plan, with the sky over it: `=` is roof, `#` road, `~` water, and all else open ground.
@@ -377,7 +393,7 @@ generators keep calling the same functions.
 | Scope | Ask for it | Built on |
 |---|---|---|
 | Room | `dress: crypt` | `room_types.dress_room`, `furnish.furnish_room` |
-| Building floor | `interior: tavern` | `interior/registry.py` and its partitioners |
+| Building floor | `interior: tavern`, or drawn | `interior/registry.py` and its partitioners |
 | Level | `freeze`, then edit | the whole pipeline |
 
 `room_types.ROOM_PAINTERS` publishes the painters of the special rooms, and `furnish.FURNISHINGS` the

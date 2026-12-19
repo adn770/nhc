@@ -161,7 +161,7 @@ def compile_level(
         Label(p.id, p.label[0] + MARGIN + 0.5, p.label[1] + MARGIN + 0.5,
               spec.rooms[p.id].name if p.id in spec.rooms else Words())
         for p in plan.rooms if p.numbered]
-    if spec.footprint and len(out.labels) == 1:
+    if spec.footprint and not spec.drawn and len(out.labels) == 1:
         out.labels = []         # a tower's floor is its one room
     return _checked(place, out, problems)
 
