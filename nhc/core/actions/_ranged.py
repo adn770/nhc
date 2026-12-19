@@ -51,7 +51,7 @@ class ThrowAction(Action):
         target_name = _entity_name(world, self.target)
 
         events.append(MessageEvent(
-            text=t("item.throw_at", item=item_name, target=target_name),
+            text=t("ui.throw_at", item=item_name, target=target_name),
         ))
 
         # Apply the effect to the target

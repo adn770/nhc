@@ -574,7 +574,7 @@ class UseItemAction(Action):
                 entity=self.actor, item=self.item, effect="identify",
             ))
             events.append(MessageEvent(
-                text=t("item.identify_cast"),
+                text=t("ui.identify_cast"),
             ))
 
         elif consumable.effect == "speed":

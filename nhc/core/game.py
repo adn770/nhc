@@ -5390,7 +5390,7 @@ class Game:
             items.append((item_id, name))
 
         if not items:
-            self.renderer.add_message(t("item.identify_nothing"))
+            self.renderer.add_message(t("ui.identify_nothing"))
             return
 
         selected = self.renderer.show_selection_menu(

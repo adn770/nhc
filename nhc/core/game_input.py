@@ -161,7 +161,7 @@ def find_zap_action(game: Game) -> Action | None:
 
     wand = game.world.get_component(selected, "Wand")
     if not wand or wand.charges <= 0:
-        game.renderer.add_message(t("item.wand_fizzle"))
+        game.renderer.add_message(t("ui.wand_fizzle"))
         return None
 
     target_id = game.renderer.show_target_menu(
