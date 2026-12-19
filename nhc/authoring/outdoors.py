@@ -14,6 +14,7 @@ ground, blanks included. A number on open ground labels a spot.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 from nhc.authoring.plan import (
@@ -161,7 +162,7 @@ def build_outdoors(
     road = FLOORS[said.road](0)
     level.metadata.street_material = (
         road.family, road.style, road.subPattern)
-    walled = said.enclosure is not None
+    walled = bool(said.enclosures)
     inner = Rect(margin, margin, plan.width, plan.height)
     for x, y, _ in list(level.iter_world()):
         inside = (inner.x <= x < inner.x2 and inner.y <= y < inner.y2)
@@ -192,9 +193,52 @@ def build_outdoors(
             building.roof_style = detail.style or None
             building.roof_tint = detail.tint or None
         buildings.append(building)
+    walls = [_around(e, plan, margin) if e.around
+             else _enclosure(e, plan, inner, margin) for e in said.enclosures]
     return Site(
         id=level.id, kind="authored", buildings=buildings, surface=level,
-        enclosure=_enclosure(said.enclosure, plan, inner, margin))
+        enclosure=walls[0] if walls else None, inner_walls=walls[1:])
+
+
+def _around(said, plan: OutdoorPlan, margin: int) -> Enclosure:
+    """A wall by its corners: each is the north-west one of a square.
+
+    A gate opens wherever a road goes through it.
+    """
+    corners = [(x - 1, y - 1) for x, y in said.around]
+    if sum(a[0] * b[1] - b[0] * a[1]
+           for a, b in zip(corners, corners[1:] + corners[:1])) < 0:
+        corners.reverse()       # clockwise, as the map is seen
+    gates = []
+    for edge, (a, b) in enumerate(zip(corners, corners[1:] + corners[:1])):
+        long = math.dist(a, b)
+        if not long:
+            continue
+        ux, uy = (b[0] - a[0]) / long, (b[1] - a[1]) / long
+        steps = round(long * 4)
+
+        def road(i: int) -> bool:
+            at = (i + .5) / steps * long
+            x, y = a[0] + ux * at, a[1] + uy * at
+            return all(
+                plan.squares.get((math.floor(x - uy * side),
+                                  math.floor(y + ux * side))) == PASSAGE
+                for side in (-.5, .5))
+
+        start = None
+        for i in range(steps + 1):
+            here = i < steps and road(i)
+            if here and start is None:
+                start = i
+            elif not here and start is not None:
+                gates.append((edge, (start + i) / 2 / steps,
+                              max(.5, (i - start) * long / steps / 2) * CELL))
+                start = None
+    wall = Enclosure(
+        kind=said.kind, gates=gates,
+        polygon=[(x + margin, y + margin) for x, y in corners])
+    wall.corners = said.corners
+    return wall
 
 
 def _enclosure(said, plan: OutdoorPlan, inner: Rect,

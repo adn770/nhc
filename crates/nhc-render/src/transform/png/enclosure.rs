@@ -384,9 +384,8 @@ fn centered_fortification_chain(
     }
     let horizontal = dy.abs() < 1e-6 && dx.abs() > 1e-6;
     let vertical = dx.abs() < 1e-6 && dy.abs() > 1e-6;
-    if !horizontal && !vertical {
-        return;
-    }
+    // A slanted wall is laid out as a level one, each block turned.
+    let slant = (!horizontal && !vertical).then(|| dy.atan2(dx));
     let size = FORTIF_SIZE;
     let rect_len = size * SQRT_2;
     let k = ((seg_len + size) / (rect_len + size)) as i32;
@@ -403,17 +402,23 @@ fn centered_fortification_chain(
         let length = if alternate == 0 { size } else { rect_len };
         let cx = a.0 + ux * (pos + length / 2.0);
         let cy = a.1 + uy * (pos + length / 2.0);
-        let (shape_w, shape_h) = if horizontal {
-            (length, size)
-        } else {
+        let (shape_w, shape_h) = if vertical {
             (size, length)
+        } else {
+            (length, size)
         };
         let fill_rgb = if alternate == 0 {
             FORTIF_MERLON_RGB
         } else {
             FORTIF_CRENEL_RGB
         };
+        if let Some(angle) = slant {
+            painter.push_transform(Transform::rotate_around(angle, cx, cy));
+        }
         fortif_rect(cx, cy, shape_w, shape_h, fill_rgb, painter);
+        if slant.is_some() {
+            painter.pop_transform();
+        }
         pos += length;
         alternate = 1 - alternate;
     }
@@ -888,6 +893,26 @@ mod tests {
         let mut rng = EncRng::new(1234);
         let u = rng.inner.next_u64();
         assert_eq!(u, 0xbb0cf61b2f181cdb);
+    }
+
+    /// Slanted walls used to be left out: a town with cut corners
+    /// had holes in its battlements.
+    #[test]
+    fn a_slanted_wall_is_as_long_as_a_level_one() {
+        use crate::painter::test_util::{MockPainter, PainterCall};
+        let count = |b: (f32, f32)| {
+            let mut painter = MockPainter::default();
+            centered_fortification_chain((0.0, 0.0), b, &mut painter);
+            (
+                painter.calls.iter().filter(|c| matches!(
+                    c, PainterCall::FillRect(_, _))).count(),
+                painter.calls.iter().filter(|c| matches!(
+                    c, PainterCall::PushTransform(_))).count(),
+            )
+        };
+        let (level, turned) = count((200.0, 0.0));
+        assert!(level > 10 && turned == 0);
+        assert_eq!(count((120.0, 160.0)), (level, level));
     }
 
     /// Round corner emits a single fill_circle stamp plus its

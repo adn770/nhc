@@ -226,3 +226,51 @@ def test_a_building_has_walls_to_stop_at():
                     near = (x + i, y + j)
                     assert near in floor or (
                         level.tile_at(*near).terrain is Terrain.WALL)
+
+
+WALLED = """
+place: vila
+outdoors:
+  ground: grass
+  road: cobblestone
+  enclosure:
+    - {is: fortification, corners: round, around: [3:3, 12:3, 12:9, 3:9]}
+    - {is: palisade, around: [5:4, 9:4, 10:6, 5:7]}
+plan: |
+  ..............
+  ..............
+  ..............
+  ....==........
+  ....==........
+  ....##########
+  ......#.......
+  ......#.......
+  ......#.......
+  ......#...====
+"""
+
+
+def test_walls_go_around_what_the_author_says():
+    """Several, one inside another, with houses left outside them all."""
+    site = build(WALLED).site
+    outer, (inner,) = site.enclosure, site.inner_walls
+    assert (outer.kind, inner.kind) == ("fortification", "palisade")
+    assert len(inner.polygon) == 4
+    xs = [x for x, _ in outer.polygon]
+    assert max(xs) - min(xs) == 9
+    assert draw_level(build(WALLED)).svg != draw_level(
+        build(WALLED.replace("    - {is: palisade, around: "
+                             "[5:4, 9:4, 10:6, 5:7]}\n", ""))).svg
+
+
+def test_a_gate_opens_wherever_a_road_goes_through_a_wall():
+    outer = build(WALLED).site.enclosure
+    assert sorted(edge for edge, *_ in outer.gates) == [1, 2], "east, south"
+
+
+def test_what_is_wrong_with_a_wall():
+    assert "three corners" in wrong(
+        WALLED.replace("around: [5:4, 9:4, 10:6, 5:7]", "around: [5:4, 9:4]"))
+    assert "two numbers" in wrong(WALLED.replace("[3:3,", "[here,"))
+    assert "by itself" in wrong(WALLED.replace(
+        ", around: [5:4, 9:4, 10:6, 5:7]", ", gates: [south]"))

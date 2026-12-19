@@ -108,6 +108,8 @@ class Site:
     # bias door placement and reserve the centerpiece patch. Other
     # site kinds leave it empty.
     cluster_plans: list = field(default_factory=list)
+    # Walls within the first, such as a castle's inside a town's.
+    inner_walls: list[Enclosure] = field(default_factory=list)
 
 
 # ── Surface door painter ─────────────────────────────────────

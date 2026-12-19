@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from nhc.rendering._outline_helpers import site_walls
 from nhc.rendering.ir._fb.CornerStyle import CornerStyle
 from nhc.rendering.ir._fb.CutStyle import CutStyle
 from nhc.rendering.ir._fb.MaterialFamily import MaterialFamily
@@ -203,9 +204,16 @@ _CORNERS: dict[str, int] = {
 def _emit_site_enclosure_strokes(
     builder: Any, site: Any,
 ) -> list[OpEntryT]:
-    """Replicate :func:`emit_site_enclosure` as v5 strokes.
+    """The walls of a site, the outer one first."""
+    return [op for n, (region, wall) in enumerate(site_walls(site))
+            for op in _emit_wall_strokes(builder, region, wall, n)]
 
-    Reads ``site.enclosure.kind`` / ``.polygon`` / ``.gates``.
+
+def _emit_wall_strokes(
+    builder: Any, region: str, enclosure: Any, n: int,
+) -> list[OpEntryT]:
+    """One :class:`Enclosure`, ``n``-th of its site, as a stroke.
+
     Gate format dispatch:
 
     - Real :class:`Site.Enclosure` ships ``(x, y, length_tiles)``
@@ -221,15 +229,7 @@ def _emit_site_enclosure_strokes(
     )
     from nhc.rendering._ir_helpers import CELL, PADDING
 
-    enclosure = getattr(site, "enclosure", None)
-    if enclosure is None:
-        return []
     kind = enclosure.kind
-    if kind not in ("palisade", "fortification"):
-        return []
-    if len(enclosure.polygon) < 3:
-        return []
-
     coords_px = [
         (float(x * CELL), float(y * CELL))
         for (x, y) in enclosure.polygon
@@ -264,7 +264,7 @@ def _emit_site_enclosure_strokes(
         0,      # CutStyle.None: an opening and nothing in it
     )
     base_seed = builder.ctx.seed
-    rng_seed = (base_seed + 0xE101) & 0xFFFFFFFFFFFFFFFF
+    rng_seed = (base_seed + 0xE101 + n) & 0xFFFFFFFFFFFFFFFF
     corner_style = getattr(enclosure, "corner_style", None)
     if corner_style is None:
         corner_style = _CORNERS.get(
@@ -278,7 +278,7 @@ def _emit_site_enclosure_strokes(
             corner_style=corner_style, seed=rng_seed,
         )
     return [_wrap(_make_stroke_op(
-        region_ref="enclosure",
+        region_ref=region,
         wall_material=wm,
         cuts=cuts,
     ))]

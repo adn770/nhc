@@ -129,13 +129,15 @@ class EnclosureSpec:
     kind: str = "palisade"
     corners: str = "merlon"
     gates: list[str] = field(default_factory=list)
+    # Its corners, as squares of the plan; else it goes around it all.
+    around: list[tuple[int, int]] = field(default_factory=list)
 
 
 @dataclass
 class OutdoorSpec:
     ground: str = "grass"
     road: str = "cobblestone"
-    enclosure: EnclosureSpec | None = None
+    enclosures: list[EnclosureSpec] = field(default_factory=list)
 
 
 @dataclass
@@ -440,22 +442,39 @@ def _outdoors(r: _Reader, data: Any) -> OutdoorSpec:
         word = r.text(data["road"], "a road")
         spec.road = find_ground(word) or r.one_of(
             word, roads, "road") or "cobblestone"
-    if "enclosure" in data:
-        value = data["enclosure"]
-        spec.enclosure = EnclosureSpec()
-        if isinstance(value, Text):
-            value = Map({Text("is"): value})
-        value = r.keys(value, ("is", "corners", "gates"), "an enclosure")
-        spec.enclosure.kind = r.one_of(
-            value.get("is"), ENCLOSURES, "enclosure")
-        if "corners" in value:
-            spec.enclosure.corners = r.one_of(
-                value["corners"], CORNERS, "corner")
-        spec.enclosure.gates = [
-            side for side in (r.one_of(v, SIDES, "side")
-                              for v in r.listed(value.get("gates")))
-            if side]
+    walls = r.listed(data.get("enclosure"))
+    spec.enclosures = [_wall_around(r, value) for value in walls]
+    for said, value in zip(spec.enclosures[1:], walls[1:]):
+        if not said.around:
+            r.wrong(value, "only a wall by itself can go around the whole "
+                    'plan: say "around:" with its corners')
     return spec
+
+
+def _wall_around(r: _Reader, value: Any) -> EnclosureSpec:
+    """``palisade``, or ``{is, corners, gates, around}``."""
+    if isinstance(value, Text):
+        value = Map({Text("is"): value})
+    value = r.keys(value, ("is", "corners", "gates", "around"),
+                   "an enclosure")
+    said = EnclosureSpec(kind=r.one_of(value.get("is"), ENCLOSURES,
+                                       "enclosure"))
+    if "corners" in value:
+        said.corners = r.one_of(value["corners"], CORNERS, "corner")
+    said.gates = [
+        side for side in (r.one_of(v, SIDES, "side")
+                          for v in r.listed(value.get("gates")))
+        if side]
+    for corner in r.listed(value.get("around")):
+        word = r.text(corner, "a corner")
+        if not re.fullmatch(r"\d+:\d+", word):
+            r.wrong(corner, "a corner is two numbers, across and down: 12:3")
+            continue
+        across, down = word.split(":")
+        said.around.append((int(across), int(down)))
+    if "around" in value and len(said.around) < 3:
+        r.wrong(value, "a wall around something has three corners or more")
+    return said
 
 
 def _buildings(r: _Reader, spec: LevelSpec, data: Any) -> None:

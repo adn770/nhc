@@ -1272,18 +1272,15 @@ def emit_site_overlays(builder: FloorIRBuilder) -> None:
     # Enclosure region — registered when the site has a palisade /
     # fortification enclosure, so the v5 ``emit_strokes`` enclosure
     # branch's ``region_ref="enclosure"`` resolves cleanly.
-    enclosure = getattr(site, "enclosure", None)
-    if (
-        enclosure is not None
-        and enclosure.kind in ("palisade", "fortification")
-        and len(enclosure.polygon) >= 3
-    ):
+    from nhc.rendering._outline_helpers import site_walls
+
+    for region_id, enclosure in site_walls(site):
         coords_px = [
             (float(x * CELL), float(y * CELL))
             for x, y in enclosure.polygon
         ]
         builder.add_region(
-            id="enclosure",
+            id=region_id,
             polygon=_coords_to_polygon(coords_px),
             shape_tag="enclosure",
         )

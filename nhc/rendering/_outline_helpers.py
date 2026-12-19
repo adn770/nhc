@@ -598,6 +598,17 @@ def project_site_gate_cut(
     return (best_idx, best_t, float(length_tiles) * CELL / 2.0)
 
 
+def site_walls(site: Any) -> list[tuple[str, Any]]:
+    """The walls around a site that are drawn, with their region ids."""
+    walls = [getattr(site, "enclosure", None),
+             *(getattr(site, "inner_walls", None) or [])]
+    return [
+        ("enclosure" if n == 0 else f"enclosure-{n + 1}", wall)
+        for n, wall in enumerate(walls)
+        if wall is not None and wall.kind in ("palisade", "fortification")
+        and len(wall.polygon) >= 3]
+
+
 def cuts_for_enclosure_gates(
     polygon_px: list[tuple[float, float]],
     gates: list[tuple[int, float, float]],

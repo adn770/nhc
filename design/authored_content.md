@@ -317,7 +317,22 @@ buildings:
   2: Ferreria
 ```
 
-Gates open where a road leaves the plan on their side. Scattered trees keep off roofs, roads and
+A wall goes around the whole plan, or around some corners of it, given as squares of the plan; then a gate
+opens wherever a road goes through it. There can be several walls, as a castle's inside a town's:
+
+```yaml
+place: vila
+outdoors:
+  enclosure:
+    - {is: fortification, around: [3:3, 12:3, 12:9, 3:9]}
+    - {is: palisade, around: [5:4, 9:4, 10:6, 5:7]}
+plan: |
+  ..............
+  .....==.......
+  ......##......
+```
+
+Gates of a wall around it all open where a road leaves the plan on their side. Scattered trees keep off roofs, roads and
 numbers. Outdoor plans are maps for now: the game starts indoors.
 
 ### 4.8 Regions
