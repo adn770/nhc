@@ -5,10 +5,12 @@ from __future__ import annotations
 import pytest
 
 from nhc.authoring import PlaceError, compile_level, parse_place
+from nhc.authoring.compile import MARGIN
 from nhc.authoring.draw import draw_level
 from nhc.dungeon.model import (
     CircleShape, LShape, PolygonShape, RectShape, SurfaceType, Terrain,
 )
+from nhc.dungeon.placing import covered, spread
 
 VILLAGE = """
 place: poble
@@ -274,3 +276,33 @@ def test_what_is_wrong_with_a_wall():
     assert "two numbers" in wrong(WALLED.replace("[3:3,", "[here,"))
     assert "by itself" in wrong(WALLED.replace(
         ", around: [5:4, 9:4, 10:6, 5:7]", ", gates: [south]"))
+
+
+HARBOUR = """
+place: port
+outdoors: {ground: grass, road: cobblestone}
+plan: |
+  ......~~~~..====
+  ......~~~~..====
+  ......~~~~......
+  ######~~~~######
+  ......~~~~......
+  ......~~~~~~~~~~
+  ......~~~~~~~~~~
+things: [bridge at 7:4 long 4 facing south, jetty at 13:6 deep 2, boat at 15:7]
+"""
+
+
+def test_an_exact_square_outdoors_may_be_water_or_road():
+    """Counted on the plan itself, so that rivers get bridges and ports, boats."""
+    level = build(HARBOUR).level
+    at = {d.thing: (d.x - MARGIN, d.y - MARGIN) for d in level.decor}
+    assert set(at) == {"bridge", "jetty", "boat"}
+    assert at["boat"] == (14, 6)
+    bridge = next(d for d in level.decor if d.thing == "bridge")
+    assert {(x - MARGIN, y - MARGIN) for x, y in covered(bridge) | spread(
+        bridge)} == {(6, 3), (7, 3), (8, 3), (9, 3)}
+
+
+def test_no_thing_stands_on_a_roof():
+    assert "outside" in wrong(HARBOUR.replace("15:7", "15:1"))

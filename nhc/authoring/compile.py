@@ -207,6 +207,10 @@ def _build_site(
         laid = {s for p in level.patches for s in p.squares}
         built = {(x, y) for x, y, tile in level.iter_world()
                  if tile.surface_type is not SurfaceType.FIELD}
+        roofs = {_shift(s) for p in plan.rooms for s in p.squares}
+        whole = {(x, y) for x, y, _ in level.iter_world()
+                 if MARGIN <= x < level.width - MARGIN
+                 and MARGIN <= y < level.height - MARGIN}
         for i, thing in enumerate(spec.things):
             # Crowns spread: trees keep off roofs, roads and numbers.
             gap = 2 if thing.phrase.thing == "tree" else 1
@@ -214,6 +218,10 @@ def _build_site(
                 _around(built, 1) if gap > 1 else set())
             floor = Floor(ground - built, near | laid | {
                 (d.x, d.y) for d in decor})
+            if thing.phrase.where == "at":
+                # The author's own square: on water or road as well.
+                floor = Floor(whole - roofs)
+                floor.x0 = floor.y0 = MARGIN
             try:
                 decor.extend(place(
                     thing.phrase, floor, _rng(place_.seed, spec.id, i)))

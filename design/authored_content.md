@@ -333,7 +333,8 @@ plan: |
 ```
 
 Gates of a wall around it all open where a road leaves the plan on their side. Scattered trees keep off roofs, roads and
-numbers. Outdoor plans are maps for now: the game starts indoors.
+numbers. A thing at an exact square (`bridge at 7:4 long 4`) goes where it is told, on water or road as
+well, but not on a roof; the square is counted on the whole plan. Outdoor plans are maps for now: the game starts indoors.
 
 ### 4.8 Regions
 
