@@ -23,6 +23,7 @@ from nhc.dungeon.placing import (
     SIDES, Floor, PlacingError, Phrase, parse_phrase, place,
 )
 from nhc.rendering.emit.fixture import STAIR_STYLES
+from nhc.sites._shell import compose_shell
 from nhc.sites._site import Site
 from nhc.utils.words import did_you_mean
 
@@ -87,6 +88,7 @@ def build_indoors(
     if spec.entrance:
         _open_entrance(level, squares, spec.entrance, rng)
     _set_stairs(level, squares, spec.stairs, rng)
+    compose_shell(level, {building.id: set(squares)})
     level.shell = Site(id=level.id, kind="authored",
                        buildings=[building], surface=surface)
     return level.shell, planned

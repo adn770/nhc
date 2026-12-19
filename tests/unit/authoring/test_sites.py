@@ -212,3 +212,17 @@ def test_scattered_things_keep_off_the_crops():
     assert len(level.decor) >= 9
     assert not field.squares & {(d.x, d.y) for d in level.decor}
     assert not any(level.tile_at(*s).feature for s in field.squares)
+
+
+def test_a_building_has_walls_to_stop_at():
+    """Not only drawn: the game goes by the squares."""
+    for level_id in ("alta", "baixa"):
+        level = build(HOUSE, level_id).level
+        floor = {(x, y) for x, y, t in level.iter_world()
+                 if t.terrain is Terrain.FLOOR}
+        for x, y in floor:
+            for i in (-1, 0, 1):
+                for j in (-1, 0, 1):
+                    near = (x + i, y + j)
+                    assert near in floor or (
+                        level.tile_at(*near).terrain is Terrain.WALL)
