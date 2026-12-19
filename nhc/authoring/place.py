@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from nhc.authoring.indoors import parse_footprint
+from nhc.authoring.indoors import parse_footprint, parse_stairs
 from nhc.authoring.outdoors import (
     CORNERS, ENCLOSURES, GROUNDS, ROOF_STYLES, ROOF_TILES,
     parse_outdoor_plan,
@@ -25,7 +25,7 @@ from nhc.authoring.source import Map, Seq, Text, read
 from nhc.dungeon.furnish import FURNISHINGS
 from nhc.dungeon.interior.registry import ARCHETYPE_CONFIG
 from nhc.dungeon.placing import (
-    SIDES, Phrase, PlacingError, find_thing, parse_phrase,
+    SIDES, Phrase, PlacingError, check_extent, find_thing, parse_phrase,
 )
 from nhc.rendering._outline_helpers import DOOR_STYLES
 from nhc.rendering.ir._fb.MaterialFamily import MaterialFamily
@@ -33,6 +33,9 @@ from nhc.rendering.surfaces import FLOORS, WALLS, WEAR
 from nhc.utils.words import did_you_mean
 
 LANGUAGES = ("ca", "en", "es")
+# Ground a mark may stand for. (Water has a mark of its own.)
+TERRAINS = {"lava": "lava", "chasm": "chasm", "abisme": "chasm",
+            "abismo": "chasm"}
 DOOR_STATES = ("open", "closed", "locked", "secret")
 SHAPES = (
     "rect", "circle", "octagon", "cross", "pill", "polygon",
@@ -64,6 +67,8 @@ class MarkSpec:
     facing: str = ""
     size: float = 1.0
     hidden: bool = False
+    join: bool = False          # squares that touch are one thing
+    terrain: str = ""           # "lava", "chasm": ground, not a thing
 
 
 @dataclass
@@ -481,7 +486,9 @@ def _buildings(r: _Reader, spec: LevelSpec, data: Any) -> None:
 
 
 def _indoors(r: _Reader, spec: LevelSpec, data: Map) -> None:
-    given = [k for k in ("interior", "entrance", "stairs") if k in data]
+    given = [k for k in ("interior", "entrance") if k in data]
+    if "stairs" in data:
+        _stairs(r, spec, data["stairs"])
     if given and spec.footprint is None:
         if "footprint" not in data:
             r.wrong(data[given[0]], f'"{given[0]}" goes with a footprint; '
@@ -492,15 +499,24 @@ def _indoors(r: _Reader, spec: LevelSpec, data: Map) -> None:
             data["interior"], ARCHETYPE_CONFIG, "interior")
     if "entrance" in data:
         spec.entrance = r.one_of(data["entrance"], SIDES, "side")
-    if "stairs" in data:
-        stairs = r.keys(data["stairs"], ("<", ">"), "stairs")
-        for mark, where in stairs.items():
-            where = r.text(where, "where the stairs are")
-            try:
-                parse_phrase(f"trapdoor {where}")
-            except PlacingError as e:
-                r.wrong(where, str(e))
-            spec.stairs[str(mark)] = str(where)
+
+
+def _stairs(r: _Reader, spec: LevelSpec, data: Any) -> None:
+    """Where the stairs of a footprint are, and how any of them look."""
+    for mark, said in r.keys(data, ("<", ">"), "stairs").items():
+        said = r.text(said, "what the stairs are")
+        try:
+            _, phrase = parse_stairs(said)
+        except PlacingError as e:
+            r.wrong(said, str(e))
+            continue
+        if spec.footprint is None:
+            if phrase.where:
+                r.wrong(said, "the plan shows where its stairs are; "
+                        "say only what they are")
+            elif not spec.plan.stairs(str(mark)):
+                r.wrong(mark, f'there is no "{mark}" on the plan')
+        spec.stairs[str(mark)] = str(said)
 
 
 def _marks(r: _Reader, data: Any) -> dict[str, MarkSpec]:
@@ -520,8 +536,12 @@ def _marks(r: _Reader, data: Any) -> dict[str, MarkSpec]:
             continue
         fields = Map({Text("thing"): value}) if isinstance(
             value, Text) else r.keys(
-            value, ("thing", "facing", "size", "hidden"), "a mark")
+            value, ("thing", "facing", "size", "hidden", "join"), "a mark")
         mark = MarkSpec("")
+        if str(fields.get("thing")).lower() in TERRAINS:
+            mark.terrain = TERRAINS[fields["thing"].lower()]
+            out[str(key)] = mark
+            continue
         try:
             mark.thing = find_thing(r.text(fields.get("thing"), "a thing"))
         except PlacingError as e:
@@ -533,6 +553,12 @@ def _marks(r: _Reader, data: Any) -> dict[str, MarkSpec]:
             mark.size = _size(r, fields["size"])
         if "hidden" in fields:
             mark.hidden = r.yes(fields["hidden"], "hidden")
+        if "join" in fields:
+            mark.join = r.yes(fields["join"], "join")
+            try:
+                check_extent(mark.thing, 2 if mark.join else 1, 1)
+            except PlacingError as e:
+                r.wrong(fields["join"], str(e))
         out[str(key)] = mark
     return out
 

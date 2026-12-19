@@ -32,7 +32,7 @@ levels:
   top:
     name: {en: The lookout, ca: El mirador, es: El mirador}
     footprint: circle 9
-    stairs: {">": at west wall}
+    stairs: {">": spiral at west wall size 1.6}
     rooms:
       1:
         floor: flagstone
@@ -42,7 +42,7 @@ levels:
     name: {en: The ground floor, ca: La planta baixa, es: La planta baja}
     footprint: circle 9
     entrance: south
-    stairs: {"<": at west wall, ">": at east wall}
+    stairs: {"<": spiral at west wall size 1.6, ">": trapdoor at east wall}
     rooms:
       1:
         name: {en: The guardroom, ca: El cos de guàrdia, es: La guardia}
@@ -56,6 +56,7 @@ levels:
   cellar:
     name: {en: The cellar, ca: El celler, es: La bodega}
     litter: bones
+    stairs: {"<": ladder}
     plan: |
        .......         ...
        .<.1...+##     .....

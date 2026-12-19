@@ -64,5 +64,6 @@ export enum FixtureKind {
   Cage = 58,
   Anvil = 59,
   Monolith = 60,
-  Cairn = 61
+  Cairn = 61,
+  Prop = 62
 }

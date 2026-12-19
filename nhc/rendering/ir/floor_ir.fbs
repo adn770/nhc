@@ -297,6 +297,9 @@ enum FixtureKind : ubyte {
   Anvil       = 59,
   Monolith    = 60,
   Cairn       = 61,
+  // Everything else seen from above: ``Anchor.variant`` is its place
+  // in the table of ``transform/png/prop_shapes.rs``.
+  Prop        = 62,
 }
 
 // RoofOp dispatches geometry directly off ``style`` (today's

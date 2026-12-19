@@ -12423,22 +12423,35 @@
         "anchors": [
           {
             "__type": "AnchorT",
-            "x": 10,
-            "y": 7,
+            "x": 54,
+            "y": 31,
             "variant": 0,
-            "orientation": 1,
+            "orientation": 0,
             "scale": 0,
             "cxOff": 0,
             "groupId": 0,
             "cyOff": 0,
             "pad0": 0
-          },
+          }
+        ],
+        "seed": 0,
+        "scale": 1.0
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
+        "kind": "Stair",
+        "anchors": [
           {
             "__type": "AnchorT",
-            "x": 54,
-            "y": 31,
+            "x": 10,
+            "y": 7,
             "variant": 0,
-            "orientation": 0,
+            "orientation": 5,
             "scale": 0,
             "cxOff": 0,
             "groupId": 0,
@@ -12566,13 +12579,13 @@
       "op": {
         "__type": "FixtureOpT",
         "regionRef": "",
-        "kind": "Bone",
+        "kind": "Prop",
         "anchors": [
           {
             "__type": "AnchorT",
             "x": 25,
-            "y": 33,
-            "variant": 0,
+            "y": 34,
+            "variant": 85,
             "orientation": 0,
             "scale": 0,
             "cxOff": 0,
@@ -12584,14 +12597,27 @@
             "__type": "AnchorT",
             "x": 27,
             "y": 36,
-            "variant": 0,
+            "variant": 85,
             "orientation": 0,
             "scale": 0,
             "cxOff": 0,
             "groupId": 0,
             "cyOff": 0,
             "pad0": 0
-          },
+          }
+        ],
+        "seed": 7,
+        "scale": 1.0
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
+        "kind": "Bone",
+        "anchors": [
           {
             "__type": "AnchorT",
             "x": 23,
@@ -12607,7 +12633,31 @@
           {
             "__type": "AnchorT",
             "x": 22,
-            "y": 35,
+            "y": 36,
+            "variant": 0,
+            "orientation": 0,
+            "scale": 0,
+            "cxOff": 0,
+            "groupId": 0,
+            "cyOff": 0,
+            "pad0": 0
+          },
+          {
+            "__type": "AnchorT",
+            "x": 23,
+            "y": 34,
+            "variant": 0,
+            "orientation": 0,
+            "scale": 0,
+            "cxOff": 0,
+            "groupId": 0,
+            "cyOff": 0,
+            "pad0": 0
+          },
+          {
+            "__type": "AnchorT",
+            "x": 24,
+            "y": 36,
             "variant": 0,
             "orientation": 0,
             "scale": 0,
@@ -12643,8 +12693,8 @@
           },
           {
             "__type": "AnchorT",
-            "x": 34,
-            "y": 3,
+            "x": 32,
+            "y": 5,
             "variant": 0,
             "orientation": 0,
             "scale": 0,
@@ -12655,8 +12705,8 @@
           },
           {
             "__type": "AnchorT",
-            "x": 32,
-            "y": 5,
+            "x": 34,
+            "y": 4,
             "variant": 0,
             "orientation": 0,
             "scale": 0,
@@ -12692,8 +12742,8 @@
           },
           {
             "__type": "AnchorT",
-            "x": 35,
-            "y": 3,
+            "x": 37,
+            "y": 5,
             "variant": 128,
             "orientation": 0,
             "scale": 0,
@@ -12704,8 +12754,8 @@
           },
           {
             "__type": "AnchorT",
-            "x": 37,
-            "y": 5,
+            "x": 35,
+            "y": 4,
             "variant": 128,
             "orientation": 0,
             "scale": 0,
@@ -12725,13 +12775,13 @@
       "op": {
         "__type": "FixtureOpT",
         "regionRef": "",
-        "kind": "WeaponRack",
+        "kind": "Prop",
         "anchors": [
           {
             "__type": "AnchorT",
             "x": 7,
             "y": 35,
-            "variant": 0,
+            "variant": 48,
             "orientation": 2,
             "scale": 0,
             "cxOff": 0,
@@ -12750,13 +12800,13 @@
       "op": {
         "__type": "FixtureOpT",
         "regionRef": "",
-        "kind": "WeaponRack",
+        "kind": "Prop",
         "anchors": [
           {
             "__type": "AnchorT",
             "x": 5,
             "y": 36,
-            "variant": 0,
+            "variant": 48,
             "orientation": 2,
             "scale": 0,
             "cxOff": 0,
@@ -12800,6 +12850,31 @@
       "op": {
         "__type": "FixtureOpT",
         "regionRef": "",
+        "kind": "Prop",
+        "anchors": [
+          {
+            "__type": "AnchorT",
+            "x": 5,
+            "y": 30,
+            "variant": 46,
+            "orientation": 1,
+            "scale": 0,
+            "cxOff": 0,
+            "groupId": 0,
+            "cyOff": 0,
+            "pad0": 0
+          }
+        ],
+        "seed": 7,
+        "scale": 1.0
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
         "kind": "Altar",
         "anchors": [
           {
@@ -12825,18 +12900,93 @@
       "op": {
         "__type": "FixtureOpT",
         "regionRef": "",
-        "kind": "Table",
+        "kind": "Prop",
+        "anchors": [
+          {
+            "__type": "AnchorT",
+            "x": 24,
+            "y": 34,
+            "variant": 87,
+            "orientation": 0,
+            "scale": 0,
+            "cxOff": 0,
+            "groupId": 0,
+            "cyOff": 0,
+            "pad0": 0
+          }
+        ],
+        "seed": 7,
+        "scale": 1.600000023841858
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
+        "kind": "Prop",
         "anchors": [
           {
             "__type": "AnchorT",
             "x": 34,
             "y": 5,
-            "variant": 128,
+            "variant": 9,
             "orientation": 0,
-            "scale": 0,
+            "scale": 4,
+            "cxOff": 0,
+            "groupId": 0,
+            "cyOff": 0,
+            "pad0": 0
+          }
+        ],
+        "seed": 7,
+        "scale": 1.0
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
+        "kind": "Prop",
+        "anchors": [
+          {
+            "__type": "AnchorT",
+            "x": 34,
+            "y": 3,
+            "variant": 10,
+            "orientation": 0,
+            "scale": 2,
             "cxOff": 160,
             "groupId": 0,
-            "cyOff": 160,
+            "cyOff": 0,
+            "pad0": 0
+          }
+        ],
+        "seed": 7,
+        "scale": 1.0
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
+        "kind": "Prop",
+        "anchors": [
+          {
+            "__type": "AnchorT",
+            "x": 33,
+            "y": 7,
+            "variant": 31,
+            "orientation": 2,
+            "scale": 0,
+            "cxOff": 0,
+            "groupId": 0,
+            "cyOff": 0,
             "pad0": 0
           }
         ],
@@ -13347,7 +13497,7 @@
           },
           {
             "__type": "AnchorT",
-            "x": 41,
+            "x": 25,
             "y": 33,
             "variant": 0,
             "orientation": 0,
@@ -13359,8 +13509,8 @@
           },
           {
             "__type": "AnchorT",
-            "x": 25,
-            "y": 34,
+            "x": 41,
+            "y": 33,
             "variant": 0,
             "orientation": 0,
             "scale": 0,
@@ -13397,18 +13547,6 @@
             "__type": "AnchorT",
             "x": 15,
             "y": 35,
-            "variant": 0,
-            "orientation": 0,
-            "scale": 0,
-            "cxOff": 0,
-            "groupId": 0,
-            "cyOff": 0,
-            "pad0": 0
-          },
-          {
-            "__type": "AnchorT",
-            "x": 24,
-            "y": 36,
             "variant": 0,
             "orientation": 0,
             "scale": 0,
@@ -15558,6 +15696,18 @@
           {
             "__type": "AnchorT",
             "x": 6,
+            "y": 35,
+            "variant": 0,
+            "orientation": 0,
+            "scale": 0,
+            "cxOff": 0,
+            "groupId": 0,
+            "cyOff": 0,
+            "pad0": 0
+          },
+          {
+            "__type": "AnchorT",
+            "x": 22,
             "y": 35,
             "variant": 0,
             "orientation": 0,

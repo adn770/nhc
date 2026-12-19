@@ -11944,19 +11944,32 @@
             "x": 4,
             "y": 2,
             "variant": 0,
-            "orientation": 0,
+            "orientation": 4,
             "scale": 0,
             "cxOff": 0,
             "groupId": 0,
             "cyOff": 0,
             "pad0": 0
-          },
+          }
+        ],
+        "seed": 0,
+        "scale": 1.0
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
+        "kind": "Stair",
+        "anchors": [
           {
             "__type": "AnchorT",
             "x": 44,
             "y": 34,
             "variant": 0,
-            "orientation": 1,
+            "orientation": 3,
             "scale": 0,
             "cxOff": 0,
             "groupId": 0,
@@ -12419,12 +12432,12 @@
       "op": {
         "__type": "FixtureOpT",
         "regionRef": "",
-        "kind": "Table",
+        "kind": "Chair",
         "anchors": [
           {
             "__type": "AnchorT",
-            "x": 51,
-            "y": 15,
+            "x": 38,
+            "y": 10,
             "variant": 128,
             "orientation": 0,
             "scale": 0,
@@ -12435,33 +12448,8 @@
           },
           {
             "__type": "AnchorT",
-            "x": 53,
-            "y": 23,
-            "variant": 128,
-            "orientation": 0,
-            "scale": 0,
-            "cxOff": 0,
-            "groupId": 0,
-            "cyOff": 0,
-            "pad0": 0
-          }
-        ],
-        "seed": 99,
-        "scale": 1.0
-      }
-    },
-    {
-      "__type": "OpEntryT",
-      "opType": "FixtureOp",
-      "op": {
-        "__type": "FixtureOpT",
-        "regionRef": "",
-        "kind": "Chair",
-        "anchors": [
-          {
-            "__type": "AnchorT",
-            "x": 53,
-            "y": 14,
+            "x": 41,
+            "y": 6,
             "variant": 128,
             "orientation": 0,
             "scale": 0,
@@ -12639,7 +12627,7 @@
             "y": 8,
             "variant": 128,
             "orientation": 0,
-            "scale": 0,
+            "scale": 2,
             "cxOff": 160,
             "groupId": 0,
             "cyOff": 0,
@@ -12656,38 +12644,13 @@
       "op": {
         "__type": "FixtureOpT",
         "regionRef": "",
-        "kind": "Chair",
+        "kind": "Prop",
         "anchors": [
           {
             "__type": "AnchorT",
             "x": 38,
             "y": 8,
-            "variant": 128,
-            "orientation": 1,
-            "scale": 0,
-            "cxOff": 0,
-            "groupId": 0,
-            "cyOff": 0,
-            "pad0": 0
-          }
-        ],
-        "seed": 99,
-        "scale": 1.0
-      }
-    },
-    {
-      "__type": "OpEntryT",
-      "opType": "FixtureOp",
-      "op": {
-        "__type": "FixtureOpT",
-        "regionRef": "",
-        "kind": "Chair",
-        "anchors": [
-          {
-            "__type": "AnchorT",
-            "x": 44,
-            "y": 8,
-            "variant": 128,
+            "variant": 17,
             "orientation": 1,
             "scale": 0,
             "cxOff": 0,
@@ -12881,14 +12844,89 @@
       "op": {
         "__type": "FixtureOpT",
         "regionRef": "",
+        "kind": "Table",
+        "anchors": [
+          {
+            "__type": "AnchorT",
+            "x": 50,
+            "y": 16,
+            "variant": 128,
+            "orientation": 0,
+            "scale": 2,
+            "cxOff": 160,
+            "groupId": 0,
+            "cyOff": 0,
+            "pad0": 0
+          }
+        ],
+        "seed": 99,
+        "scale": 1.0
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
+        "kind": "Prop",
+        "anchors": [
+          {
+            "__type": "AnchorT",
+            "x": 53,
+            "y": 15,
+            "variant": 17,
+            "orientation": 1,
+            "scale": 0,
+            "cxOff": 0,
+            "groupId": 0,
+            "cyOff": 0,
+            "pad0": 0
+          }
+        ],
+        "seed": 99,
+        "scale": 1.0
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
         "kind": "Chair",
         "anchors": [
           {
             "__type": "AnchorT",
             "x": 54,
-            "y": 13,
+            "y": 15,
             "variant": 128,
             "orientation": 3,
+            "scale": 0,
+            "cxOff": 0,
+            "groupId": 0,
+            "cyOff": 0,
+            "pad0": 0
+          }
+        ],
+        "seed": 99,
+        "scale": 1.0
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
+        "kind": "Chair",
+        "anchors": [
+          {
+            "__type": "AnchorT",
+            "x": 52,
+            "y": 15,
+            "variant": 128,
+            "orientation": 1,
             "scale": 0,
             "cxOff": 0,
             "groupId": 0,
@@ -13056,16 +13094,16 @@
       "op": {
         "__type": "FixtureOpT",
         "regionRef": "",
-        "kind": "Chair",
+        "kind": "Table",
         "anchors": [
           {
             "__type": "AnchorT",
             "x": 53,
-            "y": 25,
+            "y": 23,
             "variant": 128,
-            "orientation": 2,
-            "scale": 0,
-            "cxOff": 0,
+            "orientation": 0,
+            "scale": 2,
+            "cxOff": 160,
             "groupId": 0,
             "cyOff": 0,
             "pad0": 0
@@ -13081,13 +13119,13 @@
       "op": {
         "__type": "FixtureOpT",
         "regionRef": "",
-        "kind": "Chair",
+        "kind": "Prop",
         "anchors": [
           {
             "__type": "AnchorT",
-            "x": 54,
-            "y": 24,
-            "variant": 128,
+            "x": 53,
+            "y": 25,
+            "variant": 17,
             "orientation": 2,
             "scale": 0,
             "cxOff": 0,
@@ -13184,18 +13222,6 @@
           {
             "__type": "AnchorT",
             "x": 2,
-            "y": 6,
-            "variant": 0,
-            "orientation": 0,
-            "scale": 0,
-            "cxOff": 0,
-            "groupId": 0,
-            "cyOff": 0,
-            "pad0": 0
-          },
-          {
-            "__type": "AnchorT",
-            "x": 41,
             "y": 6,
             "variant": 0,
             "orientation": 0,
@@ -14265,6 +14291,42 @@
           },
           {
             "__type": "AnchorT",
+            "x": 54,
+            "y": 13,
+            "variant": 0,
+            "orientation": 0,
+            "scale": 0,
+            "cxOff": 0,
+            "groupId": 0,
+            "cyOff": 0,
+            "pad0": 0
+          },
+          {
+            "__type": "AnchorT",
+            "x": 54,
+            "y": 13,
+            "variant": 0,
+            "orientation": 0,
+            "scale": 0,
+            "cxOff": 0,
+            "groupId": 0,
+            "cyOff": 0,
+            "pad0": 0
+          },
+          {
+            "__type": "AnchorT",
+            "x": 54,
+            "y": 13,
+            "variant": 0,
+            "orientation": 0,
+            "scale": 0,
+            "cxOff": 0,
+            "groupId": 0,
+            "cyOff": 0,
+            "pad0": 0
+          },
+          {
+            "__type": "AnchorT",
             "x": 42,
             "y": 14,
             "variant": 0,
@@ -14314,18 +14376,6 @@
           {
             "__type": "AnchorT",
             "x": 50,
-            "y": 15,
-            "variant": 0,
-            "orientation": 0,
-            "scale": 0,
-            "cxOff": 0,
-            "groupId": 0,
-            "cyOff": 0,
-            "pad0": 0
-          },
-          {
-            "__type": "AnchorT",
-            "x": 52,
             "y": 15,
             "variant": 0,
             "orientation": 0,

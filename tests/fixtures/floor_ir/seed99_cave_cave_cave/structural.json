@@ -1,6 +1,6 @@
 {
   "op_counts": {
-    "FixtureOp": 33,
+    "FixtureOp": 35,
     "HatchOp": 1,
     "PaintOp": 12,
     "ShadowOp": 7,

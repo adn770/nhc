@@ -90,36 +90,142 @@ def _offset_byte(shift: float) -> int:
     return max(1, min(255, round(128 + shift * 64)))
 
 
-def _thing_ops(level: Any, seed: int) -> list[OpEntryT]:
+STAIR_STYLES = ("straight", "spiral", "ladder", "trapdoor", "shaft")
+
+# The painter draws a flight that goes east; quarter turns from there.
+_GOING = {"east": 0, "south": 1, "west": 2, "north": 3}
+_STEP = {"north": (0, -1), "south": (0, 1), "west": (-1, 0),
+         "east": (1, 0)}
+_BACK = {"north": "south", "south": "north", "west": "east",
+         "east": "west"}
+
+
+def stair_heading(level: Any, x: int, y: int) -> str:
+    """The side a flight of stairs leads to, away from who takes it.
+
+    Into the nearest wall with floor on the other side: stairs against
+    a wall go through it, and those that end a passage go on.
+    """
+    from nhc.dungeon.model import Terrain, edge_between
+
+    look = (getattr(level, "stair_looks", None) or {}).get((x, y))
+    if look is not None and look.going:
+        return look.going
+    edges = getattr(level, "interior_edges", None) or ()
+
+    def open_way(at: tuple[int, int], side: str) -> bool:
+        dx, dy = _STEP[side]
+        near = (at[0] + dx, at[1] + dy)
+        tile = level.tile_at(*near)
+        return (tile is not None
+                and tile.terrain not in (Terrain.VOID, Terrain.WALL)
+                and edge_between(at, near) not in edges)
+
+    def to_wall(side: str) -> int:
+        at, steps = (x, y), 0
+        while open_way(at, side):
+            at = (at[0] + _STEP[side][0], at[1] + _STEP[side][1])
+            steps += 1
+        return steps
+
+    ways = [s for s in _GOING if open_way((x, y), _BACK[s])]
+    return min(ways, key=to_wall) if ways else "east"
+
+
+def _stair_ops(level: Any) -> tuple[list[OpEntryT], list[Any]]:
+    """Ops for the flights, and ladders and holes as things.
+
+    Plain flights that go east share an op, as the painter turns a
+    whole op at once.
+    """
+    from nhc.dungeon.model import Decor, StairLook
+
+    looks = getattr(level, "stair_looks", None) or {}
+    plain: list[AnchorT] = []
+    single: list[OpEntryT] = []
+    things: list[Any] = []
+    for x, y, tile in level.iter_world():
+        if tile.feature not in ("stairs_up", "stairs_down"):
+            continue
+        down = tile.feature == "stairs_down"
+        look = looks.get((x, y)) or StairLook()
+        going = stair_heading(level, x, y)
+        if look.style in ("ladder", "trapdoor", "shaft"):
+            thing = "ladder"
+            if look.style == "trapdoor" and down:
+                thing = "trapdoor"
+            elif look.style == "shaft":
+                thing = "hole" if down else "ceiling-hole"
+            things.append(Decor(
+                thing, x, y, facing=_BACK[going], size=look.size,
+                dx=look.dx, dy=look.dy))
+            continue
+        anchor = _make_anchor(
+            x, y, variant=int(look.style == "spiral"),
+            orientation=int(down) | _GOING[going] << 1,
+            cx_off=_offset_byte(look.dx), cy_off=_offset_byte(look.dy))
+        if (anchor.orientation < 2 and look.size == 1.0
+                and not (anchor.cxOff or anchor.cyOff)):
+            plain.append(anchor)
+            continue
+        op = _make_fixture_op(
+            region_ref="", kind=FixtureKind.Stair, anchors=[anchor], seed=0)
+        op.scale = float(look.size)
+        single.append(_wrap(op))
+    if plain:
+        single.insert(0, _wrap(_make_fixture_op(
+            region_ref="", kind=FixtureKind.Stair, anchors=plain, seed=0)))
+    return single, things
+
+
+def _extent_byte(item: Any) -> int:
+    """Length and depth as ``Anchor.scale``: half squares beyond one."""
+    return (item.long - 1) * 2 | (item.deep - 1) * 2 << 4
+
+
+def _thing_ops(
+    level: Any, seed: int, stairs: list[Any] | None = None,
+) -> list[OpEntryT]:
     """Ops for ``Level.decor`` and for the tagged centrepiece tiles.
 
     Things that are neither turned, shifted nor resized share one op
     per drawing; the painter turns and scales a whole op, so any other
-    thing gets an op of its own.
+    thing gets an op of its own. What lies flat goes first, under the
+    rest.
     """
     from nhc.dungeon.model import Decor
     from nhc.rendering.things import (
-        FEATURE_THINGS, THINGS, quarter_turns,
+        FEATURE_THINGS, THINGS,
     )
 
-    placed: list[Decor] = []
+    placed: list[Decor] = list(stairs or [])
     for x, y, tile in level.iter_world():
         tagged = FEATURE_THINGS.get(tile.feature)
         if tagged is not None:
             placed.append(Decor(tagged[0], x, y, size=tagged[1]))
     placed.extend(getattr(level, "decor", None) or [])
 
+    flat = [d for d in placed if THINGS[d.thing].flat]
+    rest = [d for d in placed if not THINGS[d.thing].flat]
+    return _ops_of(flat, seed) + _ops_of(rest, seed)
+
+
+def _ops_of(placed: list[Any], seed: int) -> list[OpEntryT]:
+    from nhc.rendering.things import THINGS, quarter_turns
+
     plain: dict[tuple[int, int], list[AnchorT]] = {}
     single: list[OpEntryT] = []
     for item in placed:
         thing = THINGS[item.thing]
         turns = quarter_turns(thing, item.facing)
-        if not (turns or item.dx or item.dy) and item.size == 1.0:
+        extent = _extent_byte(item)
+        if not (turns or item.dx or item.dy or extent) and item.size == 1.0:
             plain.setdefault((thing.kind, thing.variant), []).append(
                 _make_anchor(item.x, item.y, variant=thing.variant))
             continue
         anchor = _make_anchor(
-            item.x, item.y, variant=thing.variant, orientation=turns)
+            item.x, item.y, variant=thing.variant, orientation=turns,
+            scale=extent)
         anchor.cxOff = _offset_byte(item.dx)
         anchor.cyOff = _offset_byte(item.dy)
         op = _make_fixture_op(
@@ -150,26 +256,8 @@ def emit_fixtures(builder: Any) -> list[OpEntryT]:
 
     # 1. Stairs — emitted in IR_STAGES before surface features, so
     # they appear first in builder.ops; mirror that order.
-    stair_anchors: list[AnchorT] = []
-    for y in range(level.origin_y, level.origin_y + level.height):
-        for x in range(level.origin_x, level.origin_x + level.width):
-            feat = level.tile_at(x, y).feature
-            # StairDirection enum: Up=0, Down=1 (per floor_ir.fbs).
-            if feat == "stairs_up":
-                stair_anchors.append(_make_anchor(
-                    x, y, variant=0, orientation=0,
-                ))
-            elif feat == "stairs_down":
-                stair_anchors.append(_make_anchor(
-                    x, y, variant=0, orientation=1,
-                ))
-    if stair_anchors:
-        result.append(_wrap(_make_fixture_op(
-            region_ref="",
-            kind=FixtureKind.Stair,
-            anchors=stair_anchors,
-            seed=0,  # translate_fixtures passes seed=0 for stairs
-        )))
+    stair_ops, stair_things = _stair_ops(level)
+    result.extend(stair_ops)
 
     # 2. Wells — per shape, in (Round, Square) order.
     well_round: list[tuple[int, int]] = []
@@ -301,7 +389,7 @@ def emit_fixtures(builder: Any) -> list[OpEntryT]:
         )))
 
     # 7. Things: the centrepiece tags of small sites, and decor.
-    result.extend(_thing_ops(level, seed))
+    result.extend(_thing_ops(level, seed, stair_things))
 
     # Stable-sort by canopy height so taller features paint last and
     # cover the shorter ones planted beneath them (e.g. a tree's canopy

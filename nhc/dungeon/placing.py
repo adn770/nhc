@@ -6,14 +6,19 @@ purpose; a mark in the plan is the way to be exact::
     THING [xN] [at WALL wall | along WALL wall | along walls
                | at centre | in corner NW | in corners
                | in rows AxB | at X:Y]
-          [facing SIDE] [size N]
+          [facing SIDE] [size N] [long N] [deep N]
 
 ``X:Y`` count squares from the room's north-west, starting at 1. A
 comma will do too, but inside ``[a, b]`` YAML takes it for itself.
+
+``size`` makes a thing bigger all round. ``long`` and ``deep`` give
+its sides in whole squares, along its front and from front to back,
+for what can have them (a table, a rug, a bridge).
 """
 
 from __future__ import annotations
 
+import math
 import random
 import re
 from dataclasses import dataclass, field
@@ -46,6 +51,12 @@ class Phrase:
     along: bool = False
     facing: str = ""
     size: float = 1.0
+    long: int = 1
+    deep: int = 1
+
+
+# The wire has four bits for each side.
+LONGEST = 8
 
 
 def find_thing(word: str) -> str:
@@ -67,6 +78,7 @@ def find_thing(word: str) -> str:
 
 _FACING = re.compile(r"\bfacing (\w+)")
 _SIZE = re.compile(r"\bsize (\d+(?:\.\d+)?)")
+_LONG = re.compile(r"\b(long|deep) (\d+)\b")
 _ROWS = re.compile(r"\bin rows (\d+)\s*x\s*(\d+)\b")
 _COUNT = re.compile(r"(?:^|\s)x\s*(\d+)\b")
 _WHERE = (
@@ -94,6 +106,13 @@ def parse_phrase(text: str) -> Phrase:
         rest = rest.replace(m[0], " ")
     if m := _SIZE.search(rest):
         size = float(m[1])
+        rest = rest.replace(m[0], " ")
+    sides = {"long": 1, "deep": 1}
+    while m := _LONG.search(rest):
+        sides[m[1]] = int(m[2])
+        if not 1 <= int(m[2]) <= LONGEST:
+            raise PlacingError(
+                f"a thing is 1 to {LONGEST} squares {m[1]}, not {m[2]}")
         rest = rest.replace(m[0], " ")
     if m := _ROWS.search(rest):
         where, arg = "rows", f"{int(m[1])}x{int(m[2])}"
@@ -127,7 +146,15 @@ def parse_phrase(text: str) -> Phrase:
     if re.search(r"\b(at|in|along|against|on|near)\b", word):
         raise PlacingError(f'"{text.strip()}": where is that? Use a wall, '
                            "a corner, the centre, rows or X:Y")
-    return Phrase(find_thing(word), count, where, arg, along, facing, size)
+    thing = find_thing(word)
+    check_extent(thing, **sides)
+    return Phrase(thing, count, where, arg, along, facing, size, **sides)
+
+
+def check_extent(thing: str, long: int, deep: int) -> None:
+    if (long > 1 or deep > 1) and not THINGS[thing].grows:
+        raise PlacingError(
+            f'"{thing}" has one shape: "size" makes it bigger')
 
 
 @dataclass
@@ -181,21 +208,30 @@ def place(
     phrase: Phrase, floor: Floor, rng: random.Random,
 ) -> list[Decor]:
     """Squares for a phrase. Takes them from ``floor``."""
-    spots = _spots(phrase, floor, rng)
+    big = phrase.long > 1 or phrase.deep > 1
+    spots = (_big_spots if big else _spots)(phrase, floor, rng)
+    flat = THINGS[phrase.thing].flat
     out = []
     # Grown about its middle, a big thing against a wall would go
     # through it: it is moved out until its back touches.
     out_by = 0.0
     if phrase.where in ("wall", "walls") and phrase.size > 1:
+        half = phrase.deep / 2
         out_by = max(0.0, (
-            0.5 - THINGS[phrase.thing].back) * phrase.size - 0.46)
+            half - THINGS[phrase.thing].back) * phrase.size - half + 0.04)
     for x, y, dx, dy, facing in spots:
         if out_by and facing:
             dx += SIDES[facing][0] * out_by
             dy += SIDES[facing][1] * out_by
         out.append(Decor(
             phrase.thing, x, y, facing=phrase.facing or facing,
-            size=phrase.size, dx=dx, dy=dy))
+            size=phrase.size, dx=dx, dy=dy,
+            long=phrase.long, deep=phrase.deep))
+        if flat:
+            continue            # other things may stand on it
+        if big:
+            floor.reserved |= covered(out[-1])
+            continue
         floor.reserved.add((x, y))
         if dx:
             floor.reserved.add((x + (1 if dx > 0 else -1), y))
@@ -205,6 +241,127 @@ def place(
 
 
 _Spot = tuple[int, int, float, float, str]
+
+
+def _across(long: int, deep: int, facing: str) -> tuple[int, int]:
+    """Width and height on the map of what is turned to ``facing``."""
+    return (deep, long) if facing in ("east", "west") else (long, deep)
+
+
+def covered(decor: Decor) -> set[Square]:
+    """The squares a thing stands on, whatever its ``size``."""
+    w, h = _across(decor.long, decor.deep, decor.facing)
+    left = math.ceil(decor.x + decor.dx - (w - 1) / 2 - 0.01)
+    top = math.ceil(decor.y + decor.dy - (h - 1) / 2 - 0.01)
+    return {(left + i, top + j) for i in range(w) for j in range(h)}
+
+
+def _big_spots(
+    phrase: Phrase, floor: Floor, rng: random.Random,
+) -> list[_Spot]:
+    """Places for things of several squares: whole, and on free floor.
+
+    Each wish is a point; the thing goes to the nearest place where it
+    fits.
+    """
+    out: list[_Spot] = []
+    taken: set[Square] = set()
+
+    def places(facing: str, wall: str = "") -> list[tuple]:
+        w, h = _across(phrase.long, phrase.deep, facing)
+        found = []
+        for x in range(floor.x0, floor.x1 - w + 2):
+            for y in range(floor.y0, floor.y1 - h + 2):
+                cells = {(x + i, y + j) for i in range(w) for j in range(h)}
+                if not all(floor.free(c) for c in cells) or cells & taken:
+                    continue
+                if wall:
+                    dx, dy = SIDES[wall]
+                    back = {c for c in cells
+                            if (c[0] + dx, c[1] + dy) not in cells}
+                    if any((c[0] + dx, c[1] + dy) in floor.squares
+                           for c in back):
+                        continue
+                found.append((x + (w - 1) / 2, y + (h - 1) / 2, cells))
+        return found
+
+    def take(spot: tuple, facing: str) -> None:
+        cx, cy, cells = spot
+        taken.update(cells)
+        x, y = int(cx), int(cy)
+        out.append((x, y, cx - x, cy - y, facing))
+
+    def nearest(x: float, y: float, facing: str, wall: str = "",
+                within: float = math.inf) -> bool:
+        def far(p: tuple) -> tuple:
+            return ((p[0] - x) ** 2 + (p[1] - y) ** 2, p[1], p[0])
+        found = [p for p in places(facing, wall)
+                 if max(abs(p[0] - x), abs(p[1] - y)) <= within]
+        if found:
+            take(min(found, key=far), facing)
+        return bool(found)
+
+    no_room = PlacingError(
+        f'no room for "{phrase.thing}", {phrase.long} long and '
+        f"{phrase.deep} deep")
+    mid_x, mid_y = (floor.x0 + floor.x1) / 2, (floor.y0 + floor.y1) / 2
+    count = phrase.count or 1
+    facing = phrase.facing
+    w, h = _across(phrase.long, phrase.deep, facing)
+    if phrase.where in ("wall", "walls"):
+        sides = [phrase.arg] if phrase.arg else list(SIDES)
+        each = count if phrase.arg else 1
+        if not phrase.arg:
+            sides = sides[:phrase.count or 4]
+        for side in sides:
+            flat_wall = side in ("north", "south")
+            edge = {"north": floor.y0, "south": floor.y1,
+                    "west": floor.x0, "east": floor.x1}[side]
+            lo, size = ((floor.x0, floor.x1 - floor.x0 + 1) if flat_wall
+                        else (floor.y0, floor.y1 - floor.y0 + 1))
+            for i in range(each):
+                at = lo + size * (2 * i + 1) / (2 * each) - 0.5
+                if not nearest(*((at, edge) if flat_wall else (edge, at)),
+                               facing or OPPOSITE[side], side):
+                    raise no_room
+    elif phrase.where == "centre":
+        for _ in range(count):
+            if not nearest(mid_x, mid_y, facing):
+                raise no_room
+    elif phrase.where in ("corner", "corners"):
+        names = [phrase.arg] * count if phrase.arg else list(CORNERS)
+        for name in names:
+            i, j = CORNERS[name]
+            if not nearest(floor.x1 - (w - 1) / 2 if i
+                           else floor.x0 + (w - 1) / 2,
+                           floor.y1 - (h - 1) / 2 if j
+                           else floor.y0 + (h - 1) / 2, facing):
+                raise no_room
+    elif phrase.where == "rows":
+        a, b = (int(n) for n in phrase.arg.split("x"))
+        for j in range(b):
+            for i in range(a):
+                nearest(
+                    floor.x0 + (floor.x1 - floor.x0 + 1) * (i + 1) / (a + 1)
+                    - 0.5,
+                    floor.y0 + (floor.y1 - floor.y0 + 1) * (j + 1) / (b + 1)
+                    - 0.5, facing, within=0.75)
+        if not out:
+            raise PlacingError("the rows do not fit the room")
+    elif phrase.where == "at":
+        i, j = (int(n) for n in phrase.arg.split(","))
+        x, y = floor.x0 + i - 1, floor.y0 + j - 1
+        cells = {(x + c, y + r) for c in range(w) for r in range(h)}
+        if not cells <= floor.squares:
+            raise PlacingError(f"at {i}:{j} it goes out of the room")
+        take((x + (w - 1) / 2, y + (h - 1) / 2, cells), facing)
+    else:
+        for _ in range(count):
+            found = places(facing)
+            if not found:
+                raise no_room
+            take(rng.choice(found), facing)
+    return out
 
 
 def _spots(

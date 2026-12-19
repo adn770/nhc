@@ -42,7 +42,7 @@ use crate::painter::{
 };
 use crate::primitives::bush::paint_bush;
 use crate::primitives::fountain::paint_fountain;
-use crate::primitives::stairs::paint_stairs;
+use crate::primitives::stairs::{paint_spiral_stair, paint_stairs};
 use crate::primitives::tree::paint_tree;
 use crate::primitives::well::paint_well;
 
@@ -1909,6 +1909,11 @@ pub fn draw<'a>(
     // overlay a zoomed copy of a single-tile fixture.
     let scale = op.scale();
     let scaled = (scale - 1.0).abs() > 1e-6;
+    // Moved first and grown after, or the move would grow as well.
+    let (turned, moved) = placement(kind, &anchors.get(0));
+    if let Some(xform) = moved {
+        painter.push_transform(xform);
+    }
     if scaled {
         let first = anchors.get(0);
         let pivot_x = (f64::from(first.x()) + 0.5) * CELL;
@@ -1918,15 +1923,17 @@ pub fn draw<'a>(
             .pre_concat(Transform::translate(-pivot_x as f32, -pivot_y as f32));
         painter.push_transform(xform);
     }
-    let placed = placement(kind, &anchors.get(0));
-    if let Some(xform) = placed {
+    if let Some(xform) = turned {
         painter.push_transform(xform);
     }
     let painted = draw_fixture_kind(kind, anchors, op, painter);
-    if placed.is_some() {
+    if turned.is_some() {
         painter.pop_transform();
     }
     if scaled {
+        painter.pop_transform();
+    }
+    if moved.is_some() {
         painter.pop_transform();
     }
     painted
@@ -1942,13 +1949,15 @@ pub fn draw<'a>(
 ///
 /// The scattered details (webs, skulls, bones, stones) give these
 /// fields meanings of their own and are left alone.
-fn placement(kind: FixtureKind, a: &Anchor) -> Option<Transform> {
+fn placement(
+    kind: FixtureKind, a: &Anchor,
+) -> (Option<Transform>, Option<Transform>) {
     if matches!(
         kind,
         FixtureKind::Web | FixtureKind::Skull | FixtureKind::Bone
             | FixtureKind::LooseStone
     ) {
-        return None;
+        return (None, None);
     }
     let turns = if kind == FixtureKind::Stair {
         (a.orientation() >> 1) & 3
@@ -1959,15 +1968,13 @@ fn placement(kind: FixtureKind, a: &Anchor) -> Option<Transform> {
         if v == 0 { 0.0 } else { (f64::from(v) - 128.0) / 64.0 * CELL }
     };
     let (dx, dy) = (shift(a.cx_off()), shift(a.cy_off()));
-    if turns == 0 && dx == 0.0 && dy == 0.0 {
-        return None;
-    }
     let cx = ((f64::from(a.x()) + 0.5) * CELL) as f32;
     let cy = ((f64::from(a.y()) + 0.5) * CELL) as f32;
     let angle = f32::from(turns) * std::f32::consts::FRAC_PI_2;
-    Some(
-        Transform::translate(dx as f32, dy as f32)
-            .pre_concat(Transform::rotate_around(angle, cx, cy)),
+    (
+        (turns != 0).then(|| Transform::rotate_around(angle, cx, cy)),
+        (dx != 0.0 || dy != 0.0)
+            .then(|| Transform::translate(dx as f32, dy as f32)),
     )
 }
 
@@ -2023,12 +2030,17 @@ fn draw_fixture_kind<'a>(
             // to the v4 dungeon palette here; cave-stair styling
             // returns when the painter takes a substance reference
             // (deferred until Phase 3.1's PSNR gate flags it).
-            let stairs: Vec<(i32, i32, u8)> = (0..anchors.len())
-                .map(|i| {
-                    let a = anchors.get(i);
-                    (a.x(), a.y(), a.orientation() & 1)
-                })
-                .collect();
+            let mut stairs: Vec<(i32, i32, u8)> = Vec::new();
+            for i in 0..anchors.len() {
+                let a = anchors.get(i);
+                let stair = (a.x(), a.y(), a.orientation() & 1);
+                // Variant: 0 a flight, 1 a spiral.
+                if a.variant() == 1 {
+                    paint_spiral_stair(painter, stair);
+                } else {
+                    stairs.push(stair);
+                }
+            }
             paint_stairs(painter, &stairs, "dungeon", "#FFFFFF");
         }
         FixtureKind::Web => {

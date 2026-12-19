@@ -9,7 +9,14 @@
 //!
 //! Shapes are given in the unit tile, facing south: the front of a
 //! thing is towards `y = 1`. Turning and placing is the caller's work.
+//!
+//! A thing may be several tiles long or deep (`Anchor.scale`, see
+//! [`extent`]). It stretches like a frame: what lies near its edges
+//! moves out with them and what lies in the middle stays, so the lines
+//! keep their weight and round things stay round. Things that are a
+//! row of equal parts repeat instead.
 
+use super::prop_shapes::{Prop, Shape, PROPS};
 use crate::ir::{Anchor, FixtureKind};
 use crate::painter::{
     Color, FillRule, LineCap, LineJoin, Paint, Painter, PathOps, Stroke,
@@ -21,19 +28,19 @@ const CELL: f32 = 32.0;
 /// `Anchor.variant` flag: paint the plan view.
 pub(crate) const PLAN: u8 = 0x80;
 
-const INK: Color = Color::rgba(0x2A, 0x24, 0x1C, 1.0);
-const STONE: Color = Color::rgba(0xD4, 0xD0, 0xC6, 1.0);
-const STONE_DARK: Color = Color::rgba(0xA4, 0x9E, 0x92, 1.0);
-const WOOD: Color = Color::rgba(0xB0, 0x86, 0x56, 1.0);
-const WOOD_DARK: Color = Color::rgba(0x7C, 0x58, 0x34, 1.0);
-const IRON: Color = Color::rgba(0x6C, 0x70, 0x74, 1.0);
-const BRASS: Color = Color::rgba(0xC8, 0xA2, 0x4C, 1.0);
-const CLOTH: Color = Color::rgba(0xA8, 0x44, 0x3C, 1.0);
-const LINEN: Color = Color::rgba(0xF0, 0xEA, 0xDA, 1.0);
-const CANVAS_SHADE: Color = Color::rgba(0xD6, 0xC8, 0xA4, 1.0);
-const FLAME: Color = Color::rgba(0xF2, 0x9C, 0x38, 1.0);
-const CRYSTAL: Color = Color::rgba(0xA8, 0xD8, 0xD4, 1.0);
-const GLOW: Color = Color::rgba(0x9A, 0x8C, 0xD8, 1.0);
+pub(super) const INK: Color = Color::rgba(0x2A, 0x24, 0x1C, 1.0);
+pub(super) const STONE: Color = Color::rgba(0xD4, 0xD0, 0xC6, 1.0);
+pub(super) const STONE_DARK: Color = Color::rgba(0xA4, 0x9E, 0x92, 1.0);
+pub(super) const WOOD: Color = Color::rgba(0xB0, 0x86, 0x56, 1.0);
+pub(super) const WOOD_DARK: Color = Color::rgba(0x7C, 0x58, 0x34, 1.0);
+pub(super) const IRON: Color = Color::rgba(0x6C, 0x70, 0x74, 1.0);
+pub(super) const BRASS: Color = Color::rgba(0xC8, 0xA2, 0x4C, 1.0);
+pub(super) const CLOTH: Color = Color::rgba(0xA8, 0x44, 0x3C, 1.0);
+pub(super) const LINEN: Color = Color::rgba(0xF0, 0xEA, 0xDA, 1.0);
+pub(super) const CANVAS_SHADE: Color = Color::rgba(0xD6, 0xC8, 0xA4, 1.0);
+pub(super) const FLAME: Color = Color::rgba(0xF2, 0x9C, 0x38, 1.0);
+pub(super) const CRYSTAL: Color = Color::rgba(0xA8, 0xD8, 0xD4, 1.0);
+pub(super) const GLOW: Color = Color::rgba(0x9A, 0x8C, 0xD8, 1.0);
 
 /// Kinds that have a plan view besides their side view.
 pub(crate) fn has_plan(kind: FixtureKind) -> bool {
@@ -51,7 +58,12 @@ pub(crate) fn has_plan(kind: FixtureKind) -> bool {
 
 /// Kinds that this module alone paints.
 pub(crate) fn is_prop(kind: FixtureKind) -> bool {
-    kind.0 >= FixtureKind::Sarcophagus.0 && kind.0 <= FixtureKind::Cairn.0
+    kind.0 >= FixtureKind::Sarcophagus.0 && kind.0 <= FixtureKind::Prop.0
+}
+
+/// The names of the data props, in wire order.
+pub fn prop_names() -> Vec<&'static str> {
+    PROPS.iter().map(|p| p.name).collect()
 }
 
 /// Drawing surface in unit-tile coordinates.
@@ -59,11 +71,87 @@ struct Tile<'a> {
     painter: &'a mut dyn Painter,
     x: f32,
     y: f32,
+    /// How far each edge is moved out, in tiles.
+    out: (f32, f32),
+}
+
+/// Part of a tile, at each side, that moves out with the edge.
+const RIM: f32 = 0.35;
+
+fn pulled(v: f32, out: f32) -> f32 {
+    if v < RIM {
+        v - out
+    } else if v > 1.0 - RIM {
+        v + out
+    } else {
+        v
+    }
+}
+
+/// Length and depth in tiles: half tiles beyond the first, in the low
+/// and the high half of `Anchor.scale`.
+pub(crate) fn extent(scale: u8) -> (f32, f32) {
+    (
+        1.0 + f32::from(scale & 0x0F) / 2.0,
+        1.0 + f32::from(scale >> 4) / 2.0,
+    )
+}
+
+/// Kinds here made of equal parts, which repeat when they are long.
+fn repeats(kind: FixtureKind, variant: u8) -> bool {
+    match kind {
+        FixtureKind::Bars | FixtureKind::Bookshelf
+            | FixtureKind::WeaponRack => true,
+        FixtureKind::Prop => PROPS
+            .get(variant as usize)
+            .is_some_and(|p| p.repeats),
+        _ => false,
+    }
 }
 
 impl Tile<'_> {
     fn at(&self, x: f32, y: f32) -> Vec2 {
-        Vec2::new(self.x + x * CELL, self.y + y * CELL)
+        Vec2::new(
+            self.x + pulled(x, self.out.0) * CELL,
+            self.y + pulled(y, self.out.1) * CELL,
+        )
+    }
+
+    fn prop(&mut self, prop: &Prop) {
+        for shape in prop.shapes {
+            match *shape {
+                Shape::R(x0, y0, x1, y1, fill, w) => {
+                    self.rect(x0, y0, x1, y1, fill, w);
+                }
+                Shape::D(x, y, r, fill, w) => self.disc(x, y, r, fill, w),
+                Shape::E(x, y, rx, ry, fill, w) => {
+                    let points: Vec<(f32, f32)> = (0..24)
+                        .map(|i| {
+                            let a = std::f32::consts::TAU * i as f32 / 24.0;
+                            (x + rx * a.cos(), y + ry * a.sin())
+                        })
+                        .collect();
+                    self.shape(&points, fill, w);
+                }
+                Shape::P(points, fill, w) => self.shape(points, fill, w),
+                Shape::L(points, w) => self.line(points, w),
+                Shape::S(n, outer, inner, fill, w) => {
+                    self.shape(&ring(n, outer, inner, 0.0), fill, w);
+                }
+                Shape::O(r, w) => {
+                    for i in 0..10 {
+                        let arc: Vec<(f32, f32)> = (0..4)
+                            .map(|j| {
+                                let a = std::f32::consts::TAU
+                                    * (i as f32 + j as f32 * 0.19) / 10.0;
+                                (0.5 + r * a.cos(), 0.5 + r * a.sin())
+                            })
+                            .collect();
+                        self.line(&arc, w);
+                    }
+                }
+            }
+        }
     }
 
     fn shape(&mut self, points: &[(f32, f32)], fill: Color, width: f32) {
@@ -137,15 +225,39 @@ fn ring(n: usize, outer: f32, inner: f32, turn: f32) -> Vec<(f32, f32)> {
         .collect()
 }
 
-/// Paint the plan view of `kind` on the anchor's tile.
+/// Paint the plan view of `kind` about the anchor's tile.
 pub(crate) fn paint(kind: FixtureKind, a: &Anchor, painter: &mut dyn Painter) {
-    let variant = a.variant() & !PLAN;
+    let variant = if kind == FixtureKind::Prop {
+        a.variant()
+    } else {
+        a.variant() & !PLAN
+    };
+    let (long, deep) = extent(a.scale());
     let mut t = Tile {
         painter,
         x: a.x() as f32 * CELL,
         y: a.y() as f32 * CELL,
+        out: ((long - 1.0) / 2.0, (deep - 1.0) / 2.0),
     };
+    if long > 1.0 && repeats(kind, variant) {
+        let first = t.x - t.out.0 * CELL;
+        t.out.0 = 0.0;
+        for i in 0..long as i32 {
+            t.x = first + i as f32 * CELL;
+            paint_one(kind, variant, &mut t);
+        }
+        return;
+    }
+    paint_one(kind, variant, &mut t);
+}
+
+fn paint_one(kind: FixtureKind, variant: u8, t: &mut Tile) {
     match kind {
+        FixtureKind::Prop => {
+            if let Some(prop) = PROPS.get(variant as usize) {
+                t.prop(prop);
+            }
+        }
         FixtureKind::Altar => {
             t.rect(0.06, 0.24, 0.94, 0.76, STONE, 1.4);
             t.rect(0.14, 0.32, 0.86, 0.68, LINEN, 0.8);
@@ -417,5 +529,53 @@ mod tests {
             assert!(is_prop(kind) && painted(kind) >= 2, "{kind:?}");
         }
         assert!(!is_prop(FixtureKind::Flower));
+        assert!(is_prop(FixtureKind::Prop));
+    }
+
+    #[test]
+    fn the_props_fit_the_wire_and_their_tile() {
+        assert!(PROPS.len() <= 256, "variant is a byte");
+        for (i, p) in PROPS.iter().enumerate() {
+            assert!(!p.shapes.is_empty(), "{}", p.name);
+            assert!(PROPS[..i].iter().all(|q| q.name != p.name), "{}", p.name);
+            for shape in p.shapes {
+                let points: Vec<(f32, f32)> = match *shape {
+                    Shape::R(x0, y0, x1, y1, ..) => vec![(x0, y0), (x1, y1)],
+                    Shape::D(x, y, r, ..) => {
+                        vec![(x - r, y - r), (x + r, y + r)]
+                    }
+                    Shape::E(x, y, rx, ry, ..) => {
+                        vec![(x - rx, y - ry), (x + rx, y + ry)]
+                    }
+                    Shape::P(points, ..) | Shape::L(points, _) => {
+                        points.to_vec()
+                    }
+                    Shape::S(_, r, ..) | Shape::O(r, _) => {
+                        vec![(0.5 - r, 0.5 - r), (0.5 + r, 0.5 + r)]
+                    }
+                };
+                for (x, y) in points {
+                    assert!((0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y),
+                            "{} leaves its tile at {x}, {y}", p.name);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn long_things_stretch_or_repeat() {
+        assert_eq!(extent(0), (1.0, 1.0));
+        assert_eq!(extent(0x24), (3.0, 2.0));
+        assert_eq!(pulled(0.1, 1.0), -0.9);
+        assert_eq!(pulled(0.5, 1.0), 0.5);
+        let count = |kind, scale| {
+            let mut p = MockPainter::default();
+            paint(kind, &Anchor::new(1, 1, PLAN, 0, scale, 0, 0, 0, 0), &mut p);
+            p.calls.len()
+        };
+        let table = FixtureKind::Table;
+        assert_eq!(count(table, 4), count(table, 0));
+        let shelf = FixtureKind::Bookshelf;
+        assert_eq!(count(shelf, 4), 3 * count(shelf, 0));
     }
 }

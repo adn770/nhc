@@ -153,6 +153,48 @@ pub fn paint_stairs(
     }
 }
 
+/// Paint a spiral stair: steps about a newel, from the west round to
+/// the west again. As in a straight flight wide is high, so the steps
+/// grow on the way up and shrink on the way down. It climbs clockwise,
+/// so seen from above it goes down the other way round: both floors
+/// draw the same stair.
+pub fn paint_spiral_stair(
+    painter: &mut dyn Painter, (x, y, direction): (i32, i32, u8),
+) {
+    const STEPS: usize = 11;
+    const SWEEP: f32 = std::f32::consts::TAU * 0.92;
+    let cx = (x as f32 + 0.5) * CELL_F;
+    let cy = (y as f32 + 0.5) * CELL_F;
+    let (low, high, newel) = (CELL_F * 0.21, CELL_F * 0.47, CELL_F * 0.08);
+    let (from, to, sweep) = if direction == DIR_DOWN {
+        (high, low, -SWEEP)
+    } else {
+        (low, high, SWEEP)
+    };
+    let point = |t: f32, r: f32| {
+        let angle = std::f32::consts::PI + sweep * t;
+        Vec2::new(cx + r * angle.cos(), cy + r * angle.sin())
+    };
+    let outer = |t: f32| point(t, from + (to - from) * t);
+
+    let mut body = PathOps::new();
+    body.move_to(point(0.0, newel));
+    for i in 0..=STEPS * 4 {
+        body.line_to(outer(i as f32 / (STEPS * 4) as f32));
+    }
+    body.line_to(point(1.0, newel));
+    body.close();
+    let white = Paint::solid(Color::rgb(0xFF, 0xFF, 0xFF));
+    painter.fill_path(&body, &white, FillRule::Winding);
+    painter.stroke_path(&body, &INK_PAINT, &round_stroke(RAIL_WIDTH));
+    for i in 1..STEPS {
+        let t = i as f32 / STEPS as f32;
+        let (a, b) = (point(t, newel), outer(t));
+        stroke_segment(painter, a.x, a.y, b.x, b.y, &round_stroke(STEP_WIDTH));
+    }
+    painter.fill_circle(cx, cy, newel, &INK_PAINT);
+}
+
 fn stroke_segment(
     painter: &mut dyn Painter,
     x1: f32,

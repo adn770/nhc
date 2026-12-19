@@ -17,12 +17,14 @@ from nhc.dungeon.interior._floor import resolve_partitioner
 from nhc.dungeon.interior.protocol import PartitionerConfig
 from nhc.dungeon.interior.registry import ARCHETYPE_CONFIG
 from nhc.dungeon.model import (
-    Level, Rect, Room, Terrain, Tile, shape_from_type,
+    Level, Rect, Room, StairLook, Terrain, Tile, shape_from_type,
 )
 from nhc.dungeon.placing import (
     SIDES, Floor, PlacingError, Phrase, parse_phrase, place,
 )
+from nhc.rendering.emit.fixture import STAIR_STYLES
 from nhc.sites._site import Site
+from nhc.utils.words import did_you_mean
 
 FOOTPRINTS = (
     "rect", "circle", "octagon",
@@ -100,6 +102,34 @@ def _open_entrance(level: Level, squares, side: str,
     tile.door_style = "oak"
 
 
+_GOING = re.compile(r"\bgoing (\w+)")
+
+
+def parse_stairs(text: str) -> tuple[StairLook, Phrase]:
+    """``[STYLE] [going SIDE] [size N] [where]``: how stairs look, and
+    the phrase that places them."""
+    words = text.strip()
+    look = StairLook()
+    if m := _GOING.search(words):
+        if m[1] not in SIDES:
+            raise PlacingError(
+                f'"{m[1]}" is not a side{did_you_mean(m[1], SIDES)}')
+        look.going = m[1]
+        words = words.replace(m[0], " ")
+    first = words.split()[0] if words.split() else ""
+    if first and first not in ("at", "in", "size", "along"):
+        if first not in STAIR_STYLES:
+            raise PlacingError(
+                f'no stairs are called "{first}"'
+                f"{did_you_mean(first, STAIR_STYLES)}: "
+                f"{', '.join(STAIR_STYLES)}")
+        look.style = first
+        words = words.replace(first, " ", 1)
+    phrase = parse_phrase(f"trapdoor {words}")
+    look.size = phrase.size
+    return look, phrase
+
+
 def _set_stairs(level: Level, squares, stairs: dict[str, str],
                 rng: random.Random) -> None:
     taken = set()
@@ -110,9 +140,12 @@ def _set_stairs(level: Level, squares, stairs: dict[str, str],
     floor = Floor(set(squares), taken)
     for mark, where in stairs.items():
         try:
-            (step,) = place(parse_phrase(f"trapdoor {where}"), floor, rng)
+            look, phrase = parse_stairs(where)
+            (step,) = place(phrase, floor, rng)
         except (PlacingError, ValueError) as e:
             raise PlacingError(f'stairs "{mark}": {e}') from e
         level.tile_at(step.x, step.y).feature = (
             "stairs_up" if mark == "<" else "stairs_down")
+        look.dx, look.dy = step.dx, step.dy
+        level.stair_looks[step.x, step.y] = look
 

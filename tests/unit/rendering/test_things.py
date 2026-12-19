@@ -7,7 +7,7 @@ import random
 
 import nhc_render
 import pytest
-from PIL import Image
+from PIL import Image, ImageChops
 
 from nhc.dungeon.model import (
     Decor, Level, Rect, Room, SurfaceType, Terrain, Tile,
@@ -17,7 +17,9 @@ from nhc.rendering._ir_helpers import CELL, PADDING
 from nhc.rendering.ir._fb.FloorIR import FloorIR, FloorIRT
 from nhc.rendering.ir._fb.Op import Op
 from nhc.rendering.ir_emitter import build_floor_ir
-from nhc.rendering.things import FEATURE_THINGS, THINGS, quarter_turns
+from nhc.rendering.things import (
+    FEATURE_THINGS, GROUPS, THINGS, quarter_turns,
+)
 from nhc.sites.campsite import assemble_campsite
 from nhc.sites.clearing import assemble_clearing
 from nhc.sites.den import assemble_den
@@ -59,6 +61,21 @@ def test_everything_in_the_registry_is_drawn(thing):
     assert (5, 5) in _tiles_changed(level)
 
 
+@pytest.mark.parametrize("thing", sorted(THINGS))
+def test_everything_shows_in_black_and_white(thing):
+    """Pale paint without an outline is lost on paper."""
+    def printed(decor):
+        level = _room()
+        level.rooms[0].wear = ()
+        level.metadata.litter = "none"
+        level.decor = decor
+        return Image.open(io.BytesIO(nhc_render.ir_to_png(
+            bytes(build_floor_ir(level, seed=5)), ink=True))).convert("L")
+    marks = ImageChops.difference(
+        printed([]), printed([Decor(thing, 5, 5)])).histogram()
+    assert sum(marks[90:]) >= 40
+
+
 def test_bones_and_stones_keep_off_placed_things():
     level = _room()
     level.decor = [Decor("rug", x, y)
@@ -93,10 +110,73 @@ def test_a_thing_grows_and_shifts():
     assert _tiles_changed(level) == {(6, 5)}
 
 
+def _ink_box(level: Level) -> tuple[float, float, float, float]:
+    """What the decor covers, in squares from the level's corner."""
+    with_decor = _image(level)
+    decor, level.decor = level.decor, []
+    box = ImageChops.difference(with_decor, _image(level)).getbbox()
+    level.decor = decor
+    return tuple((v - PADDING) / CELL for v in box)
+
+
+def test_a_big_thing_between_two_squares_stays_between_them():
+    for size in (1.0, 2.0, 3.0):
+        level = _room()
+        level.decor = [Decor("statue", 5, 5, size=size, dx=0.5)]
+        x0, _, x1, _ = _ink_box(level)
+        assert (x0 + x1) / 2 == pytest.approx(6.0, abs=0.06)
+
+
+def test_a_thing_can_be_long_and_deep():
+    level = _room()
+    level.decor = [Decor("table", 5, 5, long=3)]
+    x0, y0, x1, y1 = _ink_box(level)
+    assert x1 - x0 == pytest.approx(2.9, abs=0.15)
+    assert y1 - y0 < 1
+    level.decor = [Decor("table", 5, 5, long=3, facing="west")]
+    x0, y0, x1, y1 = _ink_box(level)
+    assert x1 - x0 < 1 and y1 - y0 > 2.7
+    level.decor = [Decor("rug", 5, 5, long=3, deep=5)]
+    x0, y0, x1, y1 = _ink_box(level)
+    assert x1 - x0 > 2.7 and y1 - y0 > 4.5
+
+
+@pytest.mark.parametrize(
+    "thing", sorted(t.id for t in THINGS.values() if t.grows))
+def test_what_can_be_long_is_drawn_long(thing):
+    level = _room()
+    level.decor = [Decor(thing, 5, 5, long=3)]
+    assert {(4, 5), (5, 5), (6, 5)} <= _tiles_changed(level)
+
+
+def test_flat_things_lie_under_the_rest():
+    tables = [Decor("table", 5, 5, size=1.5)]
+    rug = [Decor("rug", 5, 5, long=3, deep=3)]
+    a, b = _room(), _room()
+    a.decor, b.decor = tables + rug, rug + tables
+    assert _image(a).tobytes() == _image(b).tobytes()
+
+
+def test_the_painter_and_the_registry_agree_on_the_props():
+    """Props are known by their place in the painter's table."""
+    from nhc.rendering.things import PROPS
+    assert list(PROPS) == nhc_render.prop_names()
+    assert set(PROPS) <= set(THINGS)
+
+
+def test_everything_has_a_group_and_names_of_its_own():
+    grouped = [t for things in GROUPS.values() for t in things]
+    assert sorted(grouped) == sorted(THINGS)
+    for lang in ("en", "ca", "es"):
+        names = [t.names[lang] for t in THINGS.values()]
+        twice = {n for n in names if names.count(n) > 1}
+        assert not twice, lang
+
+
 def test_unknown_things_are_refused():
     level = _room()
-    level.decor = [Decor("sofa", 5, 5)]
-    with pytest.raises(KeyError, match="sofa"):
+    level.decor = [Decor("spaceship", 5, 5)]
+    with pytest.raises(KeyError, match="spaceship"):
         build_floor_ir(level, seed=5)
 
 

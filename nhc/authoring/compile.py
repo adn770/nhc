@@ -13,10 +13,10 @@ from collections import deque
 from dataclasses import dataclass, field
 
 from nhc.authoring.bestiary import find_creature
-from nhc.authoring.indoors import build_indoors
+from nhc.authoring.indoors import build_indoors, parse_stairs
 from nhc.authoring.outdoors import build_outdoors, scenery
 from nhc.authoring.place import (
-    DoorSpec, LevelSpec, Place, RoomSpec, Words,
+    DoorSpec, LevelSpec, MarkSpec, Place, RoomSpec, Words,
 )
 from nhc.authoring.plan import (
     DOORS, DOWN, PASSAGE, RUBBLE, TRAP, UP, WATER, Plan, PlanRoom,
@@ -33,7 +33,7 @@ from nhc.dungeon.model import (
     canonicalize, edge_between, shape_from_type,
 )
 from nhc.dungeon.placing import (
-    SIDES, Floor, PlacingError, Square, place,
+    LONGEST, SIDES, Floor, PlacingError, Square, place,
 )
 from nhc.dungeon.room_types import ROOM_PAINTERS, dress_room
 from nhc.sites._site import Site
@@ -143,6 +143,9 @@ def compile_level(
         if tile.feature in ("stairs_up", "stairs_down"):
             mark = UP if tile.feature == "stairs_up" else DOWN
             out.stairs[mark].append((x, y))
+            if mark in spec.stairs and not spec.footprint:
+                level.stair_looks[x, y] = parse_stairs(
+                    spec.stairs[mark])[0]
     out.exits = (_indoor_exits(level) if spec.footprint
                  else find_exits(plan))
     for room in level.rooms:
@@ -178,12 +181,14 @@ def _build_site(
     decor: list[Decor] = []
     for mark, squares in plan.marks.items():
         said = spec.marks[mark]
-        for square in squares:
-            x, y = _shift(square)
-            decor.append(Decor(said.thing, x, y, facing=said.facing,
-                               size=said.size))
+        if said.terrain:
+            problems.append(Problem(
+                spec.line, 0, f'"{mark}": no {said.terrain} outdoors yet'))
+            continue
+        for item in _marked(said, squares, mark, problems):
+            decor.append(item)
             if said.hidden:
-                out.hidden.append(decor[-1])
+                out.hidden.append(item)
     numbers = {_shift(s) for p in (*plan.rooms, *plan.spots)
                for s in p.number}
     ground = {
@@ -497,16 +502,59 @@ def _hang_doors(
 # ── What is in the rooms ───────────────────────────────────────
 
 
+def _marked(
+    said: MarkSpec, squares: list[Square], mark: str,
+    problems: list[Problem],
+) -> list[Decor]:
+    """The things of a mark: one to a square, or with ``join`` one to
+    each rectangle of squares that touch."""
+    def thing(at: tuple[float, float], facing: str, **extent) -> Decor:
+        x, y = _shift((int(at[0]), int(at[1])))
+        return Decor(said.thing, x, y, facing=facing, size=said.size,
+                     dx=at[0] % 1, dy=at[1] % 1, **extent)
+
+    if not said.join:
+        return [thing(s, said.facing) for s in squares]
+    out = []
+    left = set(squares)
+    while left:
+        todo = [min(left, key=lambda s: (s[1], s[0]))]
+        patch = set(todo)
+        while todo:
+            for near in neighbours(todo.pop()):
+                if near in left and near not in patch:
+                    patch.add(near)
+                    todo.append(near)
+        left -= patch
+        xs, ys = [x for x, _ in patch], [y for _, y in patch]
+        w, h = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+        if w * h != len(patch) or max(w, h) > LONGEST:
+            problems.append(Problem(
+                0, 0, f'the "{mark}" that touch are one {said.thing}: they '
+                f"have to make a rectangle, {LONGEST} squares at most"))
+            continue
+        # A thing is longest along its front unless told otherwise.
+        facing = said.facing or ("east" if h > w else "")
+        if facing in ("east", "west"):
+            w, h = h, w
+        out.append(thing(
+            ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2), facing,
+            long=w, deep=h))
+    return out
+
+
 def _fill_rooms(
     place_: Place, out: CompiledLevel, problems: list[Problem],
 ) -> None:
     level, spec = out.level, out.spec
     for mark, squares in spec.plan.marks.items():
         said = spec.marks[mark]
-        for square in squares:
-            x, y = _shift(square)
-            decor = Decor(said.thing, x, y, facing=said.facing,
-                          size=said.size)
+        if said.terrain:
+            for square in squares:
+                level.tile_at(*_shift(square)).terrain = (
+                    Terrain[said.terrain.upper()])
+            continue
+        for decor in _marked(said, squares, mark, problems):
             level.decor.append(decor)
             if said.hidden:
                 out.hidden.append(decor)

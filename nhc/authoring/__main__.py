@@ -4,7 +4,7 @@
 
     python -m nhc.authoring check  FILE
     python -m nhc.authoring draw   FILE [--level L] [--for players] [-o OUT]
-    python -m nhc.authoring things [WORD]
+    python -m nhc.authoring things [WORD] [--sheet FILE]
     python -m nhc.authoring freeze dungeon|cave|crypt --seed N [-o FILE]
 """
 
@@ -15,25 +15,29 @@ import json
 import sys
 from pathlib import Path
 
-from nhc.authoring.compile import compile_level
+import nhc_render
+
+from nhc.authoring.compile import compile_level, compile_place
 from nhc.authoring.draw import AUDIENCES, draw_level, to_png
 from nhc.authoring.freeze import freeze
-from nhc.authoring.place import Place, load_place
+from nhc.authoring.place import TERRAINS, Place, load_place
 from nhc.authoring.problems import PlaceError
+from nhc.authoring.sheet import draw_sheet
 from nhc.dungeon.furnish import FURNISHINGS
 from nhc.dungeon.generator import GenerationParams
 from nhc.dungeon.pipeline import generate_level
 from nhc.rendering._outline_helpers import DOOR_STYLES
+from nhc.rendering.emit.fixture import STAIR_STYLES
 from nhc.rendering.surfaces import FLOORS, WALLS, WEAR
-from nhc.rendering.things import THINGS
+from nhc.rendering.things import GROUPS, THINGS
 
 
 def _check(args: argparse.Namespace) -> int:
     place = load_place(args.file)
     for problem in place.warnings:
         print(f"{args.file}:{problem}")
-    for level_id in place.levels:
-        compiled = compile_level(place, level_id, args.lang)
+    for compiled in compile_place(place, args.lang):
+        level_id = compiled.spec.id
         for problem in compiled.problems:
             print(f"{args.file}:{problem}")
         level = compiled.level
@@ -91,18 +95,32 @@ def _draw(args: argparse.Namespace) -> int:
 
 
 def _things(args: argparse.Namespace) -> int:
+    if args.sheet:
+        out = Path(args.sheet)
+        svg = draw_sheet(args.lang, args.ink)
+        if out.suffix == ".png":
+            out.write_bytes(nhc_render.svg_to_png(svg))
+        else:
+            out.write_text(svg, encoding="utf-8")
+        print(out)
+        return 0
     word = (args.word or "").lower()
     if not word:
         for title, names in (
             ("floors", FLOORS), ("walls", (*WALLS, "cave")),
             ("wear", WEAR), ("doors", DOOR_STYLES),
-            ("dressings", FURNISHINGS),
+            ("dressings", FURNISHINGS), ("stairs", STAIR_STYLES),
+            ("ground", TERRAINS),
         ):
             print(f"{title}: {', '.join(names)}\n")
-    for thing in THINGS.values():
-        line = f"{thing.id:<18}{thing.names['ca']}"
-        if word in line.lower():
-            print(line)
+    for group, ids in GROUPS.items():
+        lines = [
+            f"  {t:<18}{THINGS[t].names[args.lang]:<26}"
+            f"{'long, deep' if THINGS[t].grows else ''}".rstrip()
+            for t in ids
+            if word in f"{t} {' '.join(THINGS[t].names.values())}".lower()]
+        if lines:
+            print(f"{group}:", *lines, sep="\n")
     return 0
 
 
@@ -143,6 +161,10 @@ def main(argv: list[str] | None = None) -> int:
     draw.add_argument("--json", action="store_true",
                       help="also write where the labels go")
     things.add_argument("word", nargs="?")
+    things.add_argument("--sheet", metavar="FILE",
+                        help="draw them all, as .svg")
+    things.add_argument("--ink", action="store_true")
+    things.add_argument("--lang", default="ca", choices=("ca", "en", "es"))
     roll = commands.add_parser("freeze", help="write down a random level")
     roll.add_argument("theme", choices=("dungeon", "crypt", "cave"))
     roll.add_argument("--seed", type=int, default=1)

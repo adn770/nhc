@@ -832,11 +832,11 @@ impl ::flatbuffers::SimpleToVerifyInSlice for PathStyle {}
                 pub const ENUM_MIN_FIXTURE_KIND: u8 = 0;
 
                 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-                pub const ENUM_MAX_FIXTURE_KIND: u8 = 61;
+                pub const ENUM_MAX_FIXTURE_KIND: u8 = 62;
 
                 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
                 #[allow(non_camel_case_types)]
-                pub const ENUM_VALUES_FIXTURE_KIND: [FixtureKind; 62] = [
+                pub const ENUM_VALUES_FIXTURE_KIND: [FixtureKind; 63] = [
                     FixtureKind::Web,
                     FixtureKind::Skull,
                     FixtureKind::Bone,
@@ -899,6 +899,7 @@ impl ::flatbuffers::SimpleToVerifyInSlice for PathStyle {}
                     FixtureKind::Anvil,
                     FixtureKind::Monolith,
                     FixtureKind::Cairn,
+                    FixtureKind::Prop,
                 ];
 
                 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -969,9 +970,10 @@ impl ::flatbuffers::SimpleToVerifyInSlice for PathStyle {}
                     pub const Anvil: Self = Self(59);
                     pub const Monolith: Self = Self(60);
                     pub const Cairn: Self = Self(61);
+                    pub const Prop: Self = Self(62);
 
                     pub const ENUM_MIN: u8 = 0;
-                    pub const ENUM_MAX: u8 = 61;
+                    pub const ENUM_MAX: u8 = 62;
                     pub const ENUM_VALUES: &'static [Self] = &[
                         Self::Web,
                         Self::Skull,
@@ -1035,6 +1037,7 @@ impl ::flatbuffers::SimpleToVerifyInSlice for PathStyle {}
                         Self::Anvil,
                         Self::Monolith,
                         Self::Cairn,
+                        Self::Prop,
                     ];
 
                     /// Returns the variant's name or "" if unknown.
@@ -1102,6 +1105,7 @@ impl ::flatbuffers::SimpleToVerifyInSlice for PathStyle {}
                             Self::Anvil => Some("Anvil"),
                             Self::Monolith => Some("Monolith"),
                             Self::Cairn => Some("Cairn"),
+                            Self::Prop => Some("Prop"),
                             _ => None,
                         }
                     }

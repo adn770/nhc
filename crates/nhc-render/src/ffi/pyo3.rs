@@ -78,6 +78,11 @@ fn ir_to_png(
 /// this — the `.png` endpoint flows straight through
 /// `ir_to_png` from the IR buffer.
 #[pyfunction]
+fn prop_names() -> Vec<&'static str> {
+    transform_png::props::prop_names()
+}
+
+#[pyfunction]
 fn svg_to_png(svg: &str) -> PyResult<Vec<u8>> {
     transform_svg::svg_to_png(svg)
         .map_err(|e| PyValueError::new_err(e.to_string()))
@@ -162,6 +167,7 @@ fn nhc_render(_py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(perlin2, m)?)?;
     m.add_function(wrap_pyfunction!(ir_to_png, m)?)?;
     m.add_function(wrap_pyfunction!(svg_to_png, m)?)?;
+    m.add_function(wrap_pyfunction!(prop_names, m)?)?;
     m.add_function(wrap_pyfunction!(ir_to_svg, m)?)?;
     m.add_function(wrap_pyfunction!(thematic_detail_anchors, m)?)?;
     m.add_function(wrap_pyfunction!(floor_detail_loose_stone_anchors, m)?)?;

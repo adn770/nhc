@@ -168,6 +168,39 @@ Numbers of two digits take two squares, so letters stay free for things.
 
 A plan may begin with an indented row, which plain YAML would reject; the reader sees to it.
 
+A mark usually stands for a thing on each of its squares. With `join: yes`, squares that touch are
+one thing drawn at that size; they have to make a rectangle. `lava` and `chasm` are ground, not things:
+
+```yaml
+place: pont
+plan: |
+  ...CC...
+  .1.CC.T.
+  .<.CC.T.
+  ...CC.T.
+marks: {C: chasm, T: {thing: table, join: yes}}
+rooms: {1: {things: [bridge at 4:2 long 2]}}
+```
+
+**Stairs** go into the nearest wall, or on from the end of a passage, and are widest at their high
+end. `stairs` says when they are something else, with a size or a side if need be:
+
+```yaml
+place: avenc
+stairs: {"<": shaft, ">": spiral going south size 1.6}
+plan: |
+  .<....
+  ..1.>.
+```
+
+| Style | Up | Down |
+|---|---|---|
+| `straight` (the default) | steps | steps |
+| `spiral` | steps about a newel | the same stair, from its top |
+| `ladder` | ladder | ladder |
+| `trapdoor` | the ladder to it | trapdoor |
+| `shaft` | a dashed hole overhead, with a rope | hole |
+
 ### 4.4 Rooms
 
 A room is a patch of floor that holds one number. Its shape is recognised: if the patch is exactly
@@ -188,11 +221,15 @@ Placement in words keeps the plan legible; a mark in the plan is exact:
 
 ```text
 THING [xN] [at SIDE wall | along SIDE wall | along walls | at centre | in corner NW
-           | in corners | in rows AxB | at X:Y] [facing SIDE] [size N]
+           | in corners | in rows AxB | at X:Y] [facing SIDE] [size N] [long N] [deep N]
 ```
 
-`X:Y` counts squares from the room's north-west. Things are named in English, Catalan or Spanish;
-`python -m nhc.authoring things` lists them all, with the floors, walls, wear, doors and dressings.
+`X:Y` counts squares from the room's north-west. `size` makes a thing bigger all round; `long` and
+`deep` give its sides in whole squares, up to 8, for things that can have them: `table at centre long 3`,
+`rug long 2 deep 4`. What lies flat (a rug, a dais, a bridge) goes under the rest and leaves its squares
+free. Things are named in English, Catalan or Spanish;
+`python -m nhc.authoring things` lists them all, with the floors, walls, wear, doors and dressings, and
+`things --sheet index.svg` draws them, each beside its name.
 
 ### 4.5 Doors
 
@@ -220,7 +257,7 @@ start: planta-baixa
 levels:
   biblioteca:
     footprint: circle 11
-    stairs: {">": at west wall}
+    stairs: {">": spiral at west wall size 1.6}
     rooms: {1: {name: La biblioteca, floor: oak, things: [bookshelf along north wall]}}
   planta-baixa:
     footprint: circle 11
@@ -309,7 +346,9 @@ One table, `nhc/rendering/things.py`, is the only place that knows what "altar" 
 | turns, faces, back | can be turned; looks south; how deep it stands from the wall |
 | in play | scenery: it neither blocks nor does anything yet (`solid` is noted) |
 
-Adding a thing is adding a row, plus a painter if it needs a new drawing (`props.rs`). Things
+A new thing is two rows: its shapes in `prop_shapes.rs`, at the end of the table, and its names in
+`things.py`. The schema does not change: such props share one fixture kind and are told apart by their
+place in the table. `nhc/rendering/ir/floor_ir.fbs` grows only for what needs code of its own. Things
 painted in side view in the game have a second painter from above, chosen with the `PLAN` flag.
 
 ## 7. Drawing for a book
@@ -346,6 +385,7 @@ Keys and locks, levers, conditions (`wakes: light`), dialogue, shops and quests.
 python -m nhc.authoring check  FILE          problems, with line and column; rooms and their exits
 python -m nhc.authoring draw   FILE [--level L] [--ink] [--for dm|players] [--no-labels] [--json] [-o OUT]
 python -m nhc.authoring things [WORD]        what can be asked for
+python -m nhc.authoring things --sheet FILE  the same, drawn
 python -m nhc.authoring freeze dungeon|crypt|cave --seed N [-o FILE]
 ```
 

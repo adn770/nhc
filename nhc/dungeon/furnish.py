@@ -14,46 +14,78 @@ import random
 
 from nhc.dungeon.model import Decor, Level, Room, SurfaceType, Terrain
 from nhc.dungeon.placing import (
-    SIDES, Floor, PlacingError, Square, parse_phrase, place,
+    SIDES, Floor, PlacingError, Square, covered, parse_phrase, place,
 )
+from nhc.rendering.things import THINGS
 
 FURNISHINGS: dict[str, tuple[str, ...]] = {
     # The special rooms of random floors
-    "treasury": ("rug at centre size 2", "pedestal in corners"),
+    "treasury": ("rug at centre long 3 deep 2", "strongbox at north wall",
+                 "coins x2", "pedestal in corners"),
     "armory": ("weapon rack along north wall x3",
-               "weapon rack along south wall x2", "anvil"),
+               "armor stand along south wall x2", "anvil",
+               "training dummy"),
     "library": ("bookshelf along north wall", "bookshelf along west wall",
-                "bookshelf along east wall", "table at centre",
-                "chair x2"),
-    "crypt": ("sarcophagus in rows 3x2", "brazier in corners", "bones x2"),
+                "bookshelf along east wall", "table at centre long 2",
+                "lectern", "chair x2"),
+    "crypt": ("sarcophagus in rows 3x2", "burial niche along north wall",
+              "brazier in corners", "bones x2"),
     "shrine": ("altar at north wall size 1.6", "brazier in corners"),
     "garden": ("flowers x8", "bush x6", "tree x2", "bench x2"),
-    "shop": ("table at centre", "crate x3 in corner nw",
-             "barrel x3 in corner ne"),
-    "temple": ("altar at north wall size 2", "bench in rows 2x3",
-               "brazier in corners"),
+    "shop": ("counter at centre long 3", "jar shelf at north wall long 2",
+             "crate x3 in corner nw", "barrel x3 in corner ne",
+             "sack pile in corner sw"),
+    "temple": ("altar at north wall size 2", "rug at centre deep 3",
+               "bench in rows 2x3 long 2", "brazier in corners"),
     "zoo": ("cage in corners",),
-    "nest": ("bones x4",),
+    "nest": ("nest at centre size 1.6", "eggs x2", "bones x4"),
     "lair": ("bones x3", "skull x2", "campfire at centre"),
     # Rooms an author may want
     "barracks": ("bed along west wall", "bed along east wall",
-                 "chest along south wall x2", "table at centre"),
-    "bedroom": ("bed at north wall size 1.4", "chest at east wall",
-                "rug at centre", "bookshelf at west wall"),
-    "cellar": ("barrel along west wall", "crate x4 in corner ne"),
+                 "chest along south wall x2", "table at centre long 2",
+                 "stool x2"),
+    "bedroom": ("double bed at north wall size 1.6", "chest at east wall",
+                "rug at centre long 2", "wardrobe at west wall",
+                "washbasin in corner ne"),
+    "cellar": ("cask along west wall", "crate x4 in corner ne",
+               "wine rack at south wall long 3", "sack pile"),
     "forge": ("hearth at north wall size 1.6", "anvil at centre size 1.4",
-              "barrel in corner sw", "weapon rack at east wall"),
-    "hall": ("pillar in rows 2x3", "rug at centre size 2"),
-    "kitchen": ("hearth at north wall size 1.6", "table at centre size 1.4",
-                "barrel x2 in corner sw", "crate x2 in corner se",
-                "cauldron"),
-    "prison": ("cage in corners", "bones x2"),
-    "study": ("table at centre size 1.4", "chair",
+              "barrel in corner sw", "weapon rack at east wall", "bellows",
+              "grindstone"),
+    "hall": ("rug at centre long 2 deep 4", "pillar in rows 2x3",
+             "banner along north wall x2"),
+    "kitchen": ("hearth at north wall size 1.6", "table at centre long 2",
+                "oven at east wall size 1.4", "barrel x2 in corner sw",
+                "sack x2 in corner se", "basket", "cauldron"),
+    "prison": ("cage in corners", "shackles along north wall x3",
+               "straw bed", "bones x2"),
+    "study": ("desk at centre size 1.3", "chair", "globe",
               "bookshelf along north wall", "chest at west wall"),
     "tavern": ("round table in rows 3x2 size 1.3", "hearth at north wall",
-               "barrel x3 in corner ne", "chair x8"),
-    "throne-room": ("throne at north wall size 2", "rug at centre size 2",
-                    "pillar in rows 2x4"),
+               "barrel x3 in corner ne", "stool x8",
+               "counter at east wall long 3"),
+    "throne-room": ("throne at north wall size 2", "rug at centre deep 4",
+                    "pillar in rows 2x4", "banner along north wall x4"),
+    "bathhouse": ("bathtub in rows 3x1 size 1.2", "washbasin at north wall",
+                  "screen at south wall long 2"),
+    "chapel": ("dais at north wall long 3 deep 2",
+               "altar at north wall size 1.4", "font in corner sw",
+               "bench in rows 2x2 long 2"),
+    "granary": ("sack pile along north wall", "sack x6", "basket x2",
+                "millstone at centre size 1.6"),
+    "guardroom": ("table at centre", "stool x3", "weapon rack at north wall",
+                  "straw bed along west wall x2", "brazier in corner se"),
+    "laboratory": ("alchemy table at centre long 2",
+                   "jar shelf along north wall", "cauldron",
+                   "bookshelf at west wall", "orb", "cage in corner se"),
+    "mine": ("rails at centre long 4", "mine cart", "ore along north wall x3",
+             "timber prop x2", "lantern x2"),
+    "torture-chamber": ("torture rack at centre size 1.4", "stocks",
+                        "iron maiden at north wall size 1.3",
+                        "shackles along west wall x3", "brazier",
+                        "bloodstain x2"),
+    "workshop": ("workbench at north wall long 3", "loom", "woodpile",
+                 "grindstone", "crate x2 in corner sw"),
 }
 
 
@@ -62,7 +94,8 @@ def reserved_squares(level: Level, room: Room) -> set[Square]:
     squares = room.floor_tiles()
     taken: set[Square] = {
         (e.x, e.y) for e in level.entities} | {
-        (d.x, d.y) for d in level.decor}
+        s for d in level.decor if not THINGS[d.thing].flat
+        for s in covered(d)}
     for x, y in squares:
         tile = level.tile_at(x, y)
         if tile is None or tile.feature or tile.terrain is not Terrain.FLOOR:

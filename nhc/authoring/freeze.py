@@ -2,8 +2,8 @@
 
 The plan, the rooms, the doors, what stands in them and who lives there
 become text that compiles back to the same squares, ready to be changed
-by hand. What the format cannot say (patches of grass, lava) is left
-out, and noted at the top of the file.
+by hand. What the format cannot say (patches of grass) is left out, and
+noted at the top of the file.
 """
 
 from __future__ import annotations
@@ -14,11 +14,12 @@ from collections import Counter
 from nhc.authoring.plan import MARKS
 from nhc.dungeon.generators.cellular import CaveShape
 from nhc.dungeon.model import Level, Room, SurfaceType, Terrain
-from nhc.dungeon.placing import Square
+from nhc.dungeon.placing import SIDES, Square, covered
 
 _DOORS = {"door_closed": "+", "door_locked": "+", "door_secret": "s",
           "door_open": "/"}
 _STAIRS = {"stairs_up": "<", "stairs_down": ">"}
+_GROUND = {Terrain.LAVA: "lava", Terrain.CHASM: "chasm"}
 _LETTERS = [c for c in string.ascii_uppercase + string.ascii_lowercase
             if c not in MARKS]
 
@@ -42,6 +43,7 @@ def freeze(level: Level, place_id: str, seed: int = 0) -> str:
     elif level.metadata.theme != "dungeon":
         out.append(f"theme: {level.metadata.theme}")
     out += ["plan: |"] + [f"  {row}".rstrip() for row in rows]
+    out += _stairs(level)
     if legend:
         out.append("marks:")
         out += [f"  {letter}: {what}" for letter, what in legend]
@@ -54,6 +56,24 @@ def freeze(level: Level, place_id: str, seed: int = 0) -> str:
     return "\n".join(out) + "\n"
 
 
+def _stairs(level: Level) -> list[str]:
+    """What the stairs are, when they are more than a flight."""
+    said = {}
+    for at, look in level.stair_looks.items():
+        words = [look.style] if look.style else []
+        if look.going:
+            words.append(f"going {look.going}")
+        if look.size != 1.0:
+            words.append(f"size {look.size:.2g}")
+        mark = _STAIRS.get(level.tile_at(*at).feature or "")
+        if words and mark:
+            said.setdefault(mark, " ".join(words))
+    if not said:
+        return []
+    return ["stairs: {" + ", ".join(
+        f'"{m}": {w}' for m, w in sorted(said.items())) + "}"]
+
+
 def _squares(level: Level, marks: dict[Square, str],
              notes: list[str]) -> dict[Square, str]:
     """Every square of the plan, as its mark."""
@@ -62,10 +82,12 @@ def _squares(level: Level, marks: dict[Square, str],
     traps = {(e.x, e.y) for e in level.entities
              if e.entity_id.startswith("trap_")}
     for x, y, tile in level.iter_world():
-        if tile.terrain in (Terrain.VOID, Terrain.WALL, Terrain.CHASM):
+        if tile.terrain in (Terrain.VOID, Terrain.WALL):
             continue
         if tile.terrain is Terrain.WATER:
             mark = "~"
+        elif tile.terrain in _GROUND:
+            mark = marks[x, y]
         elif tile.feature in _DOORS:
             mark = _DOORS[tile.feature]
         elif tile.surface_type in (SurfaceType.CORRIDOR, SurfaceType.TRACK):
@@ -78,7 +100,7 @@ def _squares(level: Level, marks: dict[Square, str],
             mark = marks[x, y]
         elif mark == "." and (x, y) in traps:
             mark = "^"
-        if tile.terrain in (Terrain.GRASS, Terrain.LAVA):
+        if tile.terrain is Terrain.GRASS:
             lost[tile.terrain.name.lower()] += 1
         squares[x, y] = mark
     notes += [f"{n} squares of {what} were written as floor"
@@ -115,7 +137,34 @@ def _things(level: Level, notes: list[str],
     marks: dict[Square, str] = {}
     letters: dict[str, str] = {}
     moved = 0
+    for x, y, tile in level.iter_world():
+        if tile.terrain in _GROUND:
+            what = _GROUND[tile.terrain]
+            marks[x, y] = letters.setdefault(
+                what, _LETTERS[len(letters)])
     for decor in level.decor:
+        if decor.long == decor.deep == 1:
+            continue
+        # Drawn on the plan, square by square, as one joined thing.
+        cells = covered(decor)
+        if any(c in marks or not _bare(level, *c) for c in cells):
+            notes.append(f"a {decor.thing} had no clear floor and was "
+                         "left out")
+            continue
+        what = (f"{{thing: {decor.thing}, "
+                f"facing: {decor.facing or 'south'}, join: yes}}")
+        near = {marks.get((x + dx, y + dy)) for x, y in cells
+                for dx, dy in SIDES.values()}
+        key = what
+        while letters.get(key) in near and key in letters:
+            key += " "              # a letter of its own, not to merge
+        if key not in letters and len(letters) == len(_LETTERS):
+            continue
+        letter = letters.setdefault(key, _LETTERS[len(letters) % len(_LETTERS)])
+        marks.update(dict.fromkeys(cells, letter))
+    for decor in level.decor:
+        if decor.long > 1 or decor.deep > 1:
+            continue
         what = f"{{thing: {decor.thing}"
         if decor.facing:
             what += f", facing: {decor.facing}"
@@ -133,7 +182,17 @@ def _things(level: Level, notes: list[str],
     if moved:
         notes.append(f"{moved} things stood between two squares and now "
                      "stand on one")
-    return marks, [(letter, what) for what, letter in letters.items()]
+    return marks, [(letter, what.strip())
+                   for what, letter in letters.items()]
+
+
+def _bare(level: Level, x: int, y: int) -> bool:
+    """True for plain room floor, which a mark can stand on."""
+    tile = level.tile_at(x, y)
+    return (tile is not None and tile.terrain is Terrain.FLOOR
+            and not tile.feature
+            and tile.surface_type not in (
+                SurfaceType.CORRIDOR, SurfaceType.TRACK))
 
 
 def _room(level: Level, number: int, room: Room) -> list[str]:

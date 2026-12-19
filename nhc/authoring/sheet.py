@@ -1,0 +1,95 @@
+"""The visual index: everything that can be asked for, beside its name.
+
+Drawn by the same painter as any map, so it cannot go out of date.
+"""
+
+from __future__ import annotations
+
+from xml.sax.saxutils import escape
+
+import nhc_render
+
+from nhc.dungeon.model import (
+    Decor, Level, Rect, Room, StairLook, Terrain, Tile,
+)
+from nhc.rendering._ir_helpers import CELL, PADDING
+from nhc.rendering.emit.fixture import STAIR_STYLES
+from nhc.rendering.ir_emitter import build_floor_ir
+from nhc.rendering.surfaces import FLOORS
+from nhc.rendering.things import GROUPS, THINGS
+
+COLUMNS = 10
+STEP_X, STEP_Y = 4, 3       # squares from one sample to the next
+TERRAINS = {"water": Terrain.WATER, "lava": Terrain.LAVA,
+            "chasm": Terrain.CHASM}
+
+_Text = tuple[float, float, str, str]       # x, y in squares; text; class
+
+
+def draw_sheet(lang: str = "ca", ink: bool = False) -> str:
+    """The index as an SVG."""
+    samples: list[tuple[str, list[tuple[str, str]]]] = [
+        (title, [(t, THINGS[t].names[lang]) for t in things])
+        for title, things in GROUPS.items()]
+    samples.append(("Stairs, up and down", [(s, "") for s in STAIR_STYLES]))
+    samples.append(("Ground", [(t, "") for t in TERRAINS]))
+    samples.append(("Floors", [(f, "") for f in FLOORS]))
+
+    texts: list[_Text] = []
+    put: list[tuple[str, str, int, int]] = []
+    y = 1
+    for title, names in samples:
+        texts.append((1.0, y + 0.7, title, "title"))
+        y += 2
+        for i, (name, other) in enumerate(names):
+            at = (1 + (i % COLUMNS) * STEP_X, y + i // COLUMNS * STEP_Y)
+            put.append((title, name, *at))
+            texts.append((at[0] + 1.5, at[1] + 1.4, name, "name"))
+            if other:
+                texts.append((at[0] + 1.5, at[1] + 1.8, other, "other"))
+        y += ((len(names) - 1) // COLUMNS + 1) * STEP_Y
+
+    level = Level.create_empty("index", "", 0, COLUMNS * STEP_X + 2, y)
+    level.metadata.litter = "none"
+    level.metadata.prerevealed = True       # no hatching round the samples
+    for title, name, x, top in put:
+        _sample(level, title, name, x, top)
+    svg = nhc_render.ir_to_svg(
+        bytes(build_floor_ir(level, seed=1)), doors=False, ink=ink)
+    return svg.replace("</svg>", _writing(texts) + "</svg>")
+
+
+def _sample(level: Level, title: str, name: str, x: int, y: int) -> None:
+    """One sample, on a floor of its own three squares wide."""
+    # (a ladder is a thing and a kind of stairs)
+    room = Room(id=f"{title}:{name}", rect=Rect(x, y, 3, 1), wear=())
+    if title == "Floors":
+        room.floor = name
+    for i in range(3):
+        level.set_tile(x + i, y, Tile(TERRAINS.get(name, Terrain.FLOOR)
+                                      if title == "Ground"
+                                      else Terrain.FLOOR))
+    level.rooms.append(room)
+    if name in THINGS and title in GROUPS:
+        thing = THINGS[name]
+        level.decor.append(Decor(
+            name, x + 1, y, long=3 if thing.grows else 1))
+    elif title.startswith("Stairs"):
+        for at, feature in ((x, "stairs_up"), (x + 2, "stairs_down")):
+            level.tile_at(at, y).feature = feature
+            level.stair_looks[at, y] = StairLook(style=name, going="east")
+
+
+def _writing(texts: list[_Text]) -> str:
+    sizes = {"title": 20, "name": 11, "other": 10}
+    out = ['<g font-family="Helvetica, Arial, sans-serif">']
+    for x, y, text, kind in texts:
+        look = {
+            "title": 'font-weight="bold"',
+            "name": 'text-anchor="middle" font-weight="bold"',
+            "other": 'text-anchor="middle" fill="#555555"'}[kind]
+        out.append(
+            f'<text x="{x * CELL + PADDING:g}" y="{y * CELL + PADDING:g}" '
+            f'font-size="{sizes[kind]}" {look}>{escape(text)}</text>')
+    out.append("</g>")
+    return "".join(out)

@@ -804,6 +804,18 @@ class Decor:
     size: float = 1.0       # in squares, about the tile's centre
     dx: float = 0.0         # shift from the tile's centre, in squares
     dy: float = 0.0
+    long: int = 1           # squares along its front, and from front
+    deep: int = 1           # to back, about the same centre
+
+
+@dataclass
+class StairLook:
+    """How stairs are drawn; the tile's feature says which way."""
+    style: str = ""         # see ``STAIR_STYLES`` in ``emit/fixture.py``
+    going: str = ""         # the side they lead to; else the wall's
+    size: float = 1.0
+    dx: float = 0.0
+    dy: float = 0.0
 
 
 @dataclass
@@ -945,6 +957,9 @@ class Level(FillsDefaults):
     stair_targets: dict[
         tuple[int, int], tuple[int, int]
     ] = field(default_factory=dict)
+    # Stairs that are more than a plain flight into the nearest wall.
+    stair_looks: dict[tuple[int, int], StairLook] = field(
+        default_factory=dict)
     # The building around this floor, as a ``Site`` of one building, when
     # the level is walked like a dungeon floor but is drawn as a
     # building's (the towers of authored places).

@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import nhc_render
+
 from nhc.rendering.ir._fb.FixtureKind import FixtureKind
 
 # ``Anchor.variant`` flag for the view from above (``props.rs``).
@@ -38,9 +40,15 @@ class Thing:
     solid: bool = False     # fills its square, in play
     wall: bool = False      # belongs against a wall
     back: float = 0.04      # gap between its back and the square's edge
+    grows: bool = False     # can be several squares long or deep
+    flat: bool = False      # lies on the floor, under everything else
 
 
 _K = FixtureKind
+
+# Props that are only data share one fixture kind; their variant is
+# their place in the painter's own table (``prop_shapes.rs``).
+PROPS: tuple[str, ...] = tuple(nhc_render.prop_names())
 
 
 def _t(id: str, kind: int, ca: str, es: str, variant: int = 0,
@@ -49,10 +57,14 @@ def _t(id: str, kind: int, ca: str, es: str, variant: int = 0,
     return Thing(id, kind, variant, {"en": en, "ca": ca, "es": es}, **kw)
 
 
-THINGS: dict[str, Thing] = {t.id: t for t in (
-    # Worship and burial
+def _p(id: str, ca: str, es: str, **kw: object) -> Thing:
+    return _t(id, _K.Prop, ca, es, PROPS.index(id), **kw)
+
+
+_ROWS: dict[str, tuple[Thing, ...]] = {
+  "Worship and burial": (
     _t("altar", _K.Altar, "altar", "altar", PLAN, solid=True,
-       back=0.24),
+       back=0.24, grows=True),
     _t("stained-altar", _K.Altar, "altar tacat", "altar manchado",
        PLAN | 1, solid=True, back=0.24),
     _t("sarcophagus", _K.Sarcophagus, "sarcòfag", "sarcófago",
@@ -62,8 +74,21 @@ THINGS: dict[str, Thing] = {t.id: t for t in (
     _t("gravestone", _K.Gravestone, "làpida", "lápida", PLAN),
     _t("grave-cross", _K.Gravestone, "creu de tomba", "cruz de tumba",
        PLAN | 1),
-    _t("bench", _K.Bench, "banc", "banco", back=0.36),
-    # Stonework
+    _t("bench", _K.Bench, "banc", "banco", back=0.36, grows=True),
+    _p("coffin", "taüt", "ataúd", solid=True),
+    _p("open-coffin", "taüt obert", "ataúd abierto", solid=True),
+    _p("burial-niche", "nínxol", "nicho", wall=True, grows=True),
+    _p("grave-mound", "túmul", "túmulo"),
+    _p("urn", "urna", "urna", turns=False),
+    _p("font", "pica", "pila", turns=False, solid=True),
+    _p("idol", "ídol", "ídolo", solid=True),
+    _p("gong", "gong", "gong"),
+    _p("bell", "campana", "campana"),
+    _p("magic-circle", "cercle màgic", "círculo mágico", flat=True),
+    _p("rune-stone", "pedra rúnica", "piedra rúnica", solid=True),
+    _p("obelisk", "obelisc", "obelisco", turns=False, solid=True),
+  ),
+  "Stonework": (
     _t("statue", _K.Statue, "estàtua", "estatua", PLAN, turns=False,
        solid=True),
     _t("pillar", _K.Pillar, "columna", "columna", PLAN, turns=False,
@@ -83,8 +108,9 @@ THINGS: dict[str, Thing] = {t.id: t for t in (
     _t("cairn", _K.Cairn, "munt de pedres", "mojón", turns=False),
     _t("boulder", _K.Boulder, "roca", "roca", PLAN, solid=True),
     _t("small-boulder", _K.Boulder, "pedra", "piedra", PLAN | 1),
-    _t("rubble", _K.LooseStone, "runa", "escombros", turns=False),
-    # Storage
+    _p("rubble", "runa", "escombros", turns=False),
+  ),
+  "Storage": (
     _t("chest", _K.Chest, "cofre", "cofre", PLAN, wall=True,
        back=0.28),
     _t("open-chest", _K.Chest, "cofre obert", "cofre abierto",
@@ -92,19 +118,57 @@ THINGS: dict[str, Thing] = {t.id: t for t in (
     _t("crate", _K.Crate, "caixa", "caja", turns=False),
     _t("barrel", _K.Barrel, "bóta", "barril", PLAN, turns=False),
     _t("bookshelf", _K.Bookshelf, "prestatgeria", "estantería", PLAN,
-       solid=True, wall=True),
-    _t("weapon-rack", _K.WeaponRack, "armer", "armero", wall=True),
+       solid=True, wall=True, grows=True),
+    _t("weapon-rack", _K.WeaponRack, "armer", "armero", wall=True, grows=True),
     _t("cage", _K.Cage, "gàbia", "jaula", turns=False),
-    # Furniture
-    _t("table", _K.Table, "taula", "mesa", PLAN, back=0.20),
+    _p("sack", "sac", "saco"),
+    _p("sack-pile", "pila de sacs", "pila de sacos"),
+    _p("basket", "cistell", "cesta", turns=False),
+    _p("jar", "gerra", "tinaja", turns=False),
+    _p("amphora", "àmfora", "ánfora"),
+    _p("wine-rack", "ampoller", "botellero",
+       wall=True, grows=True, solid=True),
+    _p("strongbox", "caixa forta", "caja fuerte", wall=True),
+    _p("cask", "bóta gran", "tonel", solid=True),
+    _p("coins", "munt de monedes", "montón de monedas", turns=False),
+  ),
+  "Furniture": (
+    _t("table", _K.Table, "taula", "mesa", PLAN, back=0.20, grows=True),
     _t("round-table", _K.Table, "taula rodona", "mesa redonda",
        PLAN | 1, turns=False),
     _t("chair", _K.Chair, "cadira", "silla", PLAN),
     _t("bed", _K.Bed, "llit", "cama", PLAN, wall=True),
-    _t("rug", _K.Rug, "catifa", "alfombra"),
+    _t("rug", _K.Rug, "catifa", "alfombra", grows=True, flat=True),
     _t("telescope", _K.Telescope, "ullera", "telescopio"),
     _t("anvil", _K.Anvil, "enclusa", "yunque"),
-    # Fire
+    _p("stool", "tamboret", "taburete", turns=False),
+    _p("armchair", "butaca", "butaca"),
+    _p("sofa", "sofà", "sofá", grows=True),
+    _p("double-bed", "llit doble", "cama doble", wall=True),
+    _p("straw-bed", "màrfega", "jergón", wall=True),
+    _p("cradle", "bressol", "cuna"),
+    _p("wardrobe", "armari", "armario", wall=True, grows=True, solid=True),
+    _p("dresser", "calaixera", "cómoda", wall=True, grows=True),
+    _p("desk", "escriptori", "escritorio", grows=True),
+    _p("counter", "taulell", "mostrador", grows=True, solid=True),
+    _p("jar-shelf", "prestatge de pots", "estante de tarros",
+       wall=True, grows=True, solid=True),
+    _p("mirror", "mirall", "espejo", wall=True),
+    _p("screen", "paravent", "biombo", grows=True),
+    _p("bathtub", "banyera", "bañera"),
+    _p("washbasin", "gibrell", "palangana", wall=True),
+    _p("loom", "teler", "telar", solid=True),
+    _p("spinning-wheel", "filosa", "rueca"),
+    _p("lectern", "faristol", "atril"),
+    _p("harp", "arpa", "arpa"),
+    _p("round-rug", "catifa rodona", "alfombra redonda",
+       turns=False, flat=True),
+    _p("cushions", "coixins", "cojines", turns=False),
+    _p("curtain", "cortina", "cortina", wall=True, grows=True),
+    _p("tapestry", "tapís", "tapiz", wall=True, grows=True),
+    _p("banner", "estendard", "estandarte", wall=True),
+  ),
+  "Fire": (
     _t("brazier", _K.Brazier, "braser", "brasero", PLAN, turns=False),
     _t("hearth", _K.Hearth, "llar de foc", "chimenea", turns=False,
        solid=True, wall=True),
@@ -114,44 +178,143 @@ THINGS: dict[str, Thing] = {t.id: t for t in (
     _t("campfire", _K.Campfire, "foguera", "hoguera", turns=False),
     _t("cold-campfire", _K.Campfire, "foguera apagada",
        "hoguera apagada", 1, turns=False),
-    # Ways and workings
+    _p("stove", "fogó", "fogón", wall=True, solid=True),
+    _p("oven", "forn", "horno", wall=True, solid=True),
+    _p("candelabrum", "canelobre", "candelabro", turns=False),
+    _p("torch", "torxa", "antorcha", wall=True),
+    _p("lantern", "fanal", "farol", turns=False),
+  ),
+  "Ways and workings": (
     _t("ladder", _K.Ladder, "escala de mà", "escalera de mano"),
     _t("trapdoor", _K.Trapdoor, "trapa", "trampilla"),
     _t("hole", _K.Trapdoor, "forat", "agujero", PLAN),
-    _t("bars", _K.Bars, "reixa", "reja"),
+    _t("bars", _K.Bars, "reixa", "reja", grows=True),
     _t("portal", _K.Portal, "portal", "portal", turns=False),
-    _t("chalk-circle", _K.ChalkCircle, "cercle de guix",
-       "círculo de tiza", turns=False),
+    _p("chalk-circle", "cercle de guix", "círculo de tiza",
+       turns=False, flat=True),
     _t("sign", _K.Sign, "cartell", "cartel", turns=False),
     _t("billboard", _K.Sign, "tauler", "tablón", 1, turns=False),
-    # Remains and growth
+    _p("lever", "palanca", "palanca", wall=True),
+    _p("winch", "torn", "torno", grows=True),
+    _p("pressure-plate", "placa de pressió", "placa de presión",
+       turns=False, flat=True, grows=True),
+    _p("pit", "fossa", "foso", turns=False, grows=True),
+    _p("spiked-pit", "fossa amb punxes", "foso con pinchos", turns=False),
+    _p("floor-grate", "reixa de terra", "rejilla de suelo", grows=True),
+    _p("ceiling-hole", "forat al sostre", "agujero en el techo",
+       turns=False, flat=True),
+    _p("rope", "corda", "cuerda"),
+    _p("gears", "engranatge", "engranaje", turns=False),
+    _p("pipe", "canonada", "tubería", grows=True),
+    _p("bridge", "pont", "puente", grows=True, flat=True),
+    _p("rope-bridge", "pont de corda", "puente de cuerda",
+       grows=True, flat=True),
+    _p("plank", "tauló", "tablón de paso", grows=True, flat=True),
+    _p("steps", "graons", "escalones", grows=True, flat=True),
+    _p("dais", "tarima", "tarima", turns=False, grows=True, flat=True),
+  ),
+  "Remains and growth": (
     _t("bones", _K.Bone, "ossos", "huesos", turns=False),
-    _t("skull", _K.Skull, "crani", "cráneo", turns=False),
-    _t("mushroom", _K.Mushroom, "bolet", "seta", turns=False),
-    _t("flowers", _K.Flower, "flors", "flores", turns=False),
+    _p("skull", "crani", "cráneo", turns=False),
+    _p("mushroom", "bolet", "seta", turns=False),
+    _p("flowers", "flors", "flores", turns=False),
     _t("tree", _K.Tree, "arbre", "árbol", turns=False, solid=True),
     _t("bush", _K.Bush, "arbust", "arbusto", turns=False),
     _t("crystal", _K.Crystal, "cristall", "cristal", turns=False,
        solid=True),
-    _t("logs", _K.Logs, "troncs", "troncos"),
-    _t("stump", _K.Stump, "soca", "tocón", turns=False),
-    # Camp, farm and shore
+    _p("logs", "troncs", "troncos"),
+    _p("stump", "soca", "tocón", turns=False),
+    _p("eggs", "ous", "huevos", turns=False),
+    _p("cocoon", "capoll", "capullo"),
+    _p("nest", "niu", "nido", turns=False),
+    _p("cobweb", "teranyina", "telaraña"),
+    _p("puddle", "bassal", "charco", flat=True),
+    _p("bloodstain", "taca de sang", "mancha de sangre", flat=True),
+    _p("stalagmite", "estalagmita", "estalagmita", solid=True),
+    _p("dead-tree", "arbre mort", "árbol muerto", solid=True),
+    _p("fir", "avet", "abeto", turns=False, solid=True),
+    _p("palm", "palmera", "palmera", turns=False, solid=True),
+    _p("reeds", "canyís", "cañas", turns=False),
+    _p("lily-pads", "nenúfars", "nenúfares"),
+  ),
+  "Camp, farm and shore": (
     _t("tent", _K.Tent, "tenda", "tienda", PLAN, solid=True),
     _t("cart", _K.Cart, "carro", "carro", faces="north"),
     _t("boat", _K.Boat, "barca", "barca", faces="north"),
-    _t("hayrick", _K.Hayrick, "paller", "almiar", turns=False),
-    _t("trough", _K.Trough, "abeurador", "abrevadero"),
-    _t("beehive", _K.Beehive, "rusc", "colmena", turns=False),
+    _p("hayrick", "paller", "almiar", turns=False),
+    _p("trough", "abeurador", "abrevadero", grows=True),
+    _p("beehive", "rusc", "colmena", turns=False),
     _t("scarecrow", _K.Scarecrow, "espantaocells", "espantapájaros",
        turns=False),
-    _t("plough", _K.Plough, "arada", "arado", faces="east"),
-    _t("cow", _K.Cow, "vaca", "vaca", faces="east"),
-    _t("sheep", _K.Sheep, "ovella", "oveja", faces="east"),
-    _t("pig", _K.Pig, "porc", "cerdo", faces="east"),
-    _t("chicken", _K.Chicken, "gallina", "gallina", faces="east"),
-    _t("goat", _K.Goat, "cabra", "cabra", faces="east"),
-    _t("horse", _K.Horse, "cavall", "caballo", faces="east"),
-)}
+    _p("plough", "arada", "arado"),
+    _p("cow", "vaca", "vaca"),
+    _p("sheep", "ovella", "oveja"),
+    _p("pig", "porc", "cerdo"),
+    _p("chicken", "gallina", "gallina"),
+    _p("goat", "cabra", "cabra"),
+    _p("horse", "cavall", "caballo"),
+    _p("fence", "tanca", "valla", grows=True),
+    _p("hedge", "bardissa", "seto", grows=True, solid=True),
+    _p("stone-wall", "marge", "muro de piedra", grows=True, solid=True),
+    _p("market-stall", "parada", "puesto", grows=True, solid=True),
+    _p("covered-wagon", "carreta coberta", "carreta cubierta", solid=True),
+    _p("woodpile", "llenyer", "leñera", grows=True, solid=True),
+    _p("kennel", "caseta de gos", "caseta de perro", solid=True),
+    _p("raft", "rai", "balsa"),
+    _p("jetty", "moll", "muelle", grows=True, flat=True),
+    _p("stepping-stones", "passeres", "pasaderas", grows=True, flat=True),
+    _p("anchor", "àncora", "ancla"),
+    _p("fishing-net", "xarxa", "red"),
+  ),
+  "Workshop and laboratory": (
+    _p("workbench", "banc de treball", "banco de trabajo",
+       wall=True, grows=True),
+    _p("alchemy-table", "taula d'alquímia", "mesa de alquimia", grows=True),
+    _p("bellows", "manxa", "fuelle"),
+    _p("grindstone", "pedra d'esmolar", "piedra de afilar"),
+    _p("millstone", "mola", "muela", turns=False, solid=True),
+    _p("globe", "globus", "globo", turns=False),
+    _p("orb", "bola de cristall", "bola de cristal", turns=False),
+    _p("hourglass", "rellotge de sorra", "reloj de arena"),
+  ),
+  "Arms and prison": (
+    _p("training-dummy", "ninot d'entrenament", "muñeco de entrenamiento"),
+    _p("target", "diana", "diana", turns=False),
+    _p("armor-stand", "armadura", "armadura"),
+    _p("ballista", "balista", "balista", solid=True),
+    _p("catapult", "catapulta", "catapulta", solid=True),
+    _p("barricade", "barricada", "barricada", grows=True, solid=True),
+    _p("stakes", "estaques", "estacas", grows=True, solid=True),
+    _p("shackles", "grillons", "grilletes", wall=True),
+    _p("stocks", "cep", "cepo"),
+    _p("torture-rack", "poltre", "potro"),
+    _p("iron-maiden", "donzella de ferro", "doncella de hierro",
+       wall=True, solid=True),
+    _p("gallows", "forca", "horca", solid=True),
+  ),
+  "Mine": (
+    _p("mine-cart", "vagoneta", "vagoneta", solid=True),
+    _p("rails", "rails", "raíles", grows=True, flat=True),
+    _p("ore", "mena", "mena", solid=True),
+    _p("timber-prop", "puntal", "puntal", grows=True),
+  ),
+  "From beyond the sky": (
+    _p("capsule", "càpsula", "cápsula", solid=True),
+    _p("console", "consola", "consola", wall=True, grows=True, solid=True),
+    _p("metal-plate", "planxa de metall", "plancha de metal",
+       turns=False, grows=True, flat=True),
+    _p("wreckage", "ferralla", "chatarra"),
+  ),
+  "Marks on the map": (
+    _p("arrow", "fletxa", "flecha"),
+    _p("cross", "aspa", "aspa", turns=False),
+  ),
+}
+
+THINGS: dict[str, Thing] = {
+    t.id: t for group in _ROWS.values() for t in group}
+GROUPS: dict[str, tuple[str, ...]] = {
+    name: tuple(t.id for t in group) for name, group in _ROWS.items()}
 
 
 # Centrepiece tags of the sub-hex sites → (thing, size in squares).
