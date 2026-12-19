@@ -169,7 +169,29 @@ Numbers of two digits take two squares, so letters stay free for things.
 A plan may begin with an indented row, which plain YAML would reject; the reader sees to it.
 
 A mark usually stands for a thing on each of its squares. With `join: yes`, squares that touch are
-one thing drawn at that size; they have to make a rectangle. `lava` and `chasm` are ground, not things:
+one thing drawn at that size; they have to make a rectangle.
+
+A mark may also be **ground** instead of a thing: `lava` and `chasm`, or any of these, by their names in
+the three languages. Crops grow in rows along their field, or the way `facing` says. Wild ground gets a
+flowing edge. They all serve as `outdoors.ground` and as the floor of a room too.
+
+| | |
+|---|---|
+| Cultivated | `ploughed`, `wheat`, `stubble`, `vegetables`, `vineyard` |
+| Wild | `grass`, `dry-grass`, `meadow`, `heath`, `forest-floor`, `marsh`, `sand`, `snow`, `ash` |
+| Trodden | `dirt`, `mud`, `gravel`, `cobbled-dirt` |
+
+```yaml
+place: mas
+outdoors: {ground: grass, road: dirt}
+plan: |
+  bbbbb.=====
+  bbbbb.==1==.vvv
+  bbbbb.=====.vvv
+  ......#.....vvv
+marks: {b: blat, v: {thing: vinya, facing: north}}
+```
+
 
 ```yaml
 place: pont

@@ -15,7 +15,7 @@ from nhc.dungeon.model import (
 from nhc.rendering._ir_helpers import CELL, PADDING
 from nhc.rendering.emit.fixture import STAIR_STYLES
 from nhc.rendering.ir_emitter import build_floor_ir
-from nhc.rendering.surfaces import FLOORS
+from nhc.rendering.surfaces import FLOORS, GROUNDS
 from nhc.rendering.things import GROUPS, THINGS
 
 COLUMNS = 10
@@ -32,8 +32,12 @@ def draw_sheet(lang: str = "ca", ink: bool = False) -> str:
         (title, [(t, THINGS[t].names[lang]) for t in things])
         for title, things in GROUPS.items()]
     samples.append(("Stairs, up and down", [(s, "") for s in STAIR_STYLES]))
-    samples.append(("Ground", [(t, "") for t in TERRAINS]))
-    samples.append(("Floors", [(f, "") for f in FLOORS]))
+    samples.append(("Ground", [
+        (t, "") for t in TERRAINS] + [
+        (g, names[0 if lang == "ca" else 1] if lang != "en" else "")
+        for g, names in GROUNDS.items()]))
+    samples.append(("Floors", [
+        (f, "") for f in FLOORS if f not in GROUNDS]))
 
     texts: list[_Text] = []
     put: list[tuple[str, str, int, int]] = []
@@ -78,7 +82,7 @@ def _sample(level: Level, title: str, name: str, x: int, y: int) -> None:
     top = y - (tall - 1) // 2
     # (a ladder is a thing and a kind of stairs)
     room = Room(id=f"{title}:{name}", rect=Rect(x, top, 3, tall), wear=())
-    if title == "Floors":
+    if title == "Floors" or title == "Ground" and name in GROUNDS:
         room.floor = name
     ground = (TERRAINS.get(name, Terrain.FLOOR) if title == "Ground"
               else Terrain.FLOOR)

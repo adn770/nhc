@@ -51,6 +51,8 @@ from nhc.sites._site import (
     paint_outer_grass_ring, paint_surface_doors,
     stamp_building_door, stamp_building_door_on_floor,
 )
+from nhc.sites._ground import BARREN, beside_doors, cultivate
+from nhc.sites._interiors import INTERIORS, furnish_building
 from nhc.sites._placement import (
     safe_floor_near, smallest_leaf_door,
 )
@@ -709,6 +711,10 @@ def assemble_town(
     _place_service_npcs(buildings, role_assignments, rng)
     _place_building_residents(buildings, role_assignments, rng)
     _place_building_clutter(buildings, role_assignments, rng)
+    for b in buildings:
+        role = role_assignments.get(b.id, "residential")
+        furnish_building(
+            b, role if role in INTERIORS else "residential")
     _place_surface_adventurers(site, role_assignments, rng)
     _lock_shop_doors(buildings, role_assignments, rng)
     _place_surface_villagers(site, size_class, rng)
@@ -716,7 +722,19 @@ def assemble_town(
     _place_watch(site, size_class, rng)
     _place_street_margins(site, size_class, rng)
     _connect_cross_building_doors(site, cluster_plans)
+    # Small places live off the land around them.
+    share, at_most = _TILLED.get(size_class, (0.0, 0))
+    if share and biome not in BARREN:
+        cultivate(surface, site_id, share=share, at_most=at_most,
+                  keep_off=beside_doors(site))
     return site
+
+
+# Size of a settlement → share of its open land under crops, and the
+# most fields it has.
+_TILLED: dict[str, tuple[float, int]] = {
+    "hamlet": (0.5, 9), "village": (0.4, 12), "town": (0.2, 8),
+}
 
 
 def _roll_role_slots(

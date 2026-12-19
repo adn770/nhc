@@ -173,6 +173,10 @@ def emit_strokes(builder: Any) -> list[OpEntryT]:
     site = getattr(builder, "site", None)
     if site is not None and level is getattr(site, "surface", None):
         result.extend(_emit_site_enclosure_strokes(builder, site))
+        for i, b in enumerate(getattr(site, "buildings", None) or []):
+            if getattr(b, "roofless", False):
+                result.extend(_emit_building_floor_strokes(
+                    builder, b, b.ground, building_index=i))
 
     # 6. Building-floor walls (when level.building_id matches a
     # building in site.buildings).
@@ -253,6 +257,11 @@ def _emit_site_enclosure_strokes(
         gates_param.append(project_site_gate_cut(gate, poly_px))
     cuts = cuts_for_enclosure_gates(
         coords_px, gates_param, CutStyle.WoodGate,
+    ) + cuts_for_enclosure_gates(
+        coords_px,
+        [(edge, at, half * CELL)
+         for edge, at, half in getattr(enclosure, "gaps", None) or []],
+        0,      # CutStyle.None: an opening and nothing in it
     )
     base_seed = builder.ctx.seed
     rng_seed = (base_seed + 0xE101) & 0xFFFFFFFFFFFFFFFF

@@ -11,10 +11,11 @@ floor.
 from __future__ import annotations
 
 import random
+from dataclasses import replace
 
 from nhc.dungeon.model import Decor, Level, Room, SurfaceType, Terrain
 from nhc.dungeon.placing import (
-    SIDES, Floor, PlacingError, Square, covered, parse_phrase, place,
+    SIDES, Floor, PlacingError, Square, covered, parse_phrase, place, spread,
 )
 from nhc.rendering.things import THINGS
 
@@ -61,6 +62,14 @@ FURNISHINGS: dict[str, tuple[str, ...]] = {
                "straw bed", "bones x2"),
     "study": ("desk at centre size 1.3", "chair", "globe",
               "bookshelf along north wall", "chest at west wall"),
+    "cottage": ("hearth at north wall size 1.4", "bed at west wall",
+                "table at centre", "stool x2", "basket", "chest at east wall"),
+    "ruin": ("rubble x6", "cobweb in corner nw", "bones x2", "puddle",
+             "wreckage"),
+    "stable": ("trough along north wall x2", "hayrick in corner se",
+               "sack x2", "lantern", "straw bed x2"),
+    "training": ("training dummy in rows 3x1", "target along north wall x2",
+                 "weapon rack at west wall", "bench at south wall long 2"),
     "tavern": ("round table in rows 3x2 size 1.3", "hearth at north wall",
                "barrel x3 in corner ne", "stool x8",
                "counter at east wall long 3"),
@@ -118,13 +127,33 @@ def furnish_room(
 
     What finds no place is left out: a small library has fewer shelves.
     """
-    floor = Floor(room.floor_tiles(), reserved_squares(level, room))
+    squares = {
+        s for s in room.floor_tiles()
+        if (tile := level.tile_at(*s)) is not None
+        and tile.terrain not in (Terrain.WALL, Terrain.VOID)}
+    if not squares:
+        return []
+    floor = Floor(squares, reserved_squares(level, room))
     added: list[Decor] = []
     for words in FURNISHINGS[kind]:
-        try:
-            added.extend(place(parse_phrase(words), floor, rng))
-        except PlacingError:
-            continue
+        phrase = parse_phrase(words)
+        # What would reach over a door, the stairs or other furniture
+        # makes do with its own square.
+        for size in dict.fromkeys((phrase.size, 1.0)):
+            trial = Floor(floor.squares, set(floor.reserved))
+            try:
+                placed = place(replace(phrase, size=size), trial, rng)
+            except PlacingError:
+                break
+            over = set().union(*map(spread, placed))
+            if size > 1 and (
+                    over & floor.reserved or not over <= floor.squares):
+                continue
+            added.extend(placed)
+            floor.reserved = trial.reserved
+            if not THINGS[phrase.thing].flat:
+                floor.reserved |= over & floor.squares
+            break
     level.decor.extend(added)
     return added
 

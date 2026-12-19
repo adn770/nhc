@@ -106,6 +106,13 @@ def emit_stamps(builder: Any) -> list[OpEntryT]:
     region_ref = _dungeon_region_ref(ctx)
     has_corridor = _corridor_region_exists(builder)
 
+    # The flagstones of a yard have joints; open ground has none.
+    if ctx.floor_kind == "surface" and not any(
+            t.terrain is Terrain.FLOOR and t.surface_type not in (
+                SurfaceType.FIELD, SurfaceType.GARDEN, SurfaceType.NONE)
+            for t in level.iter_tiles()):
+        region_ref = ""
+
     # Rooms with finishes of their own are stamped one by one; the
     # level-wide stamps below then cover the corridors alone.
     from nhc.rendering.surfaces import has_finishes, wear_mask

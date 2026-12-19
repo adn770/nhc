@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import random
 
-from nhc.dungeon.model import Decor, Level, SurfaceType, Terrain
+from nhc.dungeon.model import Decor, Level, Rect, SurfaceType, Terrain
 from nhc.hexcrawl.model import HexFeatureType, MinorFeatureType
+from nhc.sites._ground import fence_round, lay_path
 from nhc.sites._types import SITE_TIER_DIMS, SiteTier
 from nhc.sites._site import Site
 
@@ -61,6 +62,7 @@ def assemble_graveyard(
         tile.surface_type = SurfaceType.FIELD
 
     _lay_graves(surface, site_id, (fx, fy))
+    _enclose(surface, site_id, (fx, fy))
 
     return Site(
         id=site_id,
@@ -127,6 +129,29 @@ def _pick_feature_tile(
     jx = rng.randint(-1, 1)
     jy = rng.randint(-1, 1)
     return (cx + jx, cy + jy)
+
+
+def _enclose(
+    surface: Level, site_id: str, tomb: tuple[int, int],
+) -> None:
+    """A low wall with one opening, the path from it, and dead trees."""
+    rng = random.Random(f"{site_id}:wall")
+    path = surface.width // 2
+    fence_round(surface, Rect(1, 1, surface.width - 2, surface.height - 2),
+                gap="south", gap_at=path, thing="stone-wall")
+    end = min(tomb[1] + 2, surface.height - 2)
+    squares = {(path, y) for y in range(end, surface.height - 1)}
+    squares |= {(x, end) for x in range(
+        min(path, tomb[0]), max(path, tomb[0]) + 1)}
+    lay_path(surface, squares)
+    for x in (3, surface.width - 4):
+        for y in (3, surface.height - 4):
+            if rng.random() < 0.8:
+                surface.decor = [
+                    d for d in surface.decor
+                    if abs(d.x - x) > 1 or abs(d.y - y) > 1
+                    or d.thing == "stone-wall"]
+                surface.decor.append(Decor("dead-tree", x, y, size=2.0))
 
 
 def _lay_graves(

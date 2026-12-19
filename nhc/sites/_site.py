@@ -59,6 +59,9 @@ class Enclosure(FillsDefaults):
     gates: list[tuple[int, int, int]] = field(default_factory=list)
     # Fortification corners: merlon, diamond, round or crow.
     corners: str = "merlon"
+    # Breaches of a ruined wall: ``(edge, where along it from 0 to 1,
+    # half its width in squares)``.
+    gaps: list[tuple[int, float, float]] = field(default_factory=list)
 
 
 @dataclass
@@ -387,6 +390,8 @@ def assemble_site(
     """
     # Deferred imports keep this module cheap to import and avoid
     # circular references back to Building / Level helpers.
+    from nhc.sites._ground import lay_biome_ground, path_to_edge
+    from nhc.sites._interiors import furnish_building, use_of
     if kind == "tower":
         from nhc.sites.tower import assemble_tower
         site = assemble_tower(
@@ -435,6 +440,13 @@ def assemble_site(
     # internally, so this only fires for non-town site kinds.
     if kind != "town":
         paint_outer_grass_ring(site.surface, ring_width=1)
+        walk = {"cottage": "dirt", "tower": "dirt", "mansion": "gravel",
+                "mage_residence": "gravel", "temple": "gravel"}.get(kind)
+        if walk and site.building_doors:
+            path_to_edge(site.surface, next(iter(site.building_doors)), walk)
+        for building in site.buildings:
+            furnish_building(building, use_of(kind, building))
+    lay_biome_ground(site.surface, biome)
     return site
 
 

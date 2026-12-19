@@ -1,8 +1,7 @@
 """Orchard site assembler.
 
-Walled FIELD plaza with a central ``tree`` and a 3x3 grid of
-scattered ``tree`` tiles around it -- planted rows, not random
-forest. The dispatcher spawns an ``orchardist`` NPC adjacent to
+Fenced meadow planted with rows of trees, the central one tagged as
+the site's feature. The dispatcher spawns an ``orchardist`` NPC adjacent to
 the central tree.
 
 Replaces the ORCHARD branch of the retired
@@ -14,13 +13,15 @@ from __future__ import annotations
 
 import random
 
-from nhc.dungeon.model import Level, SurfaceType, Terrain
+from nhc.dungeon.model import Decor, Level, Rect, SurfaceType, Terrain
 from nhc.hexcrawl.model import HexFeatureType, MinorFeatureType
+from nhc.sites._ground import fence_round
 from nhc.sites._types import SITE_TIER_DIMS, SiteTier
 from nhc.sites._site import Site
 
 
-_TREE_SCATTER_STRIDE = 3
+# Squares from one tree of a row to the next.
+_TREE_STRIDE = 3
 
 
 def assemble_orchard(
@@ -45,7 +46,7 @@ def assemble_orchard(
         center.terrain = Terrain.GRASS
         center.feature = "tree"
         center.surface_type = SurfaceType.FIELD
-    _scatter_orchard_trees(surface, (cx, cy), rng)
+    _plant_orchard(surface, site_id, (cx, cy))
 
     return Site(
         id=site_id,
@@ -88,28 +89,31 @@ def _pick_feature_tile(
     return (cx + jx, cy + jy)
 
 
-def _scatter_orchard_trees(
-    surface: Level, center: tuple[int, int], rng: random.Random,
+def _plant_orchard(
+    surface: Level, site_id: str, center: tuple[int, int],
 ) -> None:
-    """Stamp a rough 3x3 grid of trees around ``center``.
+    """Trees in rows over the whole plot, in step with the first one,
+    inside a fence that opens where the visitor comes in.
 
-    The grid stride is ~3 tiles so the rows read as planted, not
-    random forest. The centre tile is already tagged by the caller;
-    this fills the other eight slots, skipping any that fall on
-    the perimeter or overlap a non-FLOOR tile.
+    A few trees have died; the pickers' things lie in between.
     """
+    rng = random.Random(f"{site_id}:orchard")
+    surface.metadata.ground = "meadow"
+    plot = Rect(2, 2, surface.width - 4, surface.height - 4)
+    stride = _TREE_STRIDE
     cx, cy = center
-    for dy in (-1, 0, 1):
-        for dx in (-1, 0, 1):
-            if dx == 0 and dy == 0:
-                continue
-            tx = cx + dx * _TREE_SCATTER_STRIDE + rng.randint(-1, 1)
-            ty = cy + dy * _TREE_SCATTER_STRIDE + rng.randint(-1, 1)
-            tile = surface.tile_at(tx, ty)
-            # Phase 3b: orchard surface tiles ride on Terrain.GRASS
-            # so the theme grass tint paints under the canopy.
-            if tile is None or tile.terrain is not Terrain.GRASS:
-                continue
-            if tile.feature:
-                continue
-            tile.feature = "tree"
+    for y in range(plot.y + 1 + (cy - plot.y - 1) % stride, plot.y2 - 1,
+                   stride):
+        for x in range(plot.x + 1 + (cx - plot.x - 1) % stride,
+                       plot.x2 - 1, stride):
+            if (x, y) != center and rng.random() < 0.9:
+                surface.tile_at(x, y).feature = "tree"
+    # Between the rows no square has a tree on it or beside it.
+    x = cx + 1
+    for i, thing in enumerate(("ladder", "basket", "basket", "cart")):
+        surface.decor.append(Decor(
+            thing, x + stride * (i - 2), cy + 1 + stride * (i % 2),
+            facing=rng.choice(("north", "south"))))
+    for i in range(3):
+        surface.decor.append(Decor("beehive", plot.x + 2 * i, plot.y))
+    fence_round(surface, plot, gap="south", gap_at=surface.width // 2)

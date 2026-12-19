@@ -220,7 +220,11 @@ def _sites():
 def test_small_sites_show_their_ground_and_centrepiece(site):
     surface = site.surface
     image = _image(surface, site=site)
-    assert _green_share(image) > 0.4, "the ground is not painted"
+    paper = image.getpixel((1, 1))
+    painted = sum(p != paper for p in image.getdata())
+    assert painted > 0.5 * image.width * image.height, (
+        "the ground is not painted")
+    assert _green_share(image) > 0.25
 
     spot = next((x, y) for x, y, t in surface.iter_world() if t.feature)
     feature = surface.tile_at(*spot).feature

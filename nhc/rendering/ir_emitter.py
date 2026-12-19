@@ -916,6 +916,12 @@ def _collect_building_footprint_mask(
 # ── Stages ──────────────────────────────────────────────────────
 
 
+def _blunted(geom: Any, radius: float = CELL * 0.4) -> Any:
+    """A tile union with every corner rounded, in and out, and its
+    width kept."""
+    return (geom.buffer(-radius).buffer(2 * radius).buffer(-radius))
+
+
 def _rounded(geom: Any) -> Any:
     """A tile union with flowing edges: steps straightened, then corners
     cut again and again (Chaikin)."""
@@ -1120,6 +1126,24 @@ def emit_regions(builder: FloorIRBuilder) -> None:
                 shape_tag=region_prefix,
             )
 
+    # Patches of other ground, ``ground.<patch>.<part>``.
+    from nhc.rendering._floor_layers import _collect_predicate_components
+    for i, patch in enumerate(getattr(ctx.level, "patches", None) or []):
+        parts = _collect_predicate_components(
+            ctx.level, lambda lv, x, y: (x, y) in patch.squares)
+        for j, cluster in enumerate(parts):
+            geom = _terrain_cluster_geom(cluster)
+            if patch.soft and len(cluster) > 3:
+                # A track is too narrow to be smoothed like a pond: it
+                # would close up towards its ends.
+                soft = (_blunted(geom) if patch.kind in ("dirt", "gravel")
+                        else _rounded(geom))
+                if soft.geom_type == "Polygon":
+                    geom = soft
+            builder.add_region(
+                id=f"ground.{i}.{j}", polygon=_shapely_to_polygon(geom),
+                shape_tag="ground")
+
     # Stone-decorator regions — one ``Region(id="<prefix>.<i>")`` per
     # disjoint cluster of pavement-style tiles, mirroring the terrain
     # regions above. The matching ``emit_paints`` stone-decorator
@@ -1313,6 +1337,16 @@ def build_floor_ir(
         site = shell
         building_polygon = _building_footprint_polygon_px(
             shell.buildings[0])
+    elif site is not None and building_polygon is None and (
+            level is not getattr(site, "surface", None)):
+        # A floor takes the outline of its building: rooms know only
+        # their bounding boxes, which stick out of a round tower.
+        building = next(
+            (b for b in getattr(site, "buildings", None) or []
+             if b.id == getattr(level, "building_id", None)), None)
+        if building is not None and not isinstance(
+                building.base_shape, RectShape):
+            building_polygon = _building_footprint_polygon_px(building)
     ctx = build_render_context(
         level,
         seed=seed,

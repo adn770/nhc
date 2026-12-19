@@ -1,14 +1,18 @@
 //! `Family::Earth` painter — outdoor / surface-site substrate.
 //!
 //! Phase 2.5 of `plans/nhc_pure_ir_v5_migration_plan.md`. Per-style
-//! palette holds (base, highlight, shadow) triples for Dirt, Grass,
-//! Sand, Mud. Phase 2.5 ships flat per-style base fills; per-tile
-//! texture dithering rides Phase 2.9 decorator bits (Cracks /
-//! Scratches for Dirt/Mud, fine speckles for Sand, etc.) once the
-//! decorator-bit registry lands.
+//! palette holds (base, highlight, shadow) triples. Grass is a flat
+//! fill, as the lawn under everything else; every other ground has a
+//! texture drawn tile by tile with the shadow and highlight tones:
+//! furrows and crops for tilled land, ripples, pebbles, tufts for the
+//! wild. Crops grow in rows, along the tile's x axis or, with
+//! `sub_pattern` 1, its y axis.
 
 use crate::painter::material::{fill_region, Material};
-use crate::painter::{Color, Painter, PathOps};
+use crate::painter::{
+    Color, FillRule, LineCap, LineJoin, Paint, Painter, PathOp, PathOps,
+    Stroke, Vec2,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct EarthPalette {
@@ -72,6 +76,28 @@ const CROP_FIELD: EarthPalette = EarthPalette {
     shadow: Color::rgba(0x4A, 0x37, 0x28, 1.0),
 };
 
+const fn pal(base: [u8; 3], highlight: [u8; 3], shadow: [u8; 3]) -> EarthPalette {
+    EarthPalette {
+        base: Color::rgba(base[0], base[1], base[2], 1.0),
+        highlight: Color::rgba(highlight[0], highlight[1], highlight[2], 1.0),
+        shadow: Color::rgba(shadow[0], shadow[1], shadow[2], 1.0),
+    }
+}
+
+const WHEAT: EarthPalette = pal([0xD6, 0xB4, 0x5C], [0xF0, 0xD8, 0x8C], [0xA0, 0x7C, 0x30]);
+const VEGETABLES: EarthPalette = pal([0x7C, 0x62, 0x46], [0x8C, 0xB0, 0x50], [0x54, 0x40, 0x2C]);
+const VINEYARD: EarthPalette = pal([0xB4, 0x98, 0x6C], [0x5E, 0x88, 0x42], [0x5C, 0x46, 0x2E]);
+const STUBBLE: EarthPalette = pal([0xC8, 0xB2, 0x78], [0xE2, 0xD0, 0x9C], [0x96, 0x7E, 0x4C]);
+const MEADOW: EarthPalette = pal([0x7E, 0x9E, 0x56], [0xF4, 0xEE, 0xC8], [0x56, 0x76, 0x3A]);
+const MARSH: EarthPalette = pal([0x70, 0x82, 0x5A], [0x8C, 0xB0, 0xB6], [0x46, 0x56, 0x36]);
+const HEATH: EarthPalette = pal([0x8E, 0x88, 0x60], [0x98, 0x70, 0x92], [0x5E, 0x5C, 0x3C]);
+const FOREST_FLOOR: EarthPalette = pal([0x68, 0x6E, 0x44], [0xB0, 0x84, 0x48], [0x44, 0x48, 0x2C]);
+const ASH: EarthPalette = pal([0x78, 0x72, 0x6C], [0x9C, 0x96, 0x90], [0x48, 0x42, 0x3E]);
+const DRY_GRASS: EarthPalette = pal([0xB6, 0xA4, 0x66], [0xD0, 0xC0, 0x84], [0x86, 0x74, 0x40]);
+
+/// How many grounds there are.
+pub(crate) const STYLES: u8 = 18;
+
 const SENTINEL: EarthPalette = EarthPalette {
     base: Color::rgba(0xFF, 0x00, 0xFF, 1.0),
     highlight: Color::rgba(0xFF, 0x00, 0xFF, 1.0),
@@ -88,12 +114,305 @@ pub(crate) fn palette(style: u8) -> EarthPalette {
         5 => GRAVEL,
         6 => COBBLE_DIRT,
         7 => CROP_FIELD,
+        8 => WHEAT,
+        9 => VEGETABLES,
+        10 => VINEYARD,
+        11 => STUBBLE,
+        12 => MEADOW,
+        13 => MARSH,
+        14 => HEATH,
+        15 => FOREST_FLOOR,
+        16 => ASH,
+        17 => DRY_GRASS,
         _ => SENTINEL,
     }
 }
 
 pub fn paint<P: Painter + ?Sized>(painter: &mut P, region_path: &PathOps, material: &Material) {
-    fill_region(painter, region_path, palette(material.style).base);
+    let tones = palette(material.style);
+    // A wide wash: printed in ink it stays paper, under its texture.
+    painter.set_broad(true);
+    fill_region(painter, region_path, tones.base);
+    painter.set_broad(false);
+    if material.style == 1 || material.style >= STYLES {
+        return;
+    }
+    painter.push_clip(region_path, FillRule::EvenOdd);
+    let mut texture = Texture::new(material);
+    texture.lay(region_path, material.style);
+    texture.flush(painter, &tones);
+    painter.pop_clip();
+}
+
+const TILE: f32 = 32.0;
+
+/// Marks gathered tone by tone, so that a field is a few draws.
+struct Texture {
+    upright: bool,
+    seed: u64,
+    /// Lines by tone (shadow, highlight, shadow over the dots), each
+    /// with its width.
+    lines: [(f32, PathOps); 3],
+    dots: [PathOps; 2],     // shadow, highlight
+    outlined: bool,
+}
+
+impl Texture {
+    fn new(material: &Material) -> Self {
+        Self {
+            upright: material.sub_pattern == 1,
+            seed: material.seed,
+            lines: [
+                (1.0, PathOps::new()), (1.0, PathOps::new()),
+                (0.7, PathOps::new()),
+            ],
+            dots: [PathOps::new(), PathOps::new()],
+            outlined: false,
+        }
+    }
+
+    /// A number in 0..1 that depends on the tile and nothing else.
+    fn roll(&self, tx: i32, ty: i32, salt: u32) -> f32 {
+        let mut h = self.seed
+            ^ (tx as u32 as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            ^ (ty as u32 as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9)
+            ^ u64::from(salt).wrapping_mul(0x94D0_49BB_1331_11EB);
+        h = (h ^ (h >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        h = (h ^ (h >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        ((h ^ (h >> 31)) >> 40) as f32 / (1u64 << 24) as f32
+    }
+
+    /// A point of the tile: along its rows, and across them.
+    fn at(&self, tx: i32, ty: i32, along: f32, across: f32) -> Vec2 {
+        let (dx, dy) = if self.upright { (across, along) } else { (along, across) };
+        Vec2::new(tx as f32 * TILE + dx, ty as f32 * TILE + dy)
+    }
+
+    fn line(&mut self, kind: usize, tx: i32, ty: i32, points: &[(f32, f32)]) {
+        for (i, (u, v)) in points.iter().enumerate() {
+            let p = self.at(tx, ty, *u, *v);
+            let path = &mut self.lines[kind].1;
+            if i == 0 { path.move_to(p) } else { path.line_to(p) };
+        }
+    }
+
+    fn blob(&mut self, tone: usize, tx: i32, ty: i32, at: (f32, f32), r: (f32, f32)) {
+        const SIDES: usize = 8;
+        for i in 0..SIDES {
+            let a = std::f32::consts::TAU * i as f32 / SIDES as f32;
+            let p = self.at(tx, ty, at.0 + r.0 * a.cos(), at.1 + r.1 * a.sin());
+            let path = &mut self.dots[tone];
+            if i == 0 { path.move_to(p) } else { path.line_to(p) };
+        }
+        self.dots[tone].close();
+    }
+
+    /// Three blades from a foot.
+    fn tuft(&mut self, tx: i32, ty: i32, at: (f32, f32), h: f32) {
+        // Blades stand up whatever way the rows go.
+        let upright = std::mem::replace(&mut self.upright, false);
+        for dx in [-2.4, 0.0, 2.4] {
+            self.line(0, tx, ty, &[at, (at.0 + dx, at.1 - h + dx.abs() * 0.5)]);
+        }
+        self.upright = upright;
+    }
+
+    fn lay(&mut self, region: &PathOps, style: u8) {
+        let (mut x0, mut y0) = (f32::MAX, f32::MAX);
+        let (mut x1, mut y1) = (f32::MIN, f32::MIN);
+        for op in &region.ops {
+            let p = match *op {
+                PathOp::MoveTo(p) | PathOp::LineTo(p) => p,
+                PathOp::QuadTo(_, p) | PathOp::CubicTo(_, _, p) => p,
+                PathOp::Close => continue,
+            };
+            x0 = x0.min(p.x);
+            y0 = y0.min(p.y);
+            x1 = x1.max(p.x);
+            y1 = y1.max(p.y);
+        }
+        if x0 > x1 {
+            return;
+        }
+        self.lines[0].0 = match style { 7 => 1.5, 10 => 1.3, 8 => 0.8, _ => 0.9 };
+        self.outlined = matches!(style, 9 | 10);
+        for ty in (y0 / TILE).floor() as i32..(y1 / TILE).ceil() as i32 {
+            for tx in (x0 / TILE).floor() as i32..(x1 / TILE).ceil() as i32 {
+                self.tile(tx, ty, style);
+            }
+        }
+    }
+
+    fn tile(&mut self, tx: i32, ty: i32, style: u8) {
+        let r = |t: &Self, salt: u32| t.roll(tx, ty, salt);
+        let spot = |t: &Self, salt: u32| {
+            (3.0 + 26.0 * t.roll(tx, ty, salt), 3.0 + 26.0 * t.roll(tx, ty, salt + 50))
+        };
+        match style {
+            // Furrows, running on from tile to tile.
+            7 => for v in [4.0, 12.0, 20.0, 28.0] {
+                let world = if self.upright { ty } else { tx } as f32 * TILE;
+                let wave = |u: f32| v + 0.9 * ((world + u) * 0.11 + v).sin();
+                let points: Vec<(f32, f32)> =
+                    (0..=4).map(|i| i as f32 * 8.0).map(|u| (u, wave(u))).collect();
+                self.line(0, tx, ty, &points);
+                let lit: Vec<(f32, f32)> =
+                    points.iter().map(|(u, v)| (*u, v + 2.6)).collect();
+                self.line(1, tx, ty, &lit);
+            },
+            // Ears leaning with the wind.
+            8 => for (i, v) in [5.0, 13.0, 21.0, 29.0].into_iter().enumerate() {
+                for j in 0..4u32 {
+                    let k = i as u32 * 8 + j;
+                    let u = 3.0 + 8.0 * j as f32 + 2.0 * r(self, k);
+                    let lean = 1.5 + 2.0 * r(self, k + 100);
+                    self.line(0, tx, ty, &[(u, v + 2.5), (u + lean, v - 2.5)]);
+                    self.blob(1, tx, ty, (u + lean, v - 3.0), (1.0, 1.5));
+                }
+            },
+            // Two rows of heads to the tile.
+            9 => for (i, v) in [8.0, 24.0].into_iter().enumerate() {
+                self.line(1, tx, ty, &[(0.0, v + 8.0), (32.0, v + 8.0)]);
+                for j in 0..3u32 {
+                    let size = 3.1 + 1.0 * r(self, i as u32 * 4 + j);
+                    self.blob(1, tx, ty, (5.3 + 10.67 * j as f32, v), (size, size));
+                    self.blob(0, tx, ty, (5.3 + 10.67 * j as f32, v), (1.0, 1.0));
+                }
+            },
+            // A row of vines tied along their wire.
+            10 => {
+                self.line(0, tx, ty, &[(0.0, 16.0), (32.0, 16.0)]);
+                for j in 0..3u32 {
+                    let size = 4.2 + 1.4 * r(self, j);
+                    let v = 16.0 + 1.6 * (r(self, j + 9) - 0.5);
+                    self.blob(1, tx, ty, (5.3 + 10.67 * j as f32, v), (size, size));
+                }
+            }
+            11 => for (i, v) in [4.0, 12.0, 20.0, 28.0].into_iter().enumerate() {
+                for j in 0..4u32 {
+                    let u = 2.0 + 8.0 * j as f32 + 2.0 * r(self, i as u32 * 8 + j);
+                    self.line(0, tx, ty, &[(u, v), (u + 3.2, v)]);
+                }
+            },
+            12 => {
+                for j in 0..2 {
+                    let at = spot(self, j);
+                    self.tuft(tx, ty, at, 4.5);
+                }
+                for j in 10..13 {
+                    if r(self, j + 20) < 0.4 {
+                        let at = spot(self, j);
+                        self.blob(1, tx, ty, at, (1.3, 1.3));
+                    }
+                }
+            }
+            13 => {
+                if r(self, 1) < 0.35 {
+                    let (u, v) = spot(self, 2);
+                    let (a, b) = (7.0 + 5.0 * r(self, 3), 3.0 + 2.0 * r(self, 4));
+                    self.blob(1, tx, ty, (u, v), (a, b));
+                    self.line(2, tx, ty, &[(u - a * 0.5, v), (u + a * 0.3, v)]);
+                }
+                for j in 5..7 {
+                    if r(self, j + 20) < 0.7 {
+                        let at = spot(self, j);
+                        self.tuft(tx, ty, at, 6.5);
+                    }
+                }
+            }
+            14 => {
+                for j in 0..4 {
+                    let at = spot(self, j);
+                    let size = 1.4 + 1.2 * r(self, j + 20);
+                    self.blob(1, tx, ty, at, (size, size));
+                }
+                let at = spot(self, 8);
+                self.tuft(tx, ty, at, 4.0);
+            }
+            15 => for j in 0..5 {
+                let (u, v) = spot(self, j);
+                let a = std::f32::consts::TAU * r(self, j + 20);
+                let kind = usize::from(j % 2 == 0);
+                self.line(kind, tx, ty, &[(u, v), (u + 3.2 * a.cos(), v + 3.2 * a.sin())]);
+            },
+            16 => {
+                for j in 0..3 {
+                    let at = spot(self, j);
+                    self.blob(1, tx, ty, at, (1.0, 1.0));
+                }
+                if r(self, 9) < 0.3 {
+                    let (u, v) = spot(self, 4);
+                    self.line(0, tx, ty, &[
+                        (u, v), (u + 5.0, v + 3.0), (u + 7.0, v + 9.0), (u + 13.0, v + 10.0),
+                    ]);
+                }
+            }
+            17 => for j in 0..3 {
+                let at = spot(self, j);
+                self.tuft(tx, ty, at, 4.0);
+            },
+            2 => {
+                for j in 0..3 {
+                    let at = spot(self, j);
+                    self.blob(0, tx, ty, at, (0.7, 0.7));
+                }
+                if r(self, 9) < 0.35 {
+                    let (u, v) = spot(self, 4);
+                    self.line(0, tx, ty, &[
+                        (u, v), (u + 5.0, v - 2.0), (u + 11.0, v - 2.0), (u + 16.0, v),
+                    ]);
+                }
+            }
+            3 => if r(self, 9) < 0.5 {
+                let at = spot(self, 1);
+                self.blob(1, tx, ty, at, (4.0 + 3.0 * r(self, 2), 2.2));
+            },
+            4 => if r(self, 9) < 0.3 {
+                let (u, v) = spot(self, 1);
+                self.line(0, tx, ty, &[
+                    (u, v), (u + 5.0, v - 2.5), (u + 12.0, v - 3.0), (u + 18.0, v - 0.5),
+                ]);
+            },
+            5 | 6 => for j in 0..6 {
+                let at = spot(self, j);
+                let size = 1.1 + 1.3 * r(self, j + 20);
+                self.blob(usize::from(j % 2 == 0), tx, ty, at, (size, size * 0.8));
+            },
+            _ => {
+                for j in 0..3 {
+                    let at = spot(self, j);
+                    self.blob((j % 2) as usize, tx, ty, at, (0.9, 0.9));
+                }
+            }
+        }
+    }
+
+    fn flush<P: Painter + ?Sized>(self, painter: &mut P, tones: &EarthPalette) {
+        let stroke = |width: f32| Stroke {
+            width,
+            line_cap: LineCap::Round,
+            line_join: LineJoin::Round,
+        };
+        let [(w0, shade), (w1, light), (w2, over)] = self.lines;
+        let [dark, bright] = self.dots;
+        for (path, color, width) in [(shade, tones.shadow, w0), (light, tones.highlight, w1)] {
+            if !path.ops.is_empty() {
+                painter.stroke_path(&path, &Paint::solid(color), &stroke(width));
+            }
+        }
+        if !bright.ops.is_empty() {
+            painter.fill_path(&bright, &Paint::solid(tones.highlight), FillRule::Winding);
+            if self.outlined {
+                painter.stroke_path(&bright, &Paint::solid(tones.shadow), &stroke(0.7));
+            }
+        }
+        if !dark.ops.is_empty() {
+            painter.fill_path(&dark, &Paint::solid(tones.shadow), FillRule::Winding);
+        }
+        if !over.ops.is_empty() {
+            painter.stroke_path(&over, &Paint::solid(tones.shadow), &stroke(w2));
+        }
+    }
 }
 
 #[cfg(test)]
@@ -101,7 +420,6 @@ mod tests {
     use super::*;
     use crate::painter::material::Family;
     use crate::painter::test_util::{MockPainter, PainterCall};
-    use crate::painter::Vec2;
 
     fn one_tile_path() -> PathOps {
         let mut p = PathOps::new();
@@ -116,7 +434,7 @@ mod tests {
     #[test]
     fn each_style_has_a_distinct_base_colour() {
         let mut seen = Vec::new();
-        for style in 0..8u8 {
+        for style in 0..STYLES {
             let p = palette(style);
             let key = (p.base.r, p.base.g, p.base.b);
             assert!(!seen.contains(&key), "style {style} reuses base {key:?}");
@@ -126,7 +444,7 @@ mod tests {
 
     #[test]
     fn each_style_has_distinct_highlight_and_shadow_from_base() {
-        for style in 0..8u8 {
+        for style in 0..STYLES {
             let p = palette(style);
             assert_ne!(p.base, p.highlight, "style {style}: highlight==base");
             assert_ne!(p.base, p.shadow, "style {style}: shadow==base");
@@ -149,7 +467,7 @@ mod tests {
             let mut p = MockPainter::default();
             let m = Material::new(Family::Earth, style, 0, 0, 0);
             paint(&mut p, &path, &m);
-            assert_eq!(p.calls.len(), 1, "style {style}: expected 1 call");
+            assert_eq!(p.calls.len() == 1, style == 1, "only grass is flat");
             match &p.calls[0] {
                 PainterCall::FillPath(_, paint, _) => {
                     assert_eq!(paint.color, expected, "style {style}");

@@ -23,9 +23,11 @@ from nhc.dungeon.model import (
     Terrain, Tile,
 )
 from nhc.hexcrawl.model import DungeonRef
+from nhc.sites._ground import beside_doors, cultivate, path_to_edge
+from nhc.sites._interiors import furnish_building, use_of
 from nhc.sites._types import SiteTier
 from nhc.sites._site import (
-    Site, outside_neighbour, paint_surface_doors,
+    Site, outside_neighbour, paint_outer_grass_ring, paint_surface_doors,
     stamp_building_door,
 )
 
@@ -153,6 +155,13 @@ def assemble_farm(
     paint_surface_doors(site, SurfaceType.FIELD)
     _scatter_farm_trees(site, rng)
     _scatter_farm_bushes(site, rng)
+    paint_outer_grass_ring(surface, ring_width=1)
+    if site.building_doors:
+        path_to_edge(surface, next(iter(site.building_doors)))
+    for building in buildings:
+        furnish_building(building, use_of("farm", building))
+    cultivate(surface, site_id, share=0.75, at_most=6,
+              keep_off=beside_doors(site))
     return site
 
 

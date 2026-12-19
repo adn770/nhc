@@ -12518,6 +12518,31 @@
       "op": {
         "__type": "FixtureOpT",
         "regionRef": "",
+        "kind": "Altar",
+        "anchors": [
+          {
+            "__type": "AnchorT",
+            "x": 13,
+            "y": 30,
+            "variant": 128,
+            "orientation": 0,
+            "scale": 0,
+            "cxOff": 0,
+            "groupId": 0,
+            "cyOff": 0,
+            "pad0": 0
+          }
+        ],
+        "seed": 7,
+        "scale": 1.0
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
         "kind": "Brazier",
         "anchors": [
           {
@@ -12561,6 +12586,31 @@
             "x": 16,
             "y": 35,
             "variant": 128,
+            "orientation": 0,
+            "scale": 0,
+            "cxOff": 0,
+            "groupId": 0,
+            "cyOff": 0,
+            "pad0": 0
+          }
+        ],
+        "seed": 7,
+        "scale": 1.0
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
+        "kind": "Prop",
+        "anchors": [
+          {
+            "__type": "AnchorT",
+            "x": 24,
+            "y": 34,
+            "variant": 87,
             "orientation": 0,
             "scale": 0,
             "cxOff": 0,
@@ -12867,56 +12917,6 @@
         ],
         "seed": 7,
         "scale": 1.0
-      }
-    },
-    {
-      "__type": "OpEntryT",
-      "opType": "FixtureOp",
-      "op": {
-        "__type": "FixtureOpT",
-        "regionRef": "",
-        "kind": "Altar",
-        "anchors": [
-          {
-            "__type": "AnchorT",
-            "x": 13,
-            "y": 30,
-            "variant": 128,
-            "orientation": 0,
-            "scale": 0,
-            "cxOff": 0,
-            "groupId": 0,
-            "cyOff": 0,
-            "pad0": 0
-          }
-        ],
-        "seed": 7,
-        "scale": 1.600000023841858
-      }
-    },
-    {
-      "__type": "OpEntryT",
-      "opType": "FixtureOp",
-      "op": {
-        "__type": "FixtureOpT",
-        "regionRef": "",
-        "kind": "Prop",
-        "anchors": [
-          {
-            "__type": "AnchorT",
-            "x": 24,
-            "y": 34,
-            "variant": 87,
-            "orientation": 0,
-            "scale": 0,
-            "cxOff": 0,
-            "groupId": 0,
-            "cyOff": 0,
-            "pad0": 0
-          }
-        ],
-        "seed": 7,
-        "scale": 1.600000023841858
       }
     },
     {

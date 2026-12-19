@@ -20,7 +20,7 @@ from nhc.authoring.place import (
 )
 from nhc.authoring.plan import (
     DOORS, DOWN, PASSAGE, RUBBLE, TRAP, UP, WATER, Plan, PlanRoom,
-    neighbours,
+    neighbours, patches,
 )
 from nhc.authoring.problems import PlaceError, Problem
 from nhc.dungeon.furnish import furnish_room, reserved_squares
@@ -28,7 +28,8 @@ from nhc.dungeon.generators._walls import _build_walls
 from nhc.dungeon.generators.cellular import CaveShape
 from nhc.dungeon.model import (
     _HYBRID_PRESETS,
-    Corridor, Decor, EntityPlacement, Level, LevelMetadata, PolygonShape,
+    Corridor, Decor, EntityPlacement, GroundPatch, Level, LevelMetadata,
+    PolygonShape,
     Rect, RectShape, Room, RoomShape, SurfaceType, Terrain, Tile,
     canonicalize, edge_between, shape_from_type,
 )
@@ -36,6 +37,7 @@ from nhc.dungeon.placing import (
     LONGEST, SIDES, Floor, PlacingError, Square, place,
 )
 from nhc.dungeon.room_types import ROOM_PAINTERS, dress_room
+from nhc.rendering.surfaces import WILD
 from nhc.rendering.things import THINGS
 from nhc.sites._site import Site
 
@@ -182,6 +184,9 @@ def _build_site(
     decor: list[Decor] = []
     for mark, squares in plan.marks.items():
         said = spec.marks[mark]
+        if said.ground:
+            _lay_ground(level, said, squares)
+            continue
         if said.terrain:
             problems.append(Problem(
                 spec.line, 0, f'"{mark}": no {said.terrain} outdoors yet'))
@@ -503,6 +508,20 @@ def _hang_doors(
 # ── What is in the rooms ───────────────────────────────────────
 
 
+def _lay_ground(
+    level: Level, said: MarkSpec, squares: list[Square],
+) -> None:
+    """Patches of ground where a mark is. Rows of crops run along the
+    field, or the way the mark faces."""
+    for patch in patches(set(squares)):
+        xs, ys = [x for x, _ in patch], [y for _, y in patch]
+        upright = (said.facing in ("north", "south") if said.facing
+                   else max(ys) - min(ys) > max(xs) - min(xs))
+        level.patches.append(GroundPatch(
+            said.ground, {_shift(s) for s in patch}, upright,
+            soft=said.ground in WILD))
+
+
 def _marked(
     said: MarkSpec, squares: list[Square], mark: str,
     problems: list[Problem],
@@ -555,6 +574,9 @@ def _fill_rooms(
     level, spec = out.level, out.spec
     for mark, squares in spec.plan.marks.items():
         said = spec.marks[mark]
+        if said.ground:
+            _lay_ground(level, said, squares)
+            continue
         if said.terrain:
             for square in squares:
                 level.tile_at(*_shift(square)).terrain = (

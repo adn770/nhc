@@ -28,7 +28,7 @@ from nhc.dungeon.generator import GenerationParams
 from nhc.dungeon.pipeline import generate_level
 from nhc.rendering._outline_helpers import DOOR_STYLES
 from nhc.rendering.emit.fixture import STAIR_STYLES
-from nhc.rendering.surfaces import FLOORS, WALLS, WEAR
+from nhc.rendering.surfaces import FLOORS, GROUNDS, WALLS, WEAR
 from nhc.rendering.things import GROUPS, THINGS
 
 
@@ -110,7 +110,7 @@ def _things(args: argparse.Namespace) -> int:
             ("floors", FLOORS), ("walls", (*WALLS, "cave")),
             ("wear", WEAR), ("doors", DOOR_STYLES),
             ("dressings", FURNISHINGS), ("stairs", STAIR_STYLES),
-            ("ground", TERRAINS),
+            ("ground", (*GROUNDS, *dict.fromkeys(TERRAINS.values()))),
         ):
             print(f"{title}: {', '.join(names)}\n")
     for group, ids in GROUPS.items():

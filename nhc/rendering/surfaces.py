@@ -56,8 +56,48 @@ FLOORS: dict[str, Callable[[int], Any]] = {
     "mud": _earth(m.EARTH_MUD),
     "snow": _earth(m.EARTH_SNOW),
     "gravel": _earth(m.EARTH_GRAVEL),
-    "crops": _earth(m.EARTH_CROP_FIELD),
+    "cobbled-dirt": _earth(m.EARTH_COBBLE_DIRT),
+    "dry-grass": _earth(m.EARTH_DRY_GRASS),
+    "meadow": _earth(m.EARTH_MEADOW),
+    "heath": _earth(m.EARTH_HEATH),
+    "forest-floor": _earth(m.EARTH_FOREST_FLOOR),
+    "marsh": _earth(m.EARTH_MARSH),
+    "ash": _earth(m.EARTH_ASH),
+    # Cultivated
+    "ploughed": _earth(m.EARTH_CROP_FIELD),
+    "wheat": _earth(m.EARTH_WHEAT),
+    "stubble": _earth(m.EARTH_STUBBLE),
+    "vegetables": _earth(m.EARTH_VEGETABLES),
+    "vineyard": _earth(m.EARTH_VINEYARD),
 }
+
+# Open ground, with its names in Catalan and Spanish.
+GROUNDS: dict[str, tuple[str, str]] = {
+    "grass": ("herba", "hierba"), "dry-grass": ("herba seca", "hierba seca"),
+    "meadow": ("prat", "prado"), "heath": ("landa", "brezal"),
+    "forest-floor": ("sotabosc", "sotobosque"),
+    "marsh": ("aiguamoll", "marisma"), "mud": ("fang", "barro"),
+    "dirt": ("terra", "tierra"), "sand": ("sorra", "arena"),
+    "gravel": ("grava", "gravilla"),
+    "cobbled-dirt": ("terra empedrada", "tierra empedrada"),
+    "snow": ("neu", "nieve"), "ash": ("cendra", "ceniza"),
+    "ploughed": ("llaurat", "labrado"), "wheat": ("blat", "trigo"),
+    "stubble": ("rostoll", "rastrojo"), "vegetables": ("hort", "huerto"),
+    "vineyard": ("vinya", "viña"),
+}
+# Wild ground has no straight edges.
+WILD = frozenset({"meadow", "heath", "forest-floor", "marsh", "mud", "sand",
+                  "snow", "ash", "dry-grass", "dirt"})
+
+
+def find_ground(word: str) -> str:
+    """Ground for a word in any of the languages, or ``""``."""
+    key = word.strip().lower()
+    slug = key.replace(" ", "-").replace("_", "-")
+    if slug in GROUNDS:
+        return slug
+    return next((g for g, names in GROUNDS.items() if key in names), "")
+
 
 WALLS: dict[str, Callable[[int], Any]] = {
     "plain": lambda seed: m.wall_material_plain_stroke(),

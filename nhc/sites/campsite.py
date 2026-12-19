@@ -15,6 +15,7 @@ import random
 
 from nhc.dungeon.model import Decor, Level, SurfaceType, Terrain
 from nhc.hexcrawl.model import HexFeatureType, MinorFeatureType
+from nhc.sites._ground import trample
 from nhc.sites._scenery import scatter_wild
 from nhc.sites._types import SITE_TIER_DIMS, SiteTier
 from nhc.sites._site import Site
@@ -42,6 +43,7 @@ def assemble_campsite(
         tile.surface_type = SurfaceType.FIELD
 
     _pitch_camp(surface, site_id, (fx, fy))
+    trample(surface, site_id, (fx, fy), 5)
     scatter_wild(surface, site_id)
 
     return Site(

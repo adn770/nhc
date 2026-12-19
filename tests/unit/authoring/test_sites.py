@@ -153,3 +153,35 @@ def test_the_entrance_and_inner_doors_are_drawn():
         if tile.feature and "door" in tile.feature:
             tile.door_side = ""
     assert draw_level(out).svg != with_doors
+
+
+def test_fields_and_grounds_in_any_language():
+    level = build("""
+place: mas
+outdoors: {ground: herba seca, road: terra}
+plan: |
+  bbbb#.mmm
+  bbbb#.mmm
+  ......mmm
+  vv...hhhh
+  vv...hhhh
+  vv...hhhh
+marks: {b: blat, m: mud, v: vineyard, h: {thing: huerto, facing: north}}
+""").level
+    assert level.metadata.ground == "dry-grass"
+    by_kind = {p.kind: p for p in level.patches}
+    assert set(by_kind) == {"wheat", "mud", "vineyard", "vegetables"}
+    assert by_kind["vineyard"].upright, "rows run along the field"
+    assert by_kind["vegetables"].upright, "or as told"
+    assert not by_kind["wheat"].upright
+    assert by_kind["mud"].soft and not by_kind["wheat"].soft
+    assert not level.decor
+    assert 'mean "wheat"' in wrong(
+        'place: t\noutdoors: wheet\nplan: "..."')
+
+
+def test_a_room_may_have_a_patch_of_ground():
+    level = build('place: t\nplan: |\n  1...\n  .ff.\n'
+                  'marks: {f: fang}').level
+    (patch,) = level.patches
+    assert patch.kind == "mud" and len(patch.squares) == 2

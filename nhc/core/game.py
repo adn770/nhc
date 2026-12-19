@@ -80,6 +80,7 @@ from nhc.entities.components import (
 )
 from nhc.core.actions._hex_movement import MoveHexAction
 from nhc.entities.registry import EntityRegistry
+from nhc.sites._ground import lay_biome_ground
 from nhc.hexcrawl.coords import HexCoord
 from nhc.hexcrawl.generator import (
     generate_continental_world,
@@ -1159,6 +1160,13 @@ class Game:
             feature=feature, biome=biome,
         )
 
+    def _lay_ground_of(self, macro: "HexCoord", site) -> None:
+        """Give a small site the ground of the land it stands in."""
+        cell = (self.hex_world.get_cell(macro)
+                if self.hex_world is not None else None)
+        if cell is not None:
+            lay_biome_ground(site.surface, cell.biome)
+
     async def _enter_sub_hex_farm(
         self,
         macro: "HexCoord",
@@ -1218,6 +1226,7 @@ class Game:
             random.Random(seed),
             tier=SiteTier.TINY,
         )
+        self._lay_ground_of(macro, site)
         self.level = site.surface
         self._active_site = site
 
@@ -1317,6 +1326,7 @@ class Game:
             f"sub_{macro.q}_{macro.r}_{sub.q}_{sub.r}_{site_id_suffix}",
             rng,
         )
+        self._lay_ground_of(macro, site)
         self.level = site.surface
         self._active_site = site
         # Wayside-style families clear the inherited biome faction
@@ -1801,6 +1811,7 @@ class Game:
             random.Random(seed),
             mage_variant=cell.dungeon.mage_variant,
         )
+        lay_biome_ground(site.surface, cell.biome)
         building = site.buildings[0]
         self.level = building.ground
         if (self.level and self.level.metadata
@@ -1895,6 +1906,7 @@ class Game:
             random.Random(seed),
             mage_variant=cell.dungeon.mage_variant,
         )
+        lay_biome_ground(site.surface, cell.biome)
         first = site.buildings[0]
         self.level = first.ground
         if (self.level and self.level.metadata

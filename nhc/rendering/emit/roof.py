@@ -196,6 +196,8 @@ def emit_roofs(builder: Any) -> list[OpEntryT]:
         except ValueError:
             continue
         building = buildings[i] if 0 <= i < len(buildings) else None
+        if getattr(building, "roofless", False):
+            continue
         rng_seed = (base_seed + 0xCAFE + i) & _SM64_MASK
         tint_seed = (rng_seed ^ 0xC0FFEE) & _SM64_MASK
         tint = _ROOF_TINTS[_splitmix64_first(tint_seed) % len(_ROOF_TINTS)]

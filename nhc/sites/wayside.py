@@ -18,6 +18,7 @@ import random
 
 from nhc.dungeon.model import Level, SurfaceType, Terrain
 from nhc.hexcrawl.model import HexFeatureType, MinorFeatureType
+from nhc.sites._ground import road_across
 from nhc.sites._scenery import scatter_wild
 from nhc.sites._types import SITE_TIER_DIMS, SiteTier
 from nhc.sites._site import Site
@@ -59,6 +60,7 @@ def assemble_wayside(
 
     scatter_wild(surface, site_id)
 
+    road_across(surface, site_id, min(fy + 2, height - 3))
     return Site(
         id=site_id,
         kind="wayside",

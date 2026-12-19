@@ -29,7 +29,7 @@ from nhc.dungeon.placing import (
 )
 from nhc.rendering._outline_helpers import DOOR_STYLES
 from nhc.rendering.ir._fb.MaterialFamily import MaterialFamily
-from nhc.rendering.surfaces import FLOORS, WALLS, WEAR
+from nhc.rendering.surfaces import FLOORS, WALLS, WEAR, find_ground
 from nhc.rendering.things import THINGS
 from nhc.utils.words import did_you_mean
 
@@ -70,6 +70,7 @@ class MarkSpec:
     hidden: bool = False
     join: bool = False          # squares that touch are one thing
     terrain: str = ""           # "lava", "chasm": ground, not a thing
+    ground: str = ""            # "wheat", "mud": a patch of ground
 
 
 @dataclass
@@ -410,20 +411,26 @@ def _level(r: _Reader, level_id: str, data: Map, line: int) -> LevelSpec:
 _HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
+def _ground(r: _Reader, value: Any) -> str:
+    word = r.text(value, "a ground")
+    return find_ground(word) or r.one_of(word, GROUNDS, "ground") or "grass"
+
+
 def _outdoors(r: _Reader, data: Any) -> OutdoorSpec:
     """``outdoors: grass``, or ``{ground, road, enclosure}``."""
     spec = OutdoorSpec()
     if isinstance(data, Text):
-        spec.ground = r.one_of(data, GROUNDS, "ground") or "grass"
+        spec.ground = _ground(r, data)
         return spec
     data = r.keys(data, ("ground", "road", "enclosure"), "outdoors")
     if "ground" in data:
-        spec.ground = r.one_of(data["ground"], GROUNDS, "ground") or "grass"
+        spec.ground = _ground(r, data["ground"])
     if "road" in data:
-        roads = [f for f in FLOORS
-                 if FLOORS[f](0).family == MaterialFamily.Stone]
-        spec.road = r.one_of(
-            data["road"], roads, "road") or "cobblestone"
+        roads = [f for f in FLOORS if FLOORS[f](0).family in (
+            MaterialFamily.Stone, MaterialFamily.Earth)]
+        word = r.text(data["road"], "a road")
+        spec.road = find_ground(word) or r.one_of(
+            word, roads, "road") or "cobblestone"
     if "enclosure" in data:
         value = data["enclosure"]
         spec.enclosure = EnclosureSpec()
@@ -539,8 +546,14 @@ def _marks(r: _Reader, data: Any) -> dict[str, MarkSpec]:
             value, Text) else r.keys(
             value, ("thing", "facing", "size", "hidden", "join"), "a mark")
         mark = MarkSpec("")
-        if str(fields.get("thing")).lower() in TERRAINS:
-            mark.terrain = TERRAINS[fields["thing"].lower()]
+        word = str(fields.get("thing") or "").lower()
+        if "facing" in fields:
+            mark.facing = r.one_of(fields["facing"], SIDES, "side")
+        if word in TERRAINS:
+            mark.terrain = TERRAINS[word]
+        elif find_ground(word):
+            mark.ground = find_ground(word)
+        if mark.terrain or mark.ground:
             out[str(key)] = mark
             continue
         try:
@@ -548,8 +561,6 @@ def _marks(r: _Reader, data: Any) -> dict[str, MarkSpec]:
         except PlacingError as e:
             r.wrong(fields.get("thing") or key, str(e))
             continue
-        if "facing" in fields:
-            mark.facing = r.one_of(fields["facing"], SIDES, "side")
         if "size" in fields:
             mark.size = _size(r, fields["size"])
         if "hidden" in fields:

@@ -239,7 +239,22 @@ def place(
             floor.reserved.add((x + (1 if dx > 0 else -1), y))
         if dy:
             floor.reserved.add((x, y + (1 if dy > 0 else -1)))
+        if dx and dy:
+            floor.reserved.add((x + (1 if dx > 0 else -1),
+                                y + (1 if dy > 0 else -1)))
     return out
+
+
+def spread(decor: Decor) -> set[Square]:
+    """The squares a thing is drawn over, with its ``size``."""
+    w, h = _across(decor.long, decor.deep, decor.facing)
+    # Things stand a little clear of the edges of their square.
+    w, h = w * decor.size - 0.3, h * decor.size - 0.3
+    x, y = decor.x + 0.5 + decor.dx, decor.y + 0.5 + decor.dy
+    return {
+        (i, j)
+        for i in range(math.floor(x - w / 2), math.ceil(x + w / 2))
+        for j in range(math.floor(y - h / 2), math.ceil(y + h / 2))}
 
 
 _Spot = tuple[int, int, float, float, str]
@@ -347,7 +362,7 @@ def _big_spots(
                     floor.x0 + (floor.x1 - floor.x0 + 1) * (i + 1) / (a + 1)
                     - 0.5,
                     floor.y0 + (floor.y1 - floor.y0 + 1) * (j + 1) / (b + 1)
-                    - 0.5, facing, within=0.75)
+                    - 0.5, facing, within=0.5)
         if not out:
             raise PlacingError("the rows do not fit the room")
     elif phrase.where == "at":
@@ -411,7 +426,8 @@ def _spots(
         (x, dx), (y, dy) = (
             _centred([floor.x0, floor.x1]), _centred([floor.y0, floor.y1]))
         if (count or 1) == 1:
-            cover = {(x, y), (x + bool(dx), y), (x, y + bool(dy))}
+            cover = {(x, y), (x + bool(dx), y), (x, y + bool(dy)),
+                     (x + bool(dx), y + bool(dy))}
             if all(floor.free(s) for s in cover):
                 return [(x, y, dx, dy, "")]
         out = []

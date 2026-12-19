@@ -39,6 +39,7 @@ from nhc.sites._site import (
     Enclosure, Site, outside_neighbour, paint_surface_doors,
     stamp_building_door,
 )
+from nhc.sites._scenery import breach, scatter_rubble
 from nhc.sites._types import SiteTier
 from nhc.hexcrawl.model import Biome, DungeonRef
 
@@ -163,6 +164,9 @@ def assemble_ruin(
     # design/biome_features.md §8 plans v2 biome-specific faction
     # pools.
     _populate_ruin_surface(surface, rng)
+    building.roofless = True
+    breach(enclosure, site_id)
+    scatter_rubble(surface, site_id, building)
     return site
 
 

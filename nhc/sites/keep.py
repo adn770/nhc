@@ -32,6 +32,7 @@ from nhc.sites._site import (
     is_clipped_corner_tile, outside_neighbour,
     paint_surface_doors, stamp_building_door,
 )
+from nhc.sites._scenery import furnish_yard
 from nhc.sites._types import SiteTier
 from nhc.hexcrawl.model import DungeonRef
 
@@ -178,6 +179,7 @@ def assemble_keep(
     site.building_doors.update(door_map)
     paint_surface_doors(site, SurfaceType.STREET)
     _place_keep_surface_npcs(site, rng)
+    furnish_yard(site)
     return site
 
 

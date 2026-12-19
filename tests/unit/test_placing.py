@@ -104,6 +104,15 @@ def test_centre_corners_and_exact_squares():
     assert (chest.x, chest.y, chest.facing) == (1, 2, "east")
 
 
+def test_what_stands_between_four_squares_takes_all_four():
+    on = floor(4, 4)
+    put("millstone at centre", on)
+    assert on.reserved == {(1, 1), (2, 1), (1, 2), (2, 2)}
+    on = floor(4, 4, reserved={(2, 2)})
+    (moved,) = put("millstone at centre", on)
+    assert (moved.dx, moved.dy) == (0.0, 0.0)
+
+
 def test_things_do_not_share_squares():
     on = floor(4, 4, reserved={(1, 1)})
     placed = put("crate x8", on) + put("barrel x7", on)

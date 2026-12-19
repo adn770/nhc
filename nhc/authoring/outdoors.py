@@ -27,6 +27,7 @@ from nhc.dungeon.model import (
 from nhc.dungeon.placing import Square
 from nhc.rendering._ir_helpers import CELL
 from nhc.rendering.surfaces import FLOORS
+from nhc.rendering.surfaces import GROUNDS as EARTHS
 from nhc.sites._site import Enclosure, Site
 
 ROOF = "="
@@ -36,7 +37,8 @@ OUTDOOR_MARKS = {
     ROOF: "building", OPEN_GROUND: "open ground", PASSAGE: "road",
     WATER: "water", ENTRANCE: "an entrance",
 }
-GROUNDS = ("grass", "paved", "flagstone", "cobblestone")
+PAVINGS = ("paved", "flagstone", "cobblestone")
+GROUNDS = (*EARTHS, *PAVINGS)
 ROOF_TILES = ("shingle", "thatch", "slate", "fishscale", "staggered")
 ROOF_STYLES = ("gable", "pyramid", "dome", "flat")
 ENCLOSURES = ("palisade", "fortification")
@@ -151,6 +153,8 @@ def build_outdoors(
     plan: OutdoorPlan = spec.plan
     said = spec.outdoors
     level.metadata.prerevealed = True
+    if said.ground not in PAVINGS:
+        level.metadata.ground = said.ground
     road = FLOORS[said.road](0)
     level.metadata.street_material = (
         road.family, road.style, road.subPattern)

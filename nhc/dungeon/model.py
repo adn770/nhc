@@ -809,6 +809,19 @@ class Decor:
 
 
 @dataclass
+class GroundPatch:
+    """A piece of ground unlike the rest: a field, a path, a bog.
+
+    ``kind`` is an earth of ``nhc/rendering/surfaces.py``. Crops grow in
+    rows, which go up and down the map when ``upright``.
+    """
+    kind: str
+    squares: set[tuple[int, int]]
+    upright: bool = False
+    soft: bool = False      # with a flowing edge, as wild ground has
+
+
+@dataclass
 class StairLook:
     """How stairs are drawn; the tile's feature says which way."""
     style: str = ""         # see ``STAIR_STYLES`` in ``emit/fixture.py``
@@ -827,6 +840,8 @@ class LevelMetadata(FillsDefaults):
     narrative_hooks: list[str] = field(default_factory=list)
     faction: str | None = None
     ambient: str = ""
+    # The ground of an open place, in place of grass.
+    ground: str = ""
     template: str | None = None
     # Site surfaces (town, keep, ruin, cottage, temple courtyards)
     # ship prerevealed so the client renders the layout without fog
@@ -957,6 +972,8 @@ class Level(FillsDefaults):
     stair_targets: dict[
         tuple[int, int], tuple[int, int]
     ] = field(default_factory=dict)
+    # Ground of another kind than the level's own.
+    patches: list[GroundPatch] = field(default_factory=list)
     # Stairs that are more than a plain flight into the nearest wall.
     stair_looks: dict[tuple[int, int], StairLook] = field(
         default_factory=dict)

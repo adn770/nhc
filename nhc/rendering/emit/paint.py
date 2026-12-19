@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from nhc.rendering.ir._fb.MaterialFamily import MaterialFamily
 from nhc.rendering.ir._fb.Op import Op
 from nhc.rendering.ir._fb.OpEntry import OpEntryT
 from nhc.rendering.ir._fb.PaintOp import PaintOpT
@@ -64,6 +65,16 @@ def _make_paint_op(
     op.subtractRegionRefs = list(subtract_region_refs or [])
     op.material = material
     return op
+
+
+def _roofless(builder: Any) -> list[tuple[int, Any]]:
+    """The roofless buildings of a site seen from above."""
+    site = getattr(builder, "site", None)
+    if site is None or builder.ctx.level is not getattr(
+            site, "surface", None):
+        return []
+    return [(i, b) for i, b in enumerate(site.buildings or [])
+            if getattr(b, "roofless", False)]
 
 
 def emit_paints(builder: Any) -> list[OpEntryT]:
@@ -111,6 +122,7 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
         "water": [], "lava": [], "chasm": [], "grass": [],
         "paved": [], "brick": [], "flagstone": [],
         "opus_romano": [], "fieldstone": [], "pavement": [],
+        "ground": [],
     }
     for region in builder.regions:
         rid = region.id
@@ -164,11 +176,26 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
     # actual color.
     # Grass first: its regions are outlines without holes, and would
     # cover any pond they surround.
+    ground = getattr(level.metadata, "ground", "") if getattr(
+        level, "metadata", None) else ""
     for rid in terrain_region_ids["grass"]:
         result.append(_wrap(_make_paint_op(
             region_ref=rid,
-            material=material_earth(style=EARTH_GRASS, seed=0),
+            material=(FLOORS[ground](ctx.seed) if ground
+                      else material_earth(style=EARTH_GRASS, seed=0)),
         )))
+    patches = getattr(level, "patches", None) or []
+    for rid in terrain_region_ids["ground"]:
+        patch = patches[int(rid.split(".")[1])]
+        material = FLOORS[patch.kind](ctx.seed)
+        material.subPattern = int(patch.upright)
+        result.append(_wrap(_make_paint_op(
+            region_ref=rid, material=material)))
+    # Buildings without a roof show their floor.
+    for i, building in _roofless(builder):
+        result.append(_wrap(_make_paint_op(
+            region_ref=f"building.{i}",
+            material=FLOORS["crazy-paving"](ctx.seed + i))))
     for rid in terrain_region_ids["water"]:
         result.append(_wrap(_make_paint_op(
             region_ref=rid,
@@ -207,6 +234,13 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
     # the rasteriser and leave the boards unpainted.
     if getattr(ctx, "building_polygon", None) or is_wood:
         material = material_wood(seed=0) if is_wood else material_plain(seed=0)
+        # Paving goes by squares, and would leave the corners of an
+        # octagon bare: the base is of the same stone.
+        for prefix, name in (("paved", "setts"), ("brick", "brick"),
+                             ("flagstone", "flagstone")):
+            if suppress_rect_rooms and not is_wood and (
+                    terrain_region_ids[prefix]):
+                material = FLOORS[name](ctx.seed + 333)
         base = _wrap(_make_paint_op(region_ref="dungeon", material=material))
         # With the building's polygon only the rooms that chose a floor
         # were painted, and theirs goes over the base.
@@ -245,7 +279,12 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
                 elif region_prefix == "pavement":
                     override = pavement_override
                 if override is not None:
-                    _, op_style, op_sub = override
+                    family, op_style, op_sub = override
+                    if family == MaterialFamily.Earth:
+                        result.append(_wrap(_make_paint_op(
+                            region_ref=rid, material=material_earth(
+                                style=op_style, seed=deco_seed))))
+                        continue
                 else:
                     op_style = style
                     op_sub = sub_pattern

@@ -65,6 +65,8 @@ class Building:
     # renderer, which goes by the footprint and the seed.
     roof_style: str | None = None
     roof_tint: str | None = None
+    # Open to the sky: a map from above shows its floor and walls.
+    roofless: bool = False
 
     def __setstate__(self, state: dict) -> None:
         """Restore defaults for fields added after save snapshots.
@@ -76,6 +78,7 @@ class Building:
         """
         state.setdefault("interior_wall_material", "stone")
         state.setdefault("roof_material", None)
+        state.setdefault("roofless", False)
         state.setdefault("roof_style", None)
         state.setdefault("roof_tint", None)
         self.__dict__.update(state)
