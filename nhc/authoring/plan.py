@@ -113,6 +113,7 @@ def parse_plan(
         rows.pop()
     plan = Plan(rows, line, column, cave)
     numbers: list[tuple[str, list[Square]]] = []
+    unknown: dict[str, Square] = {}     # where each is first seen
     for y, row in enumerate(rows):
         x = 0
         while x < len(row):
@@ -133,9 +134,11 @@ def parse_plan(
             elif c in MARKS:
                 plan.squares[x, y] = c
             elif c != " ":
-                plan.problem((x, y), f'unknown mark "{c}"; '
-                             f'say what it is under "marks"')
+                unknown.setdefault(c, (x, y))
             x += 1
+    for c, at in unknown.items():
+        plan.problem(at, f'unknown mark "{c}"; '
+                     'say what it is under "marks"')
     _find_rooms(plan, numbers)
     _hang_doors(plan)
     return plan

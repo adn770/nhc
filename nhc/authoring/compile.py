@@ -204,6 +204,7 @@ def _build_site(
         and MARGIN <= y < level.height - MARGIN}
     if ground:
         fixed = numbers | {(d.x, d.y) for d in decor}
+        laid = {s for p in level.patches for s in p.squares}
         built = {(x, y) for x, y, tile in level.iter_world()
                  if tile.surface_type is not SurfaceType.FIELD}
         for i, thing in enumerate(spec.things):
@@ -211,7 +212,7 @@ def _build_site(
             gap = 2 if thing.phrase.thing == "tree" else 1
             near = _around(fixed, gap) | (
                 _around(built, 1) if gap > 1 else set())
-            floor = Floor(ground - built, near | {
+            floor = Floor(ground - built, near | laid | {
                 (d.x, d.y) for d in decor})
             try:
                 decor.extend(place(

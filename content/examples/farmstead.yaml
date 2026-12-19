@@ -1,0 +1,43 @@
+# An authored place out of doors: a farm, its fields and the marsh beyond.
+#
+#   python -m nhc.authoring draw   content/examples/farmstead.yaml --ink -o farm.svg
+#   python -m nhc.authoring things --sheet index.svg     # every ground and thing
+#
+# Grounds are marks like any other, by their name in English, Catalan or
+# Spanish. Crops grow in rows along their field, or the way "facing" says.
+place: farmstead
+name: {en: The farmstead, ca: El mas, es: La masía}
+seed: 4
+outdoors: {ground: grass, road: dirt}
+plan: |
+  wwwwwwwwww..vvvvvvvv...mmmmmmm
+  wwwwwwwwww..vvvvvvvv...mmmmmmm
+  wwwwwwwwww..vvvvvvvv...mmmmmmm
+  wwwwwwwwww..vvvvvvvv...mmmm~~~
+  wwwwwwwwww.............mm~~~~~
+  .......................mm~~~~~
+  hhhhhh...=======.#.......~~~~.
+  hhhhhh...===1===##............
+  hhhhhh...=======.#..ffffffff..
+  hhhhhh...........#..gggggggg..
+  ...........LLL...#..gggggggg..
+  ssssssss.........#..gg3ggggg..
+  ssssssss..=====..#..gggggggg..
+  ssssssss..==2==###............
+  ssssssss..=====..#...pppppppp.
+  .................#...pppppppp.
+marks:
+  w: wheat
+  v: {thing: vineyard, facing: east}
+  h: vegetables
+  s: stubble
+  p: {thing: ploughed, facing: north}
+  m: marsh
+  g: meadow
+  f: {thing: fence, join: yes}
+  L: {thing: woodpile, join: yes}
+things: [tree x7, bush x9, scarecrow, hayrick x2]
+buildings:
+  1: {name: {en: The house, ca: La casa, es: La casa}, walls: stone, roof: gable}
+  2: {name: {en: The barn, ca: El paller, es: El pajar}, walls: wood, roof: thatch}
+  3: {en: The pasture, ca: La pastura, es: El pasto}

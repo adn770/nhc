@@ -16,7 +16,8 @@ from typing import Any
 
 from nhc.authoring.indoors import parse_footprint, parse_stairs
 from nhc.authoring.outdoors import (
-    CORNERS, ENCLOSURES, GROUNDS, ROOF_STYLES, ROOF_TILES,
+    CORNERS, ENCLOSURES, GROUNDS, OUTDOOR_MARKS, ROOF_STYLES,
+    ROOF_TILES,
     parse_outdoor_plan,
 )
 from nhc.authoring.plan import MARKS, Plan, parse_plan
@@ -338,7 +339,11 @@ def parse_place(text: str, source: str = "") -> Place:
 
 
 def _level(r: _Reader, level_id: str, data: Map, line: int) -> LevelSpec:
-    marks = _marks(r, data.get("marks"))
+    marks = _marks(r, data.get("marks"),
+                   OUTDOOR_MARKS if "outdoors" in data else MARKS)
+    # (one declared wrongly is told of there, not on the plan as well)
+    declared = {str(k) for k in data["marks"]} if isinstance(
+        data.get("marks"), Map) else set()
     walls = ""
     if "walls" in data:
         walls = r.one_of(data["walls"], (*WALLS, "cave"), "wall")
@@ -359,11 +364,11 @@ def _level(r: _Reader, level_id: str, data: Map, line: int) -> LevelSpec:
     elif "plan" in data and outdoors is not None:
         rows = r.text(data["plan"], "a plan")
         plan = parse_outdoor_plan(
-            rows, line=rows.line, column=rows.column, things=set(marks))
+            rows, line=rows.line, column=rows.column, things=declared)
     elif "plan" in data:
         rows = r.text(data["plan"], "a plan")
         plan = parse_plan(rows, line=rows.line, column=rows.column,
-                          cave=walls == "cave", things=set(marks))
+                          cave=walls == "cave", things=declared)
     else:
         r.wrong(data, f'level "{level_id}" has no plan')
         plan = Plan([])
@@ -527,7 +532,9 @@ def _stairs(r: _Reader, spec: LevelSpec, data: Any) -> None:
         spec.stairs[str(mark)] = str(said)
 
 
-def _marks(r: _Reader, data: Any) -> dict[str, MarkSpec]:
+def _marks(
+    r: _Reader, data: Any, reserved: dict[str, str],
+) -> dict[str, MarkSpec]:
     if data is None:
         return {}
     out: dict[str, MarkSpec] = {}
@@ -538,9 +545,9 @@ def _marks(r: _Reader, data: Any) -> dict[str, MarkSpec]:
         if len(key) != 1:
             r.wrong(key, "a mark is one character")
             continue
-        if key in MARKS or key.isdigit():
+        if key in reserved or key.isdigit():
             r.wrong(key, f'"{key}" already means '
-                    f'{MARKS.get(key, "a room number")}')
+                    f'{reserved.get(key, "a number")}')
             continue
         fields = Map({Text("thing"): value}) if isinstance(
             value, Text) else r.keys(

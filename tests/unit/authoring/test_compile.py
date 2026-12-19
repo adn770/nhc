@@ -260,10 +260,11 @@ def test_what_lies_behind_a_secret_door_is_not_drawn_for_players():
     assert hiding.level.tile_at(9, 6).feature == "stairs_down"
 
 
-def test_the_example_is_a_good_one():
-    """The file that the documentation points at has no problems."""
+@pytest.mark.parametrize("name", ["watchtower", "farmstead"])
+def test_the_examples_are_good_ones(name):
+    """The files that the documentation points at have no problems."""
     place = load_place(
-        Path(__file__).parents[3] / "content/examples/watchtower.yaml")
+        Path(__file__).parents[3] / f"content/examples/{name}.yaml")
     assert not place.warnings
     levels = compile_place(place)
     assert [p for c in levels for p in c.problems if c.spec.id != "hill"

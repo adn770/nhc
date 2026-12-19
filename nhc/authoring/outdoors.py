@@ -66,6 +66,7 @@ def parse_outdoor_plan(
         rows.pop()
     plan = OutdoorPlan(rows, line, column)
     numbers: list[tuple[str, list[Square]]] = []
+    unknown: dict[str, Square] = {}     # where each is first seen
     for y, row in enumerate(rows):
         x = 0
         while x < len(row):
@@ -82,9 +83,11 @@ def parse_outdoor_plan(
             elif c in OUTDOOR_MARKS:
                 plan.squares[x, y] = c
             elif c != " ":
-                plan.problem((x, y), f'unknown mark "{c}" outdoors; '
-                             'say what it is under "marks"')
+                unknown.setdefault(c, (x, y))
             x += 1
+    for c, at in unknown.items():
+        plan.problem(at, f'unknown mark "{c}" outdoors; '
+                     'say what it is under "marks"')
     seen: set[str] = set()
     for number, at in numbers:
         if number in seen:

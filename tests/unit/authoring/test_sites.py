@@ -185,3 +185,30 @@ def test_a_room_may_have_a_patch_of_ground():
                   'marks: {f: fang}').level
     (patch,) = level.patches
     assert patch.kind == "mud" and len(patch.squares) == 2
+
+
+def test_a_wrong_mark_is_told_of_once():
+    said = wrong('place: t\nplan: |\n  1qqq\n  qqqq')
+    assert said.count('unknown mark "q"') == 1
+    said = wrong('place: t\noutdoors: grass\nplan: |\n  qqq\n  qqq')
+    assert said.count('unknown mark "q"') == 1
+    said = wrong('place: t\nplan: |\n  1qqq\nmarks: {q: nonsense}')
+    assert "unknown mark" not in said and "nonsense" in said
+
+
+def test_letters_that_mean_nothing_outdoors_are_free_there():
+    level = build('place: t\noutdoors: grass\nplan: |\n  sss\n  sss\n'
+                  'marks: {s: stubble}').level
+    assert level.patches[0].kind == "stubble"
+    assert "secret door" in wrong(
+        'place: t\nplan: "1ss"\nmarks: {s: stubble}')
+
+
+def test_scattered_things_keep_off_the_crops():
+    level = build('place: t\noutdoors: grass\nplan: |\n'
+                  + '  wwwwww......\n' * 8
+                  + 'marks: {w: wheat}\nthings: [hayrick x9, bush x6]').level
+    (field,) = level.patches
+    assert len(level.decor) >= 9
+    assert not field.squares & {(d.x, d.y) for d in level.decor}
+    assert not any(level.tile_at(*s).feature for s in field.squares)
