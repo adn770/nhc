@@ -713,10 +713,6 @@ def assemble_town(
     _place_service_npcs(buildings, role_assignments, rng)
     _place_building_residents(buildings, role_assignments, rng)
     _place_building_clutter(buildings, role_assignments, rng)
-    for b in buildings:
-        role = role_assignments.get(b.id, "residential")
-        furnish_building(
-            b, role if role in INTERIORS else "residential")
     _place_surface_adventurers(site, role_assignments, rng)
     _lock_shop_doors(buildings, role_assignments, rng)
     _place_surface_villagers(site, size_class, rng)
@@ -724,6 +720,11 @@ def assemble_town(
     _place_watch(site, size_class, rng)
     _place_street_margins(site, size_class, rng)
     _connect_cross_building_doors(site, cluster_plans)
+    # Last of all, when every door is in its place.
+    for b in buildings:
+        role = role_assignments.get(b.id, "residential")
+        furnish_building(
+            b, role if role in INTERIORS else "residential")
     thin_woods(surface, site_id, biome)
     # Small places live off the land around them.
     share, at_most = _TILLED.get(size_class, (0.0, 0))

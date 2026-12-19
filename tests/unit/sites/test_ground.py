@@ -360,3 +360,18 @@ def test_a_nest_is_not_a_burrow():
         surface = assemble_den("d", random.Random(2), biome=Biome.FOREST,
                                feature=feature).surface
         assert any(d.thing == "nest" for d in surface.decor) is has
+
+
+def test_town_furniture_leaves_the_doors_between_houses_free():
+    """Those doors are the last thing a town gets."""
+    from nhc.dungeon.placing import covered
+    for seed in (100, 101, 102):
+        site = assemble_site("town", f"y{seed}", random.Random(seed),
+                             size_class="town")
+        assert any(b.ground.decor for b in site.buildings)
+        for building in site.buildings:
+            for floor in building.floors:
+                ways = {(x, y) for x, y, t in floor.iter_world()
+                        if t.feature}
+                for d in floor.decor:
+                    assert not covered(d) & ways, (seed, building.id, d)
