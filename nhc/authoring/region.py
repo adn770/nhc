@@ -41,6 +41,9 @@ LAND: dict[str, str] = {
 }
 SIDES: dict[str, tuple[float, float]] = {
     "north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}
+UNITS: dict[str, dict[str, str]] = {
+    "miles": {"ca": "milles", "es": "millas", "en": "miles"},
+    "feet": {"ca": "peus", "es": "pies", "en": "feet"}}
 SHIFT = 0.3             # of a hex's height: how far a side moves a point
 SIZE = 40.0             # from the centre of a hex to its corners
 ROOT3 = math.sqrt(3)
@@ -72,7 +75,8 @@ class Landmark:
 class Region:
     id: str
     name: Words = field(default_factory=Words)
-    miles: int = 6
+    miles: int = 6          # across a hex, or feet: see ``unit``
+    unit: str = "miles"
     seed: int = 0
     columns: int = 0
     rows: int = 0
@@ -121,9 +125,12 @@ def parse_region(text: str, source: str = "") -> Region:
     if "seed" in data:
         region.seed = r.number(data["seed"], "the seed")
     if "hex" in data:
-        size = r.keys(data["hex"], ("miles",), "the hex")
-        if "miles" in size:
-            region.miles = r.number(size["miles"], "miles", 1)
+        size = r.keys(data["hex"], UNITS, "the hex")
+        if len(size) > 1:
+            r.wrong(data["hex"], "a hex is measured in miles or in feet")
+        for unit in size:
+            region.unit = str(unit)
+            region.miles = r.number(size[unit], str(unit), 1)
     if "plan" in data:
         _plan(r, region, data["plan"])
     else:
@@ -367,6 +374,11 @@ MARKS: dict[str, str] = {
     "stones": "M-9,5l1,-10h3l1,10zM-2,5v-13h4v13zM4,5l1,-10h3l1,10z",
     "ruins": "M-8,5v-9l3,3v6zM-2,5v-5l4,-3v8zM5,5v-11l3,4v7z",
     "tombs": "M-10,5q5,-10 10,0zM0,5q5,-10 10,0zM-5,0q5,-9 10,0",
+    # Barrows: sealed, open, under the earth, fallen in.
+    "barrow": "M-11,6q11,-19 22,0zM-3.5,6v-5h7v5",
+    "open-barrow": "M-11,6q11,-19 22,0zM-3.5,6v-5h7v5zM-3.5,1l7,5M3.5,1l-7,5",
+    "buried-barrow": "M-11,6q11,-19 22,0zM-6,2l3,-2M-1,-1l3,-2M3,2l3,-2",
+    "fallen-barrow": "M-11,6q3,-7 7,-8l2,4l4,0l2,-4q4,1 7,8z",
     "lake": "M-9,0q2,-7 9,-6t9,6q-2,6 -9,6t-9,-6zM-5,0q2,-2 4,0t4,0",
     "fair": "M-9,5l4,-11l4,11zM1,5l4,-11l4,11zM-5,-6v-4l4,1.5l-4,1.5",
     "hut": "M-6,5v-4q6,-9 12,0v4zM-1.5,5v-4h3v4",
@@ -457,7 +469,7 @@ def draw_region(region: Region, audience: str = "dm", lang: str = "ca",
     # The scale: a hex from side to side.
     pitch, foot = SIZE * ROOT3, height - MARGIN
     out.append(_path(f"M{MARGIN},{foot - 4:.1f}v4h{pitch:.1f}v-4", 1.2))
-    unit = {"ca": "milles", "es": "millas"}.get(lang, "miles")
+    unit = UNITS[region.unit][lang]
     words.append(RegionLabel(f"{region.miles} {unit}", MARGIN + pitch + 8,
                              foot - 2, "scale", "start"))
     # North.

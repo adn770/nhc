@@ -125,3 +125,17 @@ def test_the_command_line_draws_regions_too(tmp_path, capsys):
     assert about["name"] == "La Vall" and about["hex"]
     assert {"text", "x", "y", "kind", "anchor"} <= set(about["labels"][0])
     assert "<text" not in out.read_text(encoding="utf-8")
+
+
+def test_a_small_region_is_measured_in_feet():
+    """A moor of barrows is mapped as a land is, at its own scale."""
+    region = parse_region("region: landa\nhex: {feet: 50}\nplan: gg\n")
+    assert (region.miles, region.unit) == (50, "feet")
+    assert "50 peus" in [l.text for l in draw_region(region).labels]
+    assert "miles or in feet" in _wrong(
+        "region: r\nhex: {feet: 50, miles: 6}\nplan: gg\n")
+
+
+def test_barrows_of_each_kind_have_a_mark():
+    assert {"barrow", "open-barrow", "buried-barrow", "fallen-barrow"} <= set(
+        MARKS)
