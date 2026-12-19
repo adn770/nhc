@@ -254,6 +254,9 @@ morale:
 
 # ── Movement & Exploration ────────────────────────────────────────────
 explore:
+  furniture_blocks: "Et barra el pas: {thing}."
+  furniture_empty: "Hi remenes, però no hi ha res d'útil: {thing}."
+  furniture_found: "{thing}: hi trobes {items}."
   open_door: "{actor} obre una porta."
   you_open_door: "Obres una porta."
   close_door: "{actor} tanca una porta."

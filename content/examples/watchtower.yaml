@@ -51,7 +51,11 @@ levels:
           ca: Cendres fredes, i tres cadires per a dos guardes.
           es: Cenizas frías, y tres sillas para dos guardias.
         floor: oak
-        things: [cold hearth at north wall size 1.6, round table at centre, chair x3]
+        things:
+          - cold hearth at north wall size 1.6
+          - {thing: round table at centre, look: {en: "Somebody left in the middle of a hand of cards.", ca: "Algú va marxar a mitja partida de cartes.", es: "Alguien se fue a media partida de cartas."}}
+          - chair x3
+          - {thing: strongbox at 8:6, holds: [{gold: 2d6}, rope]}
 
   cellar:
     name: {en: The cellar, ca: El celler, es: La bodega}

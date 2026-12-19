@@ -16,7 +16,7 @@ from nhc.authoring.bestiary import find_creature
 from nhc.authoring.indoors import build_indoors, parse_stairs
 from nhc.authoring.outdoors import build_outdoors, scenery
 from nhc.authoring.place import (
-    DoorSpec, LevelSpec, MarkSpec, Place, RoomSpec, Words,
+    DoorSpec, LevelSpec, MarkSpec, Place, RoomSpec, ThingSpec, Words,
 )
 from nhc.authoring.plan import (
     DOORS, DOWN, MOUTH, PASSAGE, RUBBLE, TRAP, UP, WATER, Plan, PlanRoom,
@@ -34,7 +34,7 @@ from nhc.dungeon.model import (
     canonicalize, edge_between, shape_from_type,
 )
 from nhc.dungeon.placing import (
-    LONGEST, SIDES, Floor, PlacingError, Square, place,
+    LONGEST, SIDES, Floor, PlacingError, Square, covered, place,
 )
 from nhc.dungeon.room_types import ROOM_PAINTERS, dress_room
 from nhc.rendering.surfaces import WILD
@@ -156,7 +156,7 @@ def compile_level(
                             if e not in (UP, DOWN, "")]
         if any(s in room.floor_tiles() for s in out.stairs[UP]):
             room.tags.append("entry")
-    _fill_rooms(place, out, problems)
+    _fill_rooms(place, out, problems, lang)
     out.labels = [
         Label(p.id, p.label[0] + MARGIN + 0.5, p.label[1] + MARGIN + 0.5,
               spec.rooms[p.id].name if p.id in spec.rooms else Words())
@@ -572,8 +572,21 @@ def _marked(
     return out
 
 
+def _describe(
+    placed: list[Decor], said: ThingSpec | MarkSpec, lang: str,
+) -> None:
+    """Give things their text; what is kept goes in the first of them."""
+    for decor in placed:
+        decor.look = said.look.in_language(lang)
+        decor.secret = said.hidden
+    if placed and said.holds:
+        placed[0].holds = tuple(
+            (t.id, "") if t.kind == "item"
+            else ("gold", _in_gold(t.kind, t.amount)) for t in said.holds)
+
+
 def _fill_rooms(
-    place_: Place, out: CompiledLevel, problems: list[Problem],
+    place_: Place, out: CompiledLevel, problems: list[Problem], lang: str,
 ) -> None:
     level, spec = out.level, out.spec
     for mark, squares in spec.plan.marks.items():
@@ -586,7 +599,9 @@ def _fill_rooms(
                 level.tile_at(*_shift(square)).terrain = (
                     Terrain[said.terrain.upper()])
             continue
-        for decor in _marked(said, squares, mark, problems):
+        marked = _marked(said, squares, mark, problems)
+        _describe(marked, said, lang)
+        for decor in marked:
             level.decor.append(decor)
             if said.hidden:
                 out.hidden.append(decor)
@@ -607,6 +622,7 @@ def _fill_rooms(
                 problems.append(Problem(
                     thing.line, 0, f"room {room.id}: {e}"))
                 continue
+            _describe(placed, thing, lang)
             level.decor.extend(placed)
             if thing.hidden:
                 out.hidden.extend(placed)
@@ -635,7 +651,8 @@ def _populate(
     rng = _rng(*path, "population")
     taken = {(e.x, e.y) for e in level.entities}
     ways_in = reserved_squares(level, room) - {
-        (d.x, d.y) for d in level.decor}
+        s for d in level.decor if not THINGS[d.thing].solid
+        for s in covered(d)}
     free = sorted(
         s for s in room.floor_tiles()
         if s not in taken and s not in ways_in

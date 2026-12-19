@@ -367,7 +367,7 @@ One table, `nhc/rendering/things.py`, is the only place that knows what "altar" 
 | id and names | `altar`; ca *altar*, es *altar* |
 | drawn as | `FixtureKind.Altar`, variant 0 (`stained: true` gives 1) |
 | turns, faces, back | can be turned; looks south; how deep it stands from the wall |
-| in play | scenery: it neither blocks nor does anything yet (`solid` is noted) |
+| in play | `solid`: it blocks; `use`: what a bump into it does (§8) |
 
 A new thing is two rows: its shapes in `prop_shapes.rs`, at the end of the table, and its names in
 `things.py`. The schema does not change: such props share one fixture kind and are told apart by their
@@ -395,6 +395,17 @@ painted in side view in the game have a second painter from above, chosen with t
 - A room says its name and its `read` text when first entered. `secret` texts are the referee's.
 - Creatures go by NHC's id, by their name in any language, or by the BeB bestiary's. One the game lacks
   is a warning, and `like:` gives a stand-in. `state: asleep` is honoured.
+- Solid things stand in the way from the moment their level comes into play (`nhc/dungeon/settle.py`),
+  in random places too. None may cut anybody off: one that would close a passage stays scenery. A bump
+  says what it is, or uses it, once: shelves, drawers, barrels and coffins are searched, and wells and
+  fountains drunk from. What little turns up by chance is in `nhc/core/actions/_furniture.py`.
+- An author can say more of a thing, and keep treasure in it:
+
+  ```yaml
+  things:
+    - {thing: desk at north wall, look: {ca: Cartes sense obrir.}, holds: [potion_healing, {gold: 40}]}
+  ```
+
 - A file can be anywhere, so a private book is played without entering this repository.
 
 ## 9. Later
@@ -421,7 +432,7 @@ python -m nhc.authoring freeze dungeon|crypt|cave --seed N [-o FILE]
 | Floors of buildings, outdoor plans | done |
 | Play indoors, in the browser and the terminal | done |
 | `freeze` | done for dungeons and caves; not for sites |
-| Things that block or can be used; look at them | to do |
+| Things that block, and are looked at, searched or drunk from | done |
 | Walk outdoors, and enter buildings from there | to do |
 | Regions: the hex map, drawn and travelled (§4.8) | to do |
 | Keyed packs: a hex that points at a place file | to do |

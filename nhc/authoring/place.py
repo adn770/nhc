@@ -61,6 +61,8 @@ class ThingSpec:
     phrase: Phrase
     line: int = 0
     hidden: bool = False
+    look: Words = field(default_factory=Words)
+    holds: list[TreasureSpec] = field(default_factory=list)
 
 
 @dataclass
@@ -72,6 +74,8 @@ class MarkSpec:
     join: bool = False          # squares that touch are one thing
     terrain: str = ""           # "lava", "chasm": ground, not a thing
     ground: str = ""            # "wheat", "mud": a patch of ground
+    look: Words = field(default_factory=Words)
+    holds: list[TreasureSpec] = field(default_factory=list)
 
 
 @dataclass
@@ -551,7 +555,8 @@ def _marks(
             continue
         fields = Map({Text("thing"): value}) if isinstance(
             value, Text) else r.keys(
-            value, ("thing", "facing", "size", "hidden", "join"), "a mark")
+            value, ("thing", "facing", "size", "hidden", "join", "look",
+                    "holds"), "a mark")
         mark = MarkSpec("")
         word = str(fields.get("thing") or "").lower()
         if "facing" in fields:
@@ -572,6 +577,7 @@ def _marks(
             mark.size = _size(r, fields["size"])
         if "hidden" in fields:
             mark.hidden = r.yes(fields["hidden"], "hidden")
+        _contents(r, mark, fields)
         if "join" in fields:
             mark.join = r.yes(fields["join"], "join")
             try:
@@ -619,22 +625,32 @@ def _room(r: _Reader, key: Text, data: Any) -> RoomSpec:
     for value in r.listed(data.get("creatures")):
         _creature(r, spec, value)
     for value in r.listed(data.get("treasure")):
-        _treasure(r, spec, value)
+        _treasure(r, spec.treasure, value)
     return spec
+
+
+def _contents(r: _Reader, spec: ThingSpec | MarkSpec, data: Map) -> None:
+    """What is told of a thing, and what is kept in it."""
+    spec.look = r.words(data.get("look"), "a text")
+    for kept in r.listed(data.get("holds")):
+        _treasure(r, spec.holds, kept)
 
 
 def _thing(r: _Reader, spec: RoomSpec | LevelSpec, value: Any) -> None:
     hidden = False
     words = value
+    data = Map()
     if isinstance(value, Map):
-        data = r.keys(value, ("thing", "hidden"), "a thing")
+        data = r.keys(value, ("thing", "hidden", "look", "holds"), "a thing")
         words = data.get("thing")
         hidden = "hidden" in data and r.yes(data["hidden"], "hidden")
     words = r.text(words, "a thing")
     if not words:
         return
     try:
-        spec.things.append(ThingSpec(parse_phrase(words), words.line, hidden))
+        thing = ThingSpec(parse_phrase(words), words.line, hidden)
+        _contents(r, thing, data)
+        spec.things.append(thing)
     except PlacingError as e:
         r.wrong(words, str(e))
 
@@ -667,10 +683,10 @@ def _creature(r: _Reader, spec: RoomSpec, value: Any) -> None:
 _COINS = ("gold", "silver", "copper")
 
 
-def _treasure(r: _Reader, spec: RoomSpec, value: Any) -> None:
+def _treasure(r: _Reader, out: list[TreasureSpec], value: Any) -> None:
     """``{gold: 60}``, ``{gold: 2d6}``, ``{item: dagger}``, ``dagger``."""
     if isinstance(value, Text):
-        spec.treasure.append(TreasureSpec(
+        out.append(TreasureSpec(
             "item", str(value), line=value.line))
         return
     data = r.keys(value, (*_COINS, "item", "value", "hidden", "name"),
@@ -683,7 +699,7 @@ def _treasure(r: _Reader, spec: RoomSpec, value: Any) -> None:
     amount = str(r.text(data[kind], "an amount")) if kind != "item" else ""
     if amount and not re.fullmatch(r"\d+|\d+d\d+([+-]\d+)?", amount):
         r.wrong(data[kind], "an amount is a number or dice: 60, 2d6")
-    spec.treasure.append(TreasureSpec(
+    out.append(TreasureSpec(
         kind, str(data["item"]) if kind == "item" else "", amount,
         "hidden" in data and r.yes(data["hidden"], "hidden"), data.line,
         {k: str(data[k]) for k in ("value", "name") if k in data}))

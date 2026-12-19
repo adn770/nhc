@@ -36,6 +36,7 @@ from nhc.core.autosave import (
 )
 from nhc.core.ecs import World
 from nhc.core.events import (
+    FurnitureUsed,
     CreatureAttacked,
     CreatureDied,
     CustomActionEvent,
@@ -80,6 +81,7 @@ from nhc.entities.components import (
 )
 from nhc.core.actions._hex_movement import MoveHexAction
 from nhc.entities.registry import EntityRegistry
+from nhc.dungeon.settle import settle
 from nhc.sites._ground import lay_biome_ground
 from nhc.hexcrawl.coords import HexCoord
 from nhc.hexcrawl.generator import (
@@ -390,7 +392,7 @@ class Game:
         self.won = False
         self.turn = 0
         self.player_id: int = -1
-        self.level: Level | None = None
+        self._level: Level | None = None
         self.renderer = client
         self._seen_creatures: set[int] = set()
         self._knowledge = None  # ItemKnowledge, set in initialize()
@@ -1549,6 +1551,11 @@ class Game:
         regenerated site level. Looted items and killed creatures
         are filtered inside the populator; this method only touches
         map tiles."""
+        searched = {tuple(at) for at in mutations.get("searched") or []}
+        for decor in level.decor if searched else ():
+            if (decor.x, decor.y) in searched:
+                decor.used = True
+
         doors = mutations.get("doors") or {}
         for coord_str, state in doors.items():
             try:
@@ -3004,6 +3011,11 @@ class Game:
             "looted", [pos.x, pos.y],
         )
 
+    def _on_furniture_used(self, event: FurnitureUsed) -> None:
+        """Record what was searched, so that it stays empty when the
+        site is built again."""
+        self._append_site_mutation("searched", [event.x, event.y])
+
     def _on_site_creature_died(self, event: CreatureDied) -> None:
         """Record the id of a creature that died inside a site so the
         populator skips it on re-entry.
@@ -3472,6 +3484,17 @@ class Game:
         ))
         if self.level.metadata.ambient:
             self.renderer.add_message(self.level.metadata.ambient)
+
+    @property
+    def level(self) -> "Level | None":
+        """The level in play. Its furniture turns solid on the way in."""
+        return getattr(self, "_level", None)
+
+    @level.setter
+    def level(self, level: "Level | None") -> None:
+        if isinstance(level, Level):
+            settle(level)
+        self._level = level
 
     async def generate_intro_narration(self) -> None:
         """Generate the LLM intro narration for typed mode.
@@ -4709,6 +4732,7 @@ class Game:
         so this method is expected to run once per Game.
         """
         self.event_bus.subscribe(MessageEvent, self._on_message)
+        self.event_bus.subscribe(FurnitureUsed, self._on_furniture_used)
         self.event_bus.subscribe(GameWon, self._on_game_won)
         self.event_bus.subscribe(CreatureDied, self._on_creature_died)
         self.event_bus.subscribe(LevelEntered, self._on_level_entered)
@@ -5102,7 +5126,7 @@ class Game:
             for x in range(self.level.width):
                 tile = self.level.tile_at(x, y)
                 if (tile and tile.terrain == Terrain.FLOOR
-                        and not tile.feature
+                        and tile.walkable and not tile.feature
                         and tile.surface_type != SurfaceType.CORRIDOR):
                     floors.append((x, y))
         if not floors:

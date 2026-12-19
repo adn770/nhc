@@ -236,6 +236,9 @@ morale:
 
 # ── Movement & Exploration ────────────────────────────────────────────
 explore:
+  furniture_blocks: "Te cierra el paso: {thing}."
+  furniture_empty: "Rebuscas, pero no hay nada útil: {thing}."
+  furniture_found: "{thing}: encuentras {items}."
   open_door: "{actor} abre una puerta."
   you_open_door: "Abres una puerta."
   close_door: "{actor} cierra una puerta."

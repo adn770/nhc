@@ -722,6 +722,7 @@ class Tile:
     surface_type: SurfaceType = SurfaceType.NONE
     door_style: str = ""  # what the door is made of, for maps that draw
                           # doors: "iron", "stone"... (see DOOR_STYLES)
+    blocked: bool = False  # furniture stands here (``settle.py``)
 
     @classmethod
     def empty(cls) -> Tile:
@@ -738,6 +739,9 @@ class Tile:
     @property
     def walkable(self) -> bool:
         if self.feature == "door_secret":
+            return False
+        # (slots of older saves lack the field)
+        if getattr(self, "blocked", False):
             return False
         return self.terrain in (Terrain.FLOOR, Terrain.WATER, Terrain.GRASS)
 
@@ -795,7 +799,8 @@ class Decor:
     """A thing placed on a level for the eye.
 
     ``thing`` is an id of the registry (``nhc/rendering/things.py``).
-    Decor is scenery: it neither blocks nor does anything in play.
+    Decor is scenery until its level comes into play, when the solid
+    things start to block (``settle.py``). A bump then uses them.
     """
     thing: str
     x: int
@@ -806,6 +811,11 @@ class Decor:
     dy: float = 0.0
     long: int = 1           # squares along its front, and from front
     deep: int = 1           # to back, about the same centre
+    look: str = ""          # what an author says of it
+    # What an author put in it: item id, and dice for how much gold.
+    holds: tuple[tuple[str, str], ...] = ()
+    used: bool = False      # searched, or drunk from
+    secret: bool = False    # the author hides it from the players
 
 
 @dataclass
@@ -968,6 +978,7 @@ class Level(FillsDefaults):
     ] = field(default_factory=dict)
     # Scenery placed by site assemblers and authored places.
     decor: list[Decor] = field(default_factory=list)
+    settled: bool = False   # its solid things block
     # Stairs of this level → the square they lead to on the next one.
     # Authored dungeons may have several between the same two levels;
     # empty leaves it to the first matching stairs found.

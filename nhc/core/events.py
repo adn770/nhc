@@ -41,6 +41,14 @@ class ItemPickedUp(Event):
 
 
 @dataclass
+class FurnitureUsed(Event):
+    """Searched or drunk from; ``x, y`` is the thing's own square."""
+    entity: int = 0
+    x: int = 0
+    y: int = 0
+
+
+@dataclass
 class DoorOpened(Event):
     entity: int = 0
     x: int = 0

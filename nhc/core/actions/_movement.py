@@ -539,6 +539,16 @@ class BumpAction(Action):
                         dx=self.dx, dy=self.dy,
                     )
 
+        # Furniture: use it, or find it in the way.
+        ahead = level.tile_at(nx, ny)
+        if (not door_blocks and getattr(ahead, "blocked", False)
+                and world.has_component(self.actor, "Player")):
+            from nhc.dungeon.edges import edge_blocks_movement
+            if not (level.interior_edges and edge_blocks_movement(
+                    level, (pos.x, pos.y), (nx, ny))):
+                from nhc.core.actions._furniture import FurnitureAction
+                return FurnitureAction(actor=self.actor, x=nx, y=ny)
+
         # Otherwise: move (handles doors internally)
         return MoveAction(actor=self.actor, dx=self.dx, dy=self.dy,
                           edge_doors=self.edge_doors)

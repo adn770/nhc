@@ -238,6 +238,9 @@ morale:
 
 # ── Movement & Exploration ────────────────────────────────────────────
 explore:
+  furniture_blocks: "In the way: {thing}."
+  furniture_empty: "Nothing of use here: {thing}."
+  furniture_found: "{thing}: you find {items}."
   open_door: "{actor} opens a door."
   you_open_door: "You open a door."
   close_door: "{actor} closes a door."

@@ -585,6 +585,15 @@ def describe_tile(
                 if d:
                     parts.append(d.short or d.name)
 
+    # Furniture
+    from nhc.core.actions._furniture import furniture_name
+    from nhc.dungeon.settle import furniture_at
+    decor = furniture_at(level, x, y)
+    if decor is not None and not decor.secret:
+        parts.append(furniture_name(decor))
+        if decor.look:
+            parts.append(decor.look)
+
     # Tile feature
     if tile.feature and tile.feature != "door_secret":
         fname = t(f"feature.{tile.feature}")

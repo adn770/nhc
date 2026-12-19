@@ -146,3 +146,41 @@ def test_a_fountain_is_frozen_where_it_stood():
     assert "2 squares each way" in wrong(
         "place: t\nplan: '1.FFF.'\n"
         "marks: {F: {thing: fountain, join: yes}}")
+
+
+def test_things_can_be_told_of_and_hold_treasure():
+    level = build("""
+place: t
+plan: |
+  .....
+  ..1.D
+  .....
+marks: {D: {thing: desk, look: {ca: Papers.}, holds: potion_healing}}
+rooms:
+  1:
+    things:
+      - {thing: chest at west wall, look: Té un pany nou., holds: [{silver: 120}, rope]}
+      - table
+""").level
+    kept = {d.thing: d for d in level.decor}
+    assert kept["chest"].look == "Té un pany nou."
+    assert kept["chest"].holds == (("gold", "12d1"), ("rope", ""))
+    assert kept["desk"].holds == (("potion_healing", ""),)
+    assert kept["desk"].look == "Papers." and not kept["table"].look
+
+
+def test_nobody_is_put_on_top_of_the_furniture():
+    for seed in range(6):
+        level = build(f"""
+place: t
+seed: {seed}
+plan: |
+  .....
+  ..1..
+  .....
+  .....
+rooms: {{1: {{things: [table at 2:3 long 2, crate x3], creatures: [skeleton x6]}}}}
+""").level
+        from nhc.dungeon.placing import covered
+        under = {s for d in level.decor for s in covered(d)}
+        assert not under & {(e.x, e.y) for e in level.entities}

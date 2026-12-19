@@ -1,8 +1,8 @@
 """Scenery for the small sites: trees, rocks and the like, as decor.
 
 Every function draws from an rng of its own, seeded by the site's id,
-so that adding scenery never moves what a caller's rng decides. Decor
-neither blocks nor does anything in play.
+so that adding scenery never moves what a caller's rng decides. What is
+solid among it blocks in play, but never closes a way (``settle.py``).
 """
 
 from __future__ import annotations

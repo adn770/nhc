@@ -3,8 +3,8 @@
 The phrases are those of :mod:`nhc.dungeon.placing`, the ones an
 authored place uses. Random floors call :func:`furnish_level` after
 everything else is placed; an authored room asks for a dressing by
-name. Furniture is decor: it neither blocks nor does anything in play,
-and it draws from an rng of its own, so a seed still gives the same
+name. Furniture is decor, solid once its level comes into play (see
+``settle.py``), and it draws from an rng of its own, so a seed still gives the same
 floor.
 """
 
