@@ -181,6 +181,19 @@ pub(crate) fn draw_opening(
             painter.stroke_path(
                 &seam, &Paint::solid(INK), &Stroke { width: 1.6, ..Stroke::default() });
         }
+        CutStyle::Window => {
+            // The sill on both faces, and the pane between them.
+            let face = (wall_width / 2.0 - 0.6).max(2.0);
+            let half = clear / 2.0;
+            for across in [-face, face] {
+                line(painter, f.at(-half, across), f.at(half, across), 1.1);
+            }
+            line(painter, f.at(-half, 0.0), f.at(half, 0.0), 1.1);
+            for side in [-1.0, 1.0] {
+                line(painter, f.at(side * half, -face - 0.5),
+                     f.at(side * half, face + 0.5), 1.6);
+            }
+        }
         CutStyle::ForceField => {
             let n = (clear / 4.0).round().max(3.0) as i32;
             for i in 0..n {
@@ -453,12 +466,7 @@ pub(crate) fn draw(
             _ => 5.0,
         };
         let region = op.region_ref().unwrap_or("");
-        // Through a hull one sees what is outside, not its works.
-        let floor = if wm.treatment() == WallTreatment::Hull {
-            PAPER
-        } else {
-            floor_color(fir, region)
-        };
+        let floor = floor_color(fir, region);
         if cuts.is_empty() {
             continue;
         }
@@ -507,6 +515,7 @@ mod tests {
             CutStyle::DoorWoodOak, CutStyle::DoorIronBanded,
             CutStyle::DoorMagical, CutStyle::DoorBronze, CutStyle::DoorIris,
             CutStyle::DoorSliding, CutStyle::DoorBlast, CutStyle::ForceField,
+            CutStyle::Window,
         ] {
             assert!(calls(style) > 1, "{style:?}");
         }

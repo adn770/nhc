@@ -19,10 +19,10 @@ pub mod _fb {
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MIN_CUT_STYLE: u8 = 0;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-pub const ENUM_MAX_CUT_STYLE: u8 = 15;
+pub const ENUM_MAX_CUT_STYLE: u8 = 16;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_CUT_STYLE: [CutStyle; 16] = [
+pub const ENUM_VALUES_CUT_STYLE: [CutStyle; 17] = [
   CutStyle::None,
   CutStyle::WoodGate,
   CutStyle::PortcullisGate,
@@ -39,6 +39,7 @@ pub const ENUM_VALUES_CUT_STYLE: [CutStyle; 16] = [
   CutStyle::DoorSliding,
   CutStyle::DoorBlast,
   CutStyle::ForceField,
+  CutStyle::Window,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -62,9 +63,10 @@ impl CutStyle {
   pub const DoorSliding: Self = Self(13);
   pub const DoorBlast: Self = Self(14);
   pub const ForceField: Self = Self(15);
+  pub const Window: Self = Self(16);
 
   pub const ENUM_MIN: u8 = 0;
-  pub const ENUM_MAX: u8 = 15;
+  pub const ENUM_MAX: u8 = 16;
   pub const ENUM_VALUES: &'static [Self] = &[
     Self::None,
     Self::WoodGate,
@@ -82,6 +84,7 @@ impl CutStyle {
     Self::DoorSliding,
     Self::DoorBlast,
     Self::ForceField,
+    Self::Window,
   ];
   /// Returns the variant's name or "" if unknown.
   pub fn variant_name(self) -> Option<&'static str> {
@@ -102,6 +105,7 @@ impl CutStyle {
       Self::DoorSliding => Some("DoorSliding"),
       Self::DoorBlast => Some("DoorBlast"),
       Self::ForceField => Some("ForceField"),
+      Self::Window => Some("Window"),
       _ => None,
     }
   }

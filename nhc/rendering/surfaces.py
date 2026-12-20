@@ -129,6 +129,10 @@ WALLS: dict[str, Callable[[int], Any]] = {
     "iron": lambda seed: m.wall_material_iron(seed=seed),
     "bulkhead": lambda seed: m.wall_material_deck(WallTreatment.Bulkhead),
     "hull": lambda seed: m.wall_material_deck(WallTreatment.Hull),
+    "partition": lambda seed: m.wall_material_partition(
+        family=MaterialFamily.Wood, style=m.WOOD_OAK, seed=seed),
+    "stone-partition": lambda seed: m.wall_material_partition(
+        family=MaterialFamily.Stone, style=m.STONE_ASHLAR, seed=seed),
 }
 
 # What runs along a line (``Level.runs``).

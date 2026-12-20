@@ -1,4 +1,4 @@
-"""Decks: a hull, and rooms of any shape inside it.
+"""Decks: an outer wall, and rooms of any shape inside it.
 
 ``indoors.py`` lays floors whose walls run along the squares. Here the
 walls are curves, drawn as they are, and the squares only follow them:
@@ -9,6 +9,9 @@ Rooms are laid in the order they are written, and each keeps off the
 ones before, so that neighbours share a wall. What no room takes is the
 ``bulk`` of the ship. Rooms ``outside`` are the rock or whatever is
 about the hull.
+
+A hull of stone, brick or wood makes a house of the same freedom: a round
+tower with round rooms, a chapel with an apse.
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ from dataclasses import dataclass, field
 
 from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.polygon import orient
-from shapely.ops import linemerge, polylabel, unary_union
+from shapely.ops import linemerge, polylabel, substring, unary_union
 from shapely.prepared import prep
 from shapely import affinity
 
@@ -41,6 +44,7 @@ Square = tuple[int, int]
 RUNS = ("pipe", "cable", "duct", "stripe", "track")
 DOOR = "sliding"            # what a way is if it does not say
 OUT = "out"
+WINDOW = "window"
 _SPECK = 0.3                # squares of area: scraps of a cut, let go
 
 
@@ -60,6 +64,8 @@ class DeckSpec:
     hull: object                            # polygon, in squares
     bulk: str = "machinery"
     skin: float = 0.5                       # from the hull to its rooms
+    walls: str = "hull"
+    buried: bool = True
     shapes: dict[str, object] = field(default_factory=dict)
     outside: set[str] = field(default_factory=set)
     numbers: dict[str, tuple[float, float]] = field(default_factory=dict)
@@ -87,6 +93,8 @@ def parse_deck_way(text: str) -> DeckWay:
             'a way joins two rooms: "1-2", "1-2 iris at 12:7", '
             '"3-out open wide 2"')
     style = match[3] or DOOR
+    if style == WINDOW and match[2] != OUT:
+        raise ValueError('a window looks out: "4-out window wide 5"')
     known = (*DOOR_STYLES, "open", "secret")
     if style not in known:
         raise ValueError(f'no door is called "{style}"'
@@ -121,7 +129,7 @@ def build_deck(
     hull = _shift(deck.hull, margin)
     if hull.geom_type != "Polygon":
         raise PlacingError("the hull is in several pieces")
-    inside = hull.buffer(-deck.skin)
+    inside = hull.buffer(-deck.skin) if deck.skin else hull
     shapes: dict[str, Polygon] = {}
     taken = Polygon()
     for number, shape in deck.shapes.items():
@@ -156,7 +164,8 @@ def build_deck(
         rooms.append(Room(
             number, rect, VectorShape(squares, orient(shape), cuts[number])))
     level.rooms = rooms
-    level.hull = Hull(orient(hull), deck.bulk, hull_cuts)
+    level.hull = Hull(
+        orient(hull), deck.bulk, deck.walls, deck.buried, hull_cuts)
     level.runs = [
         Run(r.kind, [(x + margin, y + margin) for x, y in r.points], r.width)
         for r in deck.runs]
@@ -234,6 +243,8 @@ def _open(way: DeckWay, shapes, outside, hull, cuts, hull_cuts,
                     f"rooms {way.room} and {way.to} share no wall")
         near = at or shapes[a]
         _, spot = _nearest(near, line)
+        if way.style == WINDOW:
+            return _glaze(way, _pieces(line), spot, shapes, hull, hull_cuts)
         cut, middle = _chord(_pieces(line), spot, way)
         inner, _ = _nearest(shapes[a], middle)
         throat = LineString([
@@ -263,6 +274,26 @@ def _open(way: DeckWay, shapes, outside, hull, cuts, hull_cuts,
     cut, middle = _chord(pieces, spot, way)
     cuts[a].append((*cut, style))
     return middle
+
+
+def _glaze(way: DeckWay, pieces, spot: Point, shapes, hull,
+           hull_cuts) -> Point:
+    """Panes side by side along the hull, and the room up to them."""
+    piece = min(pieces, key=lambda p: p.distance(spot))
+    wide = min(way.wide, piece.length)
+    s = min(max(piece.project(spot), wide / 2), piece.length - wide / 2)
+    panes = max(1, round(wide / 1.4))
+    ends = [piece.interpolate(s - wide / 2 + wide * i / panes)
+            for i in range(panes + 1)]
+    for a, b in zip(ends, ends[1:]):
+        hull_cuts.append((a.x, a.y, b.x, b.y, WINDOW))
+    others = unary_union([n for k, n in shapes.items() if k != way.room])
+    gap = shapes[way.room].distance(piece.interpolate(s)) + 0.1
+    reach = substring(piece, s - wide / 2, s + wide / 2).buffer(
+        gap, cap_style="flat").intersection(hull).difference(others)
+    shapes[way.room] = _whole(
+        unary_union([shapes[way.room], reach]), way.room, "in the hull")
+    return piece.interpolate(s)
 
 
 def _nearest(a, b) -> tuple[Point, Point]:
@@ -336,6 +367,8 @@ def _walk_through(level: Level, way: DeckWay, place: Point,
     if not found:
         return
     _, a, b, side = found[0]
+    if way.style == WINDOW:
+        return
     if way.style != "open":
         tile = level.tile_at(*a)
         tile.feature = ("door_secret" if way.style == "secret"

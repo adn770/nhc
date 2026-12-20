@@ -151,7 +151,9 @@ def build_render_context(
     # pure rename of conditions.
     shadows_enabled = (
         not is_building and getattr(level, "hull", None) is None)
-    hatching_enabled = not is_building and not is_surface
+    hull = getattr(level, "hull", None)
+    hatching_enabled = (not is_building and not is_surface
+                        and (hull is None or hull.buried))
     atmospherics_enabled = True
     macabre_detail = not is_building
 

@@ -6,7 +6,9 @@ import pickle
 
 import pytest
 
-from nhc.core.actions._teleport import maybe_teleport_player
+from nhc.core.actions._teleport import (
+    maybe_teleport_player, pad_to_another_level,
+)
 from nhc.core.autosave import _build_payload, _restore_payload
 from nhc.core.events import LevelEntered
 from nhc.core.game import Game
@@ -311,3 +313,32 @@ def test_a_deck_survives_a_save(ship, tmp_path):
     assert kept.hull.polygon.equals(ship.level.hull.polygon)
     assert [c for r in kept.rooms for c in r.shape.cuts] == [
         c for r in ship.level.rooms for c in r.shape.cuts]
+
+
+def test_a_pad_can_lead_to_another_level(tmp_path):
+    i18n_init("ca")
+    EntityRegistry.discover_all()
+    path = tmp_path / "nau.yaml"
+    path.write_text("""
+place: nau
+levels:
+  dalt:
+    deck: {hull: circle 14 at 9:9}
+    stairs: {"<": hatch on 12:9}
+    rooms: {1: {shape: circle 12 at 9:9, things: [{thing: teleporter on 6:9, tag: A}]}}
+  baix:
+    deck: {hull: circle 14 at 9:9}
+    rooms: {2: {shape: circle 12 at 9:9, things: [{thing: teleporter on 10:12, tag: A}]}}
+""", encoding="utf-8")
+    g = Game(client=_Client(), backend=None, style="classic",
+             save_dir=tmp_path, seed=5)
+    g.initialize(place_path=path)
+    ((pad, depth),) = g.level.teleporter_depths.items()
+    there = g.level.stair_targets[pad]
+    assert pad_to_another_level(g.world, g.level, g.player_id) is None
+    _stand(g, pad)
+    assert pad_to_another_level(g.world, g.level, g.player_id) == depth
+    g._on_level_entered(LevelEntered(depth=depth))
+    assert g.level.id == "nau.baix" and _player(g) == there
+    i18n_init("en")
+

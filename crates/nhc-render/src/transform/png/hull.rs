@@ -89,6 +89,24 @@ fn rungs(path: &PathOps, pitch: f32, half: f32, slant: f32) -> PathOps {
     out
 }
 
+/// A plate across each end of the lines.
+fn ends(path: &PathOps, half: f32) -> PathOps {
+    let mut out = PathOps::new();
+    for line in lines(path) {
+        let n = line.len();
+        if n < 2 {
+            continue;
+        }
+        for (at, to) in [(line[0], line[1]), (line[n - 1], line[n - 2])] {
+            let len = dist(at, to).max(1e-4);
+            let u = Vec2::new((to.x - at.x) / len, (to.y - at.y) / len);
+            out.move_to(off(at, u, 0.0, -half));
+            out.line_to(off(at, u, 0.0, half));
+        }
+    }
+    out
+}
+
 /// The path moved aside.
 fn aside(path: &PathOps, by: f32) -> PathOps {
     let mut out = PathOps::new();
@@ -130,6 +148,7 @@ pub(super) fn draw(
             stroke(painter, path, light, w - 2.4, butt);
             // Collars, where its lengths are joined.
             stroke(painter, &rungs(path, CELL * 1.5, w / 2.0 + 1.6, 0.0), DARK, 3.0, butt);
+            stroke(painter, &ends(path, w / 2.0 + 1.6), DARK, 3.0, butt);
         }
         WallTreatment::Cable => {
             let w = wide(0.2);
@@ -143,6 +162,7 @@ pub(super) fn draw(
             stroke(painter, path, DARK, w, butt);
             stroke(painter, path, light, w - 2.4, butt);
             stroke(painter, &rungs(path, CELL * 0.3, w / 2.0 - 1.2, 0.0), DARK, 0.7, butt);
+            stroke(painter, &ends(path, w / 2.0), DARK, 2.0, butt);
         }
         WallTreatment::Stripe => {
             let w = wide(0.25);
@@ -203,6 +223,14 @@ mod tests {
         assert_eq!((found[0].0.x, found[0].0.y), (16.0, 0.0));
         assert_eq!((found[4].0.x, found[4].0.y), (96.0, 48.0));
         assert_eq!((found[4].1.x, found[4].1.y), (0.0, 1.0));
+    }
+
+    #[test]
+    fn pipes_are_closed_at_both_ends() {
+        let plates = lines(&ends(&bend(), 4.0));
+        assert_eq!(plates.len(), 2);
+        assert_eq!((plates[0][0].x, plates[0][0].y.abs()), (0.0, 4.0));
+        assert_eq!((plates[1][0].y, (plates[1][0].x - 96.0).abs()), (64.0, 4.0));
     }
 
     #[test]

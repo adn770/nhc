@@ -475,7 +475,8 @@ def _geometry(r: _Reader, value: Any, what: str):
 
 def _deck(r: _Reader, spec: LevelSpec, data: Map) -> None:
     """``deck: {hull, bulk, skin}``, with ``ways`` and ``runs``."""
-    said = r.keys(data["deck"], ("hull", "bulk", "skin"), "a deck")
+    said = r.keys(data["deck"], ("hull", "walls", "bulk", "skin", "buried"),
+                  "a deck")
     if "hull" not in said:
         r.wrong(data["deck"], 'a deck has a hull: "hull: ellipse 40x24 at '
                 '20:12"')
@@ -488,6 +489,14 @@ def _deck(r: _Reader, spec: LevelSpec, data: Map) -> None:
                 "beyond it, to the north or the west")
     spec.deck = DeckSpec(hull)
     spec.litter = "none"
+    if "walls" in said:
+        spec.deck.walls = r.one_of(said["walls"], WALLS, "wall") or "hull"
+    if spec.deck.walls != "hull":
+        # A house: its rooms reach its walls, and it stands in the open.
+        spec.deck.bulk, spec.deck.skin = "plain", 0.0
+        spec.deck.buried = False
+    if "buried" in said:
+        spec.deck.buried = r.yes(said["buried"], "buried")
     if "bulk" in said:
         spec.deck.bulk = r.one_of(said["bulk"], FLOORS, "floor") or "plain"
     if "skin" in said:

@@ -421,6 +421,7 @@ DOOR_STYLES: dict[str, int] = {
     "sliding": CutStyle.DoorSliding,
     "blast": CutStyle.DoorBlast,
     "force-field": CutStyle.ForceField,
+    "window": CutStyle.Window,
 }
 
 
@@ -710,13 +711,18 @@ def cuts_for_building_doors(
     # The doors of a building stand on its own squares: the entrance on
     # the outer ring, looking out, and the inner ones against a
     # partition, which leaves a gap for them.
+    openings = []
     for x, y in sorted(floor):
         tile = level.tile_at(x, y)
         if tile is None or tile.feature not in _DOOR_FEATURES:
             continue
         delta = _SIDE_DELTA.get(getattr(tile, "door_side", ""))
-        if delta is None:
-            continue
+        if delta is not None:
+            openings.append((x, y, delta, _cut_style_for_door(tile)))
+    openings += [
+        (x, y, _SIDE_DELTA[side], CutStyle.Window)
+        for x, y, side in getattr(level, "windows", None) or []]
+    for x, y, delta, style in openings:
         # The edge of the square on that side, as two corners.
         left, top = x + (delta[0] > 0), y + (delta[1] > 0)
         upright = delta[0] != 0
@@ -724,7 +730,7 @@ def cuts_for_building_doors(
         cut.start = _vec2(left * CELL, top * CELL)
         cut.end = _vec2(
             (left + (not upright)) * CELL, (top + upright) * CELL)
-        cut.style = _cut_style_for_door(tile)
+        cut.style = style
         cuts.append(cut)
     return cuts
 

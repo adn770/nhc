@@ -184,6 +184,17 @@ def test_a_drawn_interior_of_one_room_keeps_its_number():
     assert [l.text for l in out.labels] == ["4"]
 
 
+def test_a_drawn_interior_has_windows():
+    text = INN.replace("ways: [", "ways: [2-north window, 2-east window at 9:3, ")
+    out = build(text)
+    assert [(x - MARGIN, y - MARGIN, side) for x, y, side
+            in out.level.windows] == [(7, 0, "north"), (8, 2, "east")]
+    assert out.exits == build(INN).exits, "nobody goes through them"
+    assert draw_level(out).svg != draw_level(build(INN)).svg
+    assert "a window looks out by a side" in wrong(
+        INN.replace("[1-2", "[1-2 window"))
+
+
 def test_what_is_wrong_in_a_drawn_interior():
     assert "does not fill its footprint" in wrong(
         INN.replace("rect 9x7", "rect 9x8"))

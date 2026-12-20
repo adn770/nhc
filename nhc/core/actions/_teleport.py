@@ -50,5 +50,16 @@ def maybe_teleport_player(
     return True
 
 
+def pad_to_another_level(
+    world: "World", level: "Level", player_id: int,
+) -> int | None:
+    """Depth of the level that the pad under the player leads to."""
+    pos = world.get_component(player_id, "Position")
+    depths = getattr(level, "teleporter_depths", None)
+    if pos is None or not depths:
+        return None
+    return depths.get((pos.x, pos.y))
+
+
 def teleport_message() -> str:
     return t("teleporter.step")

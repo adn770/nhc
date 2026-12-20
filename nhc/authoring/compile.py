@@ -85,6 +85,8 @@ class CompiledLevel:
     # The building around an indoor floor, or the place outdoors.
     site: Site | None = None
     problems: list[Problem] = field(default_factory=list)
+    # What has a letter beside it on the map.
+    tagged: list[tuple[str, Decor]] = field(default_factory=list)
 
     def way_in(self) -> Square:
         """Where a party starts: inside the entrance of a building, at
@@ -169,8 +171,9 @@ def compile_level(
             room.tags.append("entry")
     tagged = _fill_rooms(place, out, problems, lang)
     _join_teleporters(level, tagged)
+    out.tagged = tagged
     if spec.deck:
-        _number_decks(level, spec)
+        _number_decks(level, spec, [_beside(d) for _, d in tagged])
     out.labels = [
         Label(p.id, p.label[0] + MARGIN + 0.5, p.label[1] + MARGIN + 0.5,
               spec.rooms[p.id].name if p.id in spec.rooms else Words())
@@ -179,9 +182,7 @@ def compile_level(
         out.labels = []         # a tower's floor is its one room
     # A letter goes beside its thing, to the upper right.
     out.labels += [
-        Label(tag, d.x + 0.5 + d.dx + d.size * 0.5 + 0.2,
-              d.y + 0.5 + d.dy - d.size * 0.5 - 0.1)
-        for tag, d in tagged]
+        Label(tag, *_beside(d)) for tag, d in tagged]
     return _checked(place, out, problems)
 
 
@@ -307,16 +308,27 @@ def _floor_of_a_ship(
         raise PlaceError(problems, place_.source) from e
     spec.plan = Plan([], rooms=rooms)
     _finish(level, spec, lang)
+    ship = spec.deck.walls == "hull"
     for room in level.rooms:
         said = spec.rooms.get(room.id, RoomSpec(room.id))
         rock = room.id in spec.deck.outside
         room.floor = said.floor or (
-            "plain" if rock else spec.floor or "deck-plate")
-        room.walls = said.walls or ("plain" if rock else "bulkhead")
+            "plain" if rock else spec.floor or (
+                "deck-plate" if ship else "plain"))
+        room.walls = said.walls or (
+            "plain" if rock else spec.walls or (
+                "bulkhead" if ship else "partition"))
     return spec
 
 
-def _number_decks(level: Level, spec: LevelSpec) -> None:
+def _beside(d: Decor) -> tuple[float, float]:
+    """The place of a thing's letter: above it, to the right."""
+    return (d.x + 0.5 + d.dx + d.size * 0.5 + 0.2,
+            d.y + 0.5 + d.dy - d.size * 0.5 - 0.1)
+
+
+def _number_decks(level: Level, spec: LevelSpec,
+                  letters: list[tuple[float, float]]) -> None:
     """Write the number of each room where it covers nothing.
 
     Away from the walls and from what stands there, though no farther
@@ -332,6 +344,7 @@ def _number_decks(level: Level, spec: LevelSpec) -> None:
              max(d.long, d.deep) * d.size / 2)
             for d in level.decor if (d.x, d.y) in planned_squares(planned)
             and not (THINGS[d.thing].flat and d.thing not in TELEPORTERS)]
+        things += [(x, y, 0.6) for x, y in letters]
         things += [
             (x + 0.5 + look.dx, y + 0.5 + look.dy, look.size / 2)
             for (x, y), look in level.stair_looks.items()
@@ -353,6 +366,31 @@ def _number_decks(level: Level, spec: LevelSpec) -> None:
         planned.label = (x - MARGIN - 0.5, y - MARGIN - 0.5)
 
 
+def _pads(tagged: list[tuple[str, Decor]]) -> dict[str, list[Square]]:
+    """Where the teleporters of each letter are."""
+    out: dict[str, list[Square]] = {}
+    for tag, d in tagged:
+        if d.thing in TELEPORTERS:
+            out.setdefault(tag, []).append((d.x, d.y))
+    return out
+
+
+def _join_levels(levels: list[CompiledLevel]) -> None:
+    """Teleporters whose other end is on another level."""
+    ends: dict[str, list[tuple[Level, Square]]] = {}
+    for compiled in levels:
+        for tag, spots in _pads(compiled.tagged).items():
+            ends.setdefault(tag, []).extend(
+                (compiled.level, at) for at in spots)
+    for pair in ends.values():
+        if len(pair) != 2 or pair[0][0] is pair[1][0]:
+            continue
+        for (level, at), (other, there) in (pair, pair[::-1]):
+            level.tile_at(*at).feature = "teleporter_pad"
+            level.teleporter_depths[at] = other.depth
+            level.stair_targets[at] = there
+
+
 def planned_squares(planned: PlanRoom) -> set[Square]:
     return {_shift(s) for s in planned.squares}
 
@@ -361,11 +399,7 @@ def _join_teleporters(
     level: Level, tagged: list[tuple[str, Decor]],
 ) -> None:
     """Two on the same level take who steps on one to the other."""
-    ends: dict[str, list[Square]] = {}
-    for tag, d in tagged:
-        if d.thing in TELEPORTERS:
-            ends.setdefault(tag, []).append((d.x, d.y))
-    for spots in ends.values():
+    for spots in _pads(tagged).values():
         if len(spots) == 2:
             for a, b in (spots, spots[::-1]):
                 level.teleporter_pairs[a] = b
@@ -385,6 +419,7 @@ def compile_place(place: Place, lang: str = "ca") -> list[CompiledLevel]:
     # of one meet each other.
     walked = [c for c in levels if c.spec.outdoors is None]
     order = [c.spec.id for c in walked]
+    _join_levels(walked)
     for i, upper in enumerate(walked[:-1]):
         lower = walked[i + 1]
         down, up = upper.stairs[DOWN], lower.stairs[UP]

@@ -8,14 +8,16 @@ from __future__ import annotations
 from xml.sax.saxutils import escape
 
 import nhc_render
+from shapely.geometry import Polygon
 
 from nhc.dungeon.model import (
-    Decor, Level, Rect, Room, StairLook, Terrain, Tile,
+    Decor, Level, Rect, Room, Run, StairLook, Terrain, Tile, VectorShape,
 )
 from nhc.rendering._ir_helpers import CELL, PADDING
+from nhc.rendering._outline_helpers import DOOR_STYLES
 from nhc.rendering.emit.fixture import STAIR_STYLES
 from nhc.rendering.ir_emitter import build_floor_ir
-from nhc.rendering.surfaces import FLOORS, GROUNDS
+from nhc.rendering.surfaces import FLOORS, GROUNDS, RUNS, WALLS
 from nhc.rendering.things import GROUPS, THINGS
 
 COLUMNS = 10
@@ -38,6 +40,10 @@ def draw_sheet(lang: str = "ca", ink: bool = False) -> str:
         for g, names in GROUNDS.items()]))
     samples.append(("Floors", [
         (f, "") for f in FLOORS if f not in GROUNDS]))
+    samples.append(("Walls", [(w, "") for w in WALLS]))
+    samples.append(("Doors", [
+        (d, "") for d in (*DOOR_STYLES, "secret", "open")]))
+    samples.append(("What runs along a line", [(r, "") for r in RUNS]))
 
     texts: list[_Text] = []
     put: list[tuple[str, str, int, int]] = []
@@ -67,7 +73,8 @@ def draw_sheet(lang: str = "ca", ink: bool = False) -> str:
     for title, name, x, top in put:
         _sample(level, title, name, x, top)
     svg = nhc_render.ir_to_svg(
-        bytes(build_floor_ir(level, seed=1)), doors=False, ink=ink)
+        bytes(build_floor_ir(level, seed=1, reveal_secrets=True)),
+        doors=True, ink=ink)
     return svg.replace("</svg>", _writing(texts) + "</svg>")
 
 
@@ -82,6 +89,21 @@ def _sample(level: Level, title: str, name: str, x: int, y: int) -> None:
     top = y - (tall - 1) // 2
     # (a ladder is a thing and a kind of stairs)
     room = Room(id=f"{title}:{name}", rect=Rect(x, top, 3, tall), wear=())
+    if title == "Walls":
+        room.walls = name
+    elif title == "Doors":
+        # Two squares of floor with the door between them.
+        left = [(x, top), (x + 1.5, top), (x + 1.5, top + 1), (x, top + 1)]
+        gap = (x + 1.5, top, x + 1.5, top + 1,
+               "" if name == "open" else name)
+        room.rect = Rect(x, top, 2, 1)
+        room.shape = VectorShape({(x, top)}, Polygon(left), [gap])
+        level.rooms.append(Room(
+            id=f"{title}:{name}:2", rect=Rect(x + 2, top, 1, 1), wear=(),
+            shape=VectorShape({(x + 2, top)}, Polygon(
+                [(u + 1.5, v) for u, v in left]))))
+    elif title.startswith("What runs"):
+        level.runs.append(Run(name, [(x, top + 0.5), (x + 3, top + 0.5)]))
     if title == "Floors" or title == "Ground" and name in GROUNDS:
         room.floor = name
     ground = (TERRAINS.get(name, Terrain.FLOOR) if title == "Ground"

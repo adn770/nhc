@@ -18,5 +18,6 @@ export enum CutStyle {
   DoorIris = 12,
   DoorSliding = 13,
   DoorBlast = 14,
-  ForceField = 15
+  ForceField = 15,
+  Window = 16
 }

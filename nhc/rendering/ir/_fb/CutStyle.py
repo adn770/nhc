@@ -19,3 +19,4 @@ class CutStyle(object):
     DoorSliding = 13
     DoorBlast = 14
     ForceField = 15
+    Window = 16

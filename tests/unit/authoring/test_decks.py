@@ -6,7 +6,9 @@ import math
 
 import pytest
 
-from nhc.authoring import PlaceError, compile_level, parse_place
+from nhc.authoring import (
+    PlaceError, compile_level, compile_place, parse_place,
+)
 from nhc.authoring.compile import MARGIN
 from nhc.authoring.draw import draw_level
 from nhc.authoring.shapes import parse_path, parse_shapes
@@ -61,6 +63,8 @@ def wrong(text: str) -> str:
     ("polygon 0:0 4:0 0:4", 8),
     ("tube 2 through 0:0 6:0 6:6", 24 - 1 + math.pi / 4 + math.pi),
     ("rect 2x2 at 2:2 mirrored 5", 8),
+    ("rect 2x2 at 2:2 flipped 5", 8),
+    ("star 4 8 4 at 5:5", 8 * 4 * 2 * math.sin(math.pi / 4) / 2),
 ])
 def test_the_area_of_a_shape(text, area):
     assert parse_shapes([text]).area == pytest.approx(area, rel=0.02)
@@ -273,3 +277,68 @@ def test_rings_and_exact_places_in_words():
     assert (phrase.where, phrase.arg, phrase.turn) == ("on", "3.5,2", 45)
     with pytest.raises(PlacingError):
         parse_phrase("console x2 on 3:2")
+
+
+CHAPEL = """
+place: capella
+deck: {hull: [rect 12x7 at 8:6, wedge 7 at 14:6 from 0 to 180], walls: stone}
+floor: flagstone
+rooms:
+  1: {name: La nau, shape: rect 12x7 at 8:6, things: [bench x4 in rows 2x2]}
+  2: {name: L'absis, shape: wedge 7 at 14:6 from 0 to 180, things: [altar at centre]}
+ways: [1-2 archway wide 2, 1-out oak at 2:6, 1-out window wide 3 at 8:2.5,
+       2-out window wide 4 at 17.5:6]
+"""
+
+
+def test_a_hull_of_stone_is_a_house():
+    out = build(CHAPEL)
+    level = out.level
+    assert (level.hull.walls, level.hull.buried) == ("stone", False)
+    one, two = level.rooms
+    assert (one.walls, one.floor) == ("partition", "flagstone")
+    covered = one.shape.polygon.area + two.shape.polygon.area
+    assert covered == pytest.approx(level.hull.polygon.area, rel=0.01)
+    drawn = draw_level(out).svg
+    buried = build(CHAPEL.replace("walls: stone", "walls: stone, buried: yes"))
+    assert len(draw_level(buried).svg) > len(drawn), "with rock about it"
+
+
+def test_windows_are_panes_along_the_wall_and_no_way_through():
+    out = build(CHAPEL)
+    panes = [c for c in out.level.hull.cuts if c[4] == "window"]
+    assert len(panes) == 2 + 3
+    for x0, y0, x1, y1, _ in panes:
+        assert 1.2 < math.dist((x0, y0), (x1, y1)) < 1.6
+    assert out.exits["2"] == ["1"] and set(out.exits["1"]) == {"2", ""}
+    assert "a window looks out" in wrong(
+        CHAPEL.replace("1-2 archway wide 2", "1-2 window"))
+
+
+def test_teleporters_can_lead_to_another_level():
+    place = parse_place("""
+place: torre
+levels:
+  dalt:
+    deck: {hull: circle 12 at 8:8}
+    stairs: {">": hatch on 8:8}
+    rooms: {1: {shape: circle 10 at 8:8, things: [{thing: teleporter on 5:8, tag: A}]}}
+  baix:
+    deck: {hull: circle 16 at 9:9}
+    stairs: {"<": hatch on 9:9}
+    rooms: {2: {shape: circle 14 at 9:9, things: [{thing: teleporter on 13:9, tag: A}]}}
+""")
+    top, low = (c.level for c in compile_place(place))
+    ((a, depth),) = top.teleporter_depths.items()
+    ((b, back),) = low.teleporter_depths.items()
+    assert (depth, back) == (low.depth, top.depth)
+    assert (top.stair_targets[a], low.stair_targets[b]) == (b, a)
+    assert not top.teleporter_pairs
+
+
+def test_a_number_keeps_off_the_letters():
+    out = build(SHIP.replace("teleporter on 23:14", "teleporter on 25.6:11.8 size 2"))
+    where = {l.text: (l.x, l.y) for l in out.labels if l.text == "3"}
+    for letter in (l for l in out.labels if l.text == "A"):
+        assert math.dist(where["3"], (letter.x, letter.y)) > 1
+

@@ -62,20 +62,25 @@ class Way:
     room: str
     to: str
     at: tuple[int, int] | None = None
+    window: bool = False
 
 
-_WAY = re.compile(r"^(\d+)\s*-\s*(\d+|[a-z]+)(?:\s+at\s+(\d+):(\d+))?$")
+_WAY = re.compile(
+    r"^(\d+)\s*-\s*(\d+|[a-z]+)(\s+window)?(?:\s+at\s+(\d+):(\d+))?$")
 
 
 def parse_way(text: str) -> Way:
-    """``1-2``, ``1-south`` or ``1-2 at 5:3``."""
+    """``1-2``, ``1-south``, ``1-2 at 5:3`` or ``1-north window``."""
     match = _WAY.match(text.strip())
     if match is None or not (match[2].isdigit() or match[2] in SIDES):
         raise ValueError(
             'a way joins two rooms, like "1-2", or leaves one by a side, '
             'like "1-south"; "at 5:3" says where')
+    if match[3] and match[2].isdigit():
+        raise ValueError('a window looks out by a side: "1-north window"')
     return Way(match[1], match[2],
-               (int(match[3]), int(match[4])) if match[3] else None)
+               (int(match[4]), int(match[5])) if match[4] else None,
+               bool(match[3]))
 
 
 def parse_interior(text: str) -> dict[str, set[tuple[int, int]]]:
@@ -92,6 +97,16 @@ def parse_interior(text: str) -> dict[str, set[tuple[int, int]]]:
                     '10, "b" for 11...')
             rooms.setdefault(str(int(char, 36)), set()).add((x, y))
     return rooms
+
+
+def _windows(spec, margin: int) -> list[tuple[int, int, str]]:
+    rooms = {
+        number: {(x + margin, y + margin) for x, y in own}
+        for number, own in spec.drawn.items()}
+    owner = {s: number for number, own in rooms.items() for s in own}
+    panes = [_drawn_door(way, rooms, owner, margin)
+             for way in spec.ways if way.window]
+    return [(p.x, p.y, p.side) for p in panes]
 
 
 def _drawn_plan(spec, squares, margin: int) -> LayoutPlan:
@@ -116,7 +131,8 @@ def _drawn_plan(spec, squares, margin: int) -> LayoutPlan:
             if near in owner and owner[near] != owner[x, y]:
                 plan.interior_edges.add(edge_between(near, (x, y)))
     for way in spec.ways:
-        plan.doors.append(_drawn_door(way, rooms, owner, margin))
+        if not way.window:
+            plan.doors.append(_drawn_door(way, rooms, owner, margin))
     return plan
 
 
@@ -168,6 +184,7 @@ def build_indoors(
     if spec.drawn:
         plan = _drawn_plan(spec, squares, margin)
         apply_plan(level, plan)
+        level.windows = _windows(spec, margin)
         for door in plan.doors:
             level.tile_at(*door.xy).door_style = "oak"
         building.interior_wall_material = "wood"

@@ -101,6 +101,8 @@ enum CutStyle : ubyte {
   DoorSliding    = 13,
   DoorBlast      = 14,
   ForceField     = 15,
+  // Glass in the thickness of the wall: seen through, not walked through.
+  Window         = 16,
 }
 
 table Cut {

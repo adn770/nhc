@@ -305,7 +305,7 @@ interior: |
   111111333
   111111333
   111111333
-ways: [1-2, 1-3 at 6:4, 1-south, 3-east]
+ways: [1-2, 1-3 at 6:4, 1-south, 3-east, 2-north window]
 ```
 
 ### 4.7 Decks
@@ -330,17 +330,19 @@ ways: [1-2 iris, 1-a sliding, a-3 open wide 2 at 48:26, 2-out secret]
 runs: [pipe 0.5 curved through 10:12 16:9 24:8]
 ```
 
-**Shapes** are `circle`, `ellipse`, `rect`, `hexagon`, `octagon`, `ring`, `wedge`, `polygon`, `blob` and
-`tube`; `nhc/authoring/shapes.py` lists their measures. A list adds up, and `cut` takes away. `torn` is
-ragged as broken metal and `rough` uneven as rock; `turn`, `round`, `curved` and `mirrored` do what they
-say. Angles are those of a compass: 0 is north and 90 is east.
+**Shapes** are `circle`, `ellipse`, `rect`, `hexagon`, `octagon`, `star`, `ring`, `wedge`, `polygon`,
+`blob` and `tube`; `nhc/authoring/shapes.py` lists their measures. A list adds up, and
+`cut` takes away. `torn` is
+ragged as broken metal and `rough` uneven as rock; `turn`, `round`, `curved`, `mirrored` and `flipped`
+do what they say. Angles are those of a compass: 0 is north and 90 is east.
 
 **Rooms** are laid in the order of the file, and each keeps off the ones before it, so that neighbours
 share a wall. Their names are numbers, which are written on the map, or words, for halls without one.
 The number goes where it covers nothing, or at `number: X:Y`. Rooms `outside` are in the rock.
 
 **Ways** join two rooms, or one and what is `out`. They say the door (`iris`, `sliding`, `blast`,
-`force-field`, any other style, `secret`, or `open`), how `wide` it is, and near which point it goes;
+`force-field`, any other style, `secret`, or `open`),
+or a `window` to what is `out`, and how `wide` it is, and near which point it goes;
 left alone it is a sliding one, in the middle of the wall they share. The game gets a door on the nearest
 edge between their squares.
 
@@ -349,8 +351,16 @@ edge between their squares.
 **Things** can be placed `on X:Y` of the plan, `turned` any number of degrees, and `in ring D` about the
 middle of the room or another point: `cryo-pod x9 in ring 42 about 32:27 from 20 to 70 facing in`.
 
-**Teleporters** have a letter each two of them share, which is written beside them. On one level, who
-steps on one comes out of the other:
+**Houses.** With `walls: stone`, `brick`, `wood` or any other, the hull is that of a house: it stands in
+the open unless it is `buried`, its rooms reach its walls, and they have wooden partitions between them.
+So a chapel has its apse, and a tower its round rooms:
+
+```yaml
+deck: {hull: [rect 12x7 at 8:6, wedge 7 at 14:6 from 0 to 180], walls: stone}
+```
+
+**Teleporters** have a letter each two of them share, which is written beside them. Who steps on one
+comes out of the other, on the same level or on another:
 
 ```yaml
 things: [{thing: teleporter on 10:7, tag: A}]
@@ -528,7 +538,7 @@ python -m nhc.authoring freeze dungeon|crypt|cave --seed N [-o FILE]
 | Walls that open, things and surfaces, ink and labels | done |
 | Place files, checker, placement in words | done |
 | Floors of buildings, outdoor plans | done |
-| Decks: curved walls, metal, runs, teleporters | done; teleporters between levels are only drawn |
+| Decks: curved walls, metal, runs, windows, teleporters | done |
 | Play indoors, in the browser and the terminal | done |
 | `freeze` | done for dungeons and caves; not for sites |
 | Things that block, and are looked at, searched or drunk from | done |

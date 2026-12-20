@@ -4160,9 +4160,19 @@ class Game:
             await self.event_bus.emit(event)
         # Teleporter pads: step onto a pad on the current level and
         # get whisked to the paired tile (one hop, no chaining).
-        from nhc.core.actions._teleport import maybe_teleport_player
+        from nhc.core.actions._teleport import (
+            maybe_teleport_player, pad_to_another_level,
+        )
         if self.level is not None:
-            if maybe_teleport_player(
+            depth = pad_to_another_level(
+                self.world, self.level, self.player_id)
+            if depth is not None:
+                from nhc.core.actions._teleport import teleport_message
+                for event in (MessageEvent(text=teleport_message()),
+                              LevelEntered(depth=depth)):
+                    await self.event_bus.emit(event)
+                    events.append(event)
+            elif maybe_teleport_player(
                 self.world, self.level, self.player_id,
             ):
                 from nhc.core.actions._teleport import teleport_message

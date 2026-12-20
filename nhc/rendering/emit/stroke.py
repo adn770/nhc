@@ -31,6 +31,7 @@ from nhc.rendering.ir._fb.MaterialFamily import MaterialFamily
 from nhc.rendering.ir._fb.Op import Op
 from nhc.rendering.ir._fb.OpEntry import OpEntryT
 from nhc.rendering.ir._fb.StrokeOp import StrokeOpT
+from nhc.rendering.ir._fb.WallTreatment import WallTreatment
 from nhc.rendering.emit.materials import (
     STONE_ASHLAR, STONE_BRICK, WOOD_OAK,
     wall_material_adobe, wall_material_deck, wall_material_fortification,
@@ -123,6 +124,9 @@ def emit_strokes(builder: Any) -> list[OpEntryT]:
                 )
                 result.append(_wrap(_make_stroke_op(
                     region_ref=room.id,
+                    outline=(_masonry_line(room.shape.polygon, wm)
+                             if isinstance(room.shape, VectorShape)
+                             else None),
                     wall_material=wm,
                     cuts=cuts,
                 )))
@@ -198,6 +202,22 @@ def emit_strokes(builder: Any) -> list[OpEntryT]:
     return result
 
 
+def _masonry_line(polygon: Any, wall: Any) -> Any:
+    """A coarser outline for walls that are laid stone by stone.
+
+    A curve has more corners than stones; on sides as long as a couple
+    of them the courses read as masonry. ``None`` for any other wall.
+    """
+    from nhc.rendering._ir_helpers import CELL
+    from nhc.rendering._outline_helpers import outline_from_polygon
+
+    if wall.treatment != WallTreatment.Masonry:
+        return None
+    ring = polygon.simplify(0.02).exterior.coords
+    return outline_from_polygon(
+        [(x * CELL, y * CELL) for x, y in list(ring)[:-1]])
+
+
 def _emit_hull_strokes(level: Any) -> list[OpEntryT]:
     """The skin of a ship, and what runs along its decks."""
     from nhc.rendering._ir_helpers import CELL
@@ -214,9 +234,16 @@ def _emit_hull_strokes(level: Any) -> list[OpEntryT]:
             wall_material=wall_material_deck(RUNS[run.kind], run.width))))
     hull = getattr(level, "hull", None)
     if hull is not None:
+        from nhc.rendering.ir_emitter import (
+            _multiring_outline, _vector_rings,
+        )
+        wall = WALLS[hull.walls](0)
+        # Not by its region: through an opening one sees what is
+        # outside, and not the works that the region is painted with.
         result.append(_wrap(_make_stroke_op(
-            region_ref="hull", wall_material=WALLS["hull"](0),
-            cuts=cuts_of_shape(hull.cuts))))
+            outline=_masonry_line(hull.polygon, wall) or _multiring_outline(
+                _vector_rings(hull.polygon)),
+            wall_material=wall, cuts=cuts_of_shape(hull.cuts))))
     return result
 
 

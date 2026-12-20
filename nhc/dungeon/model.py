@@ -843,9 +843,11 @@ class Decor:
 
 @dataclass
 class Hull:
-    """The skin of a ship about its rooms (``VectorShape``)."""
+    """The outer wall about rooms of any shape (``VectorShape``)."""
     polygon: Any
     bulk: str = "machinery"     # the floor drawn where no room is
+    walls: str = "hull"         # what it is made of (``WALLS``)
+    buried: bool = True         # in the rock, drawn about it
     cuts: list[tuple[float, float, float, float, str]] = field(
         default_factory=list)
 
@@ -1016,6 +1018,12 @@ class Level(FillsDefaults):
     teleporter_pairs: dict[
         tuple[int, int], tuple[int, int]
     ] = field(default_factory=dict)
+    # The pads that lead to another level, and its depth; where they come
+    # out is in ``stair_targets``, as for any stairs.
+    teleporter_depths: dict[tuple[int, int], int] = field(
+        default_factory=dict)
+    # Glass in the outer walls of a building: a square, and its side.
+    windows: list[tuple[int, int, str]] = field(default_factory=list)
     # Scenery placed by site assemblers and authored places.
     decor: list[Decor] = field(default_factory=list)
     settled: bool = False   # its solid things block

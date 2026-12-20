@@ -10,12 +10,14 @@ begins with ``cut`` is taken away from what came before::
     ellipse WxH at X:Y          hexagon D at X:Y   octagon D at X:Y
     ring OUTER INNER at X:Y     wedge D at X:Y from A to B
     polygon X:Y X:Y X:Y...      blob X:Y X:Y X:Y...
+    star POINTS OUTER INNER at X:Y
     tube WIDTH [curved] through X:Y X:Y...
 
 Any of them can be ``torn`` (ragged, like broken metal) or ``rough``
 (uneven, like rock), be turned with ``turn DEGREES``, have its corners
-taken off with ``round R``, and be doubled by a mirror that stands at a
-given X: ``mirrored 32``.
+taken off with ``round R``, and be doubled by a mirror: ``mirrored 32``
+stands at X 32 and gives it a twin to the other side, ``flipped 20`` lies
+at Y 20 and gives it one above or below.
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ from nhc.utils.words import did_you_mean
 Point = tuple[float, float]
 
 KINDS = ("circle", "ellipse", "rect", "hexagon", "octagon", "ring", "wedge",
+         "star",
          "polygon", "blob", "tube")
 _NUMBER = r"\d+(?:\.\d+)?"
 _POINT = re.compile(rf"(-?{_NUMBER}):(-?{_NUMBER})")
@@ -48,6 +51,7 @@ _MEASURES = {
     "ring": (2, "a ring has two widths: ring 12 8"),
     "wedge": (1, "a wedge is one number, the width of its circle"),
     "tube": (1, "a tube is one number, its width: tube 2"),
+    "star": (3, "a star has its points and two widths: star 5 10 4"),
     "polygon": (0, "a polygon is only its points"),
     "blob": (0, "a blob is only its points"),
 }
@@ -144,6 +148,7 @@ def parse_shape(text: str) -> tuple[bool, Polygon]:
     turn, rest = _take(rf"\bturn (-?{_NUMBER})", rest)
     rounded, rest = _take(rf"\bround ({_NUMBER})", rest)
     mirror, rest = _take(rf"\bmirrored (?:at )?({_NUMBER})", rest)
+    flip, rest = _take(rf"\bflipped (?:at )?({_NUMBER})", rest)
     span, rest = _take(rf"\bfrom (-?{_NUMBER}) to (-?{_NUMBER})", rest)
     words = rest.split()
     kind = words[0] if words else ""
@@ -198,6 +203,9 @@ def parse_shape(text: str) -> tuple[bool, Polygon]:
     if mirror:
         x = float(mirror[1])
         out = unary_union([out, affinity.scale(out, -1, 1, origin=(x, 0))])
+    if flip:
+        y = float(flip[1])
+        out = unary_union([out, affinity.scale(out, 1, -1, origin=(0, y))])
     if out.is_empty:
         raise ValueError("there is nothing left of it")
     return cut is not None, out
@@ -224,6 +232,13 @@ def _about(kind: str, sizes: list[float], at: Point,
         return Polygon([
             (at[0] + w * x, at[1] + h * y)
             for x, y in (compass(360 * i / _SIDES, 1) for i in range(_SIDES))])
+    if kind == "star":
+        n = int(sizes[0])
+        if n < 3 or sizes[2] >= sizes[1]:
+            raise ValueError("a star has three points or more, and its outer "
+                             "width comes first: star 5 10 4")
+        return Polygon([compass(180 * i / n, sizes[1 + i % 2] / 2, at)
+                        for i in range(2 * n)])
     if kind == "wedge":
         if span is None:
             raise ValueError('a wedge goes "from A to B", in degrees')
