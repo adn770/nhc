@@ -294,7 +294,7 @@ divides the floor, and its rooms are numbered in reading order; `check` lists th
 
 The interior can also be drawn, a character to a square: the number of its room, with `a` for 10, `b`
 for 11 and so on. Rooms are rectangles with a thin wall between them, and `ways` says where the doors
-are: in the middle of the wall that two rooms share, or beside the square that it names.
+are: in the middle of the wall that two rooms share, or beside the square that it names. `1-2 secret` hides one.
 
 ```yaml
 footprint: rect 9x5

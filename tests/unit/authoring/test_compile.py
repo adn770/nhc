@@ -14,7 +14,7 @@ from nhc.authoring import (
 )
 from nhc.authoring.__main__ import main
 from nhc.authoring.bestiary import find_creature
-from nhc.authoring.draw import draw_level, to_png
+from nhc.authoring.draw import _what_players_see, draw_level, to_png
 from nhc.dungeon.generators.cellular import CaveShape
 from nhc.rendering.ir._fb.FloorIR import FloorIRT
 from nhc.rendering.ir_emitter import build_floor_ir
@@ -152,6 +152,20 @@ def test_a_cave_does_not_wind_into_a_worked_room():
              if hasattr(e.op, "regionRef")]
     assert (order.index(("StrokeOpT", b"cave.0"))
             < order.index(("PaintOpT", b"1")))
+
+
+def test_a_house_may_have_a_secret_door():
+    """The referee sees it; the players, a wall, and no room behind."""
+    text = ("place: x\nfootprint: rect 6x3\ninterior: |\n  111222\n"
+            "  111222\n  111222\nways: [1-south, 1-2%s]\n")
+    hidden, plain = build(text % " secret"), build(text % "")
+    doors = [t.feature for _, _, t in hidden.level.iter_world()
+             if "door" in (t.feature or "")]
+    assert sorted(doors) == ["door_closed", "door_secret"]
+    seen = [[r.id for r in _what_players_see(out).rooms]
+            for out in (hidden, plain)]
+    assert seen == [["1"], ["1", "2"]]
+    assert "a way joins" in wrong(text % " hidden")
 
 
 def test_adding_a_room_moves_nothing_in_the_others():

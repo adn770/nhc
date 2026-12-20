@@ -63,24 +63,27 @@ class Way:
     to: str
     at: tuple[int, int] | None = None
     window: bool = False
+    secret: bool = False
 
 
 _WAY = re.compile(
-    r"^(\d+)\s*-\s*(\d+|[a-z]+)(\s+window)?(?:\s+at\s+(\d+):(\d+))?$")
+    r"^(\d+)\s*-\s*(\d+|[a-z]+)(\s+window|\s+secret)?(?:\s+at\s+(\d+):(\d+))?$")
 
 
 def parse_way(text: str) -> Way:
-    """``1-2``, ``1-south``, ``1-2 at 5:3`` or ``1-north window``."""
+    """``1-2``, ``1-south``, ``1-2 at 5:3``, ``1-2 secret`` or
+    ``1-north window``."""
     match = _WAY.match(text.strip())
     if match is None or not (match[2].isdigit() or match[2] in SIDES):
         raise ValueError(
             'a way joins two rooms, like "1-2", or leaves one by a side, '
             'like "1-south"; "at 5:3" says where')
-    if match[3] and match[2].isdigit():
+    look = (match[3] or "").strip()
+    if look == "window" and match[2].isdigit():
         raise ValueError('a window looks out by a side: "1-north window"')
     return Way(match[1], match[2],
                (int(match[4]), int(match[5])) if match[4] else None,
-               bool(match[3]))
+               look == "window", look == "secret")
 
 
 def parse_interior(text: str) -> dict[str, set[tuple[int, int]]]:
@@ -165,7 +168,8 @@ def _drawn_door(way: Way, rooms, owner, margin: int) -> InteriorDoor:
                      else f"to the {way.to} of room {way.room}")
             raise PlacingError(
                 f"no wall {where} at {way.at[0]}:{way.at[1]}")
-    return InteriorDoor(*spot, "door_closed")
+    return InteriorDoor(
+        *spot, "door_secret" if way.secret else "door_closed")
 
 
 def build_indoors(
