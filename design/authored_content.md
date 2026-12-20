@@ -308,7 +308,55 @@ interior: |
 ways: [1-2, 1-3 at 6:4, 1-south, 3-east]
 ```
 
-### 4.7 Outdoors
+### 4.7 Decks
+
+Ships and stranger places have walls that squares cannot draw. A deck is told by curves: a hull, and
+rooms of any shape inside it, all measured in squares and fractions from the corner of the plan, `0:0`.
+`content/examples/derelict.yaml` is a whole one.
+
+```yaml
+place: nau
+deck:
+  hull: [ellipse 60x36 at 32:20, cut torn polygon 52:0 80:0 80:40 48:40]
+  bulk: machinery               # any floor, for what no room takes
+  skin: 0.5                     # squares between the hull and the rooms
+stairs: {"<": lift on 32:20 size 2}
+rooms:
+  1: {shape: circle 9 at 32:20, floor: radial-plate, things: [reactor at centre size 3]}
+  2: {shape: ring 20 9 at 32:20 from 200 to 340, floor: hex-plate}
+  a: {shape: tube 2 curved through 36:20 42:22 46:26}
+  3: {shape: rough circle 9 at 52:26, outside: yes}
+ways: [1-2 iris, 1-a sliding, a-3 open wide 2 at 48:26, 2-out secret]
+runs: [pipe 0.5 curved through 10:12 16:9 24:8]
+```
+
+**Shapes** are `circle`, `ellipse`, `rect`, `hexagon`, `octagon`, `ring`, `wedge`, `polygon`, `blob` and
+`tube`; `nhc/authoring/shapes.py` lists their measures. A list adds up, and `cut` takes away. `torn` is
+ragged as broken metal and `rough` uneven as rock; `turn`, `round`, `curved` and `mirrored` do what they
+say. Angles are those of a compass: 0 is north and 90 is east.
+
+**Rooms** are laid in the order of the file, and each keeps off the ones before it, so that neighbours
+share a wall. Their names are numbers, which are written on the map, or words, for halls without one.
+The number goes where it covers nothing, or at `number: X:Y`. Rooms `outside` are in the rock.
+
+**Ways** join two rooms, or one and what is `out`. They say the door (`iris`, `sliding`, `blast`,
+`force-field`, any other style, `secret`, or `open`), how `wide` it is, and near which point it goes;
+left alone it is a sliding one, in the middle of the wall they share. The game gets a door on the nearest
+edge between their squares.
+
+**Runs** follow a line: `pipe`, `cable`, `duct`, `stripe` and `track`, with a width if need be.
+
+**Things** can be placed `on X:Y` of the plan, `turned` any number of degrees, and `in ring D` about the
+middle of the room or another point: `cryo-pod x9 in ring 42 about 32:27 from 20 to 70 facing in`.
+
+**Teleporters** have a letter each two of them share, which is written beside them. On one level, who
+steps on one comes out of the other:
+
+```yaml
+things: [{thing: teleporter on 10:7, tag: A}]
+```
+
+### 4.8 Outdoors
 
 The same text plan, with the sky over it: `=` is roof, `#` road, `~` water, and all else open ground.
 A patch of roof is a building, of any outline, and the number on it is the building's; a number on
@@ -352,7 +400,7 @@ Gates of a wall around it all open where a road leaves the plan on their side. S
 numbers. A thing at an exact square (`bridge at 7:4 long 4`) goes where it is told, on water or road as
 well, but not on a roof; the square is counted on the whole plan. Outdoor plans are maps for now: the game starts indoors.
 
-### 4.8 Regions
+### 4.9 Regions
 
 The land about the places, by hexes, in a file of its own (`nhc/authoring/region.py`):
 
@@ -393,6 +441,7 @@ generators keep calling the same functions.
 | Scope | Ask for it | Built on |
 |---|---|---|
 | Room | `dress: crypt` | `room_types.dress_room`, `furnish.furnish_room` |
+| Deck | `deck:` and its shapes | — |
 | Building floor | `interior: tavern`, or drawn | `interior/registry.py` and its partitioners |
 | Level | `freeze`, then edit | the whole pipeline |
 
@@ -479,11 +528,12 @@ python -m nhc.authoring freeze dungeon|crypt|cave --seed N [-o FILE]
 | Walls that open, things and surfaces, ink and labels | done |
 | Place files, checker, placement in words | done |
 | Floors of buildings, outdoor plans | done |
+| Decks: curved walls, metal, runs, teleporters | done; teleporters between levels are only drawn |
 | Play indoors, in the browser and the terminal | done |
 | `freeze` | done for dungeons and caves; not for sites |
 | Things that block, and are looked at, searched or drunk from | done |
 | Walk outdoors, and enter buildings from there | to do |
-| Regions: the hex map, drawn (§4.8) | done |
+| Regions: the hex map, drawn (§4.9) | done |
 | Regions, travelled | to do |
 | Keyed packs: a hex that points at a place file | to do |
 

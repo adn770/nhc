@@ -260,7 +260,7 @@ def test_what_lies_behind_a_secret_door_is_not_drawn_for_players():
     assert hiding.level.tile_at(9, 6).feature == "stairs_down"
 
 
-@pytest.mark.parametrize("name", ["watchtower", "farmstead"])
+@pytest.mark.parametrize("name", ["watchtower", "farmstead", "derelict"])
 def test_the_examples_are_good_ones(name):
     """The files that the documentation points at have no problems."""
     place = load_place(

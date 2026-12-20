@@ -14,5 +14,9 @@ export enum CutStyle {
   DoorWoodOak = 8,
   DoorIronBanded = 9,
   DoorMagical = 10,
-  DoorBronze = 11
+  DoorBronze = 11,
+  DoorIris = 12,
+  DoorSliding = 13,
+  DoorBlast = 14,
+  ForceField = 15
 }

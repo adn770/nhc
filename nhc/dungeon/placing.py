@@ -5,11 +5,18 @@ purpose; a mark in the plan is the way to be exact::
 
     THING [xN] [at WALL wall | along WALL wall | along walls
                | at centre | in corner NW | in corners
-               | in rows AxB | at X:Y]
-          [facing SIDE] [size N] [long N] [deep N]
+               | in rows AxB | at X:Y | on X:Y
+               | in ring D [about X:Y] [from A [to B]]]
+          [facing SIDE|in|out] [turned DEGREES] [size N] [long N] [deep N]
 
 ``X:Y`` count squares from the room's north-west, starting at 1. A
 comma will do too, but inside ``[a, b]`` YAML takes it for itself.
+
+``on X:Y`` is a point of the whole plan, in squares and fractions from
+its corner, 0:0. ``in ring D`` spreads things about the middle of the
+room, or about a point of the plan, on a circle D squares wide: all
+round it, the first at the bearing A, or from one bearing to another.
+They can face ``in`` or ``out``.
 
 ``size`` makes a thing bigger all round. ``long`` and ``deep`` give
 its sides in whole squares, along its front and from front to back,
@@ -46,13 +53,15 @@ class PlacingError(ValueError):
 class Phrase:
     thing: str
     count: int | None = None
-    where: str = ""         # wall, walls, centre, corner, corners, rows, at
+    where: str = ""         # wall, walls, centre, corner, corners, rows, at,
+                            # on, ring
     arg: str = ""           # north, nw, "2x3", "4,2"
     along: bool = False
     facing: str = ""
     size: float = 1.0
     long: int = 1
     deep: int = 1
+    turn: float = 0.0
 
 
 # The wire has four bits for each side.
@@ -77,6 +86,11 @@ def find_thing(word: str) -> str:
 
 
 _FACING = re.compile(r"\bfacing (\w+)")
+_TURNED = re.compile(r"\bturned (-?\d+(?:\.\d+)?)")
+_RING = re.compile(
+    r"\bin (?:a )?ring (\d+(?:\.\d+)?)"
+    r"(?: about (\d+(?:\.\d+)?):(\d+(?:\.\d+)?))?"
+    r"(?: from (-?\d+(?:\.\d+)?)(?: to (-?\d+(?:\.\d+)?))?)?")
 _SIZE = re.compile(r"\bsize (\d+(?:\.\d+)?)")
 _LONG = re.compile(r"\b(long|deep) (\d+)\b")
 _ROWS = re.compile(r"\bin rows (\d+)\s*x\s*(\d+)\b")
@@ -88,6 +102,7 @@ _WHERE = (
     (re.compile(r"\bin (?:the )?corner (\w+)\b"), "corner"),
     (re.compile(r"\bin (?:the )?corners\b"), "corners"),
     (re.compile(r"\bat (\d+)\s*[:,]\s*(\d+)\b"), "at"),
+    (re.compile(r"\bon (\d+(?:\.\d+)?):(\d+(?:\.\d+)?)"), "on"),
 )
 
 
@@ -100,10 +115,21 @@ def parse_phrase(text: str) -> Phrase:
     along = False
     if m := _FACING.search(rest):
         facing = m[1]
-        if facing not in SIDES:
+        if facing not in SIDES and facing not in ("in", "out"):
             raise PlacingError(
                 f'"{facing}" is not a side{did_you_mean(facing, SIDES)}')
         rest = rest.replace(m[0], " ")
+    turn = 0.0
+    if m := _TURNED.search(rest):
+        turn = float(m[1])
+        rest = rest.replace(m[0], " ")
+    if m := _RING.search(rest):
+        # (width, first bearing, last one, and the point it is about)
+        where, arg = "ring", ",".join(
+            (m[1], m[4] or "0", m[5] or "", m[2] or "", m[3] or ""))
+        rest = rest.replace(m[0], " ")
+    if facing in ("in", "out") and where != "ring":
+        raise PlacingError(f'things face "{facing}" in a ring')
     if m := _SIZE.search(rest):
         size = float(m[1])
         rest = rest.replace(m[0], " ")
@@ -139,9 +165,11 @@ def parse_phrase(text: str) -> Phrase:
             if arg not in CORNERS:
                 raise PlacingError(
                     f'corners are nw, ne, sw and se, not "{arg}"')
-        elif kind == "at":
+        elif kind in ("at", "on"):
             arg = f"{m[1]},{m[2]}"
         rest = rest.replace(m[0], " ")
+    if where == "on" and (count or 1) > 1:
+        raise PlacingError("one thing goes on one point")
     word = " ".join(rest.split())
     if re.search(r"\b(at|in|along|against|on|near)\b", word):
         raise PlacingError(f'"{text.strip()}": where is that? Use a wall, '
@@ -150,7 +178,8 @@ def parse_phrase(text: str) -> Phrase:
     check_extent(thing, **sides)
     if THINGS[thing].span > 1:
         sides = dict.fromkeys(sides, THINGS[thing].span)
-    return Phrase(thing, count, where, arg, along, facing, size, **sides)
+    return Phrase(thing, count, where, arg, along, facing, size, **sides,
+                  turn=turn)
 
 
 def check_extent(thing: str, long: int, deep: int) -> None:
@@ -165,6 +194,10 @@ class Floor:
 
     squares: set[Square]
     reserved: set[Square] = field(default_factory=set)
+    # Where the plan starts, for what is placed on a point of it, and
+    # the middle of the room when its squares do not say it well.
+    origin: int = 0
+    middle: tuple[float, float] | None = None
 
     def __post_init__(self) -> None:
         xs = [x for x, _ in self.squares]
@@ -210,6 +243,10 @@ def place(
     phrase: Phrase, floor: Floor, rng: random.Random,
 ) -> list[Decor]:
     """Squares for a phrase. Takes them from ``floor``."""
+    if phrase.where in ("on", "ring") or (
+            phrase.where == "centre" and floor.middle
+            and (phrase.count or 1) == 1):
+        return _points(phrase, floor)
     big = phrase.long > 1 or phrase.deep > 1
     spots = (_big_spots if big else _spots)(phrase, floor, rng)
     flat = THINGS[phrase.thing].flat
@@ -227,7 +264,7 @@ def place(
             dy += SIDES[facing][1] * out_by
         out.append(Decor(
             phrase.thing, x, y, facing=phrase.facing or facing,
-            size=phrase.size, dx=dx, dy=dy,
+            size=phrase.size, dx=dx, dy=dy, turn=phrase.turn,
             long=phrase.long, deep=phrase.deep))
         if flat:
             continue            # other things may stand on it
@@ -242,6 +279,51 @@ def place(
         if dx and dy:
             floor.reserved.add((x + (1 if dx > 0 else -1),
                                 y + (1 if dy > 0 else -1)))
+    return out
+
+
+def _points(phrase: Phrase, floor: Floor) -> list[Decor]:
+    """Things on points of the plan instead of squares."""
+    spots: list[tuple[float, float, float]] = []
+    if phrase.where == "centre":
+        spots = [(*floor.middle, 0.0)]
+    elif phrase.where == "on":
+        a, b = (float(n) for n in phrase.arg.split(","))
+        spots = [(a + floor.origin, b + floor.origin, 0.0)]
+    else:
+        across, first, last, *about = phrase.arg.split(",")
+        a, b = float(across), float(first)
+        if about[0]:
+            x, y = (float(n) + floor.origin for n in about)
+        else:
+            x, y = floor.middle or (
+                (floor.x0 + floor.x1 + 1) / 2, (floor.y0 + floor.y1 + 1) / 2)
+        n = phrase.count or 6
+        step = ((float(last) - b) % 360 / max(1, n - 1) if last
+                else 360 / n)
+        for i in range(n):
+            bearing = math.radians(b + step * i)
+            # Unturned, a thing looks south: to the middle from the north.
+            turn = math.degrees(bearing) if phrase.facing == "in" else (
+                math.degrees(bearing) + 180 if phrase.facing == "out"
+                else 0.0)
+            spots.append((x + a / 2 * math.sin(bearing),
+                          y - a / 2 * math.cos(bearing), turn))
+    out = []
+    for x, y, turn in spots:
+        square = (math.floor(x), math.floor(y))
+        if square not in floor.squares:
+            raise PlacingError(
+                f"{x - floor.origin:g}:{y - floor.origin:g} is outside "
+                "the room")
+        out.append(Decor(
+            phrase.thing, *square,
+            facing="" if phrase.facing in ("in", "out") else phrase.facing,
+            size=phrase.size, dx=x - square[0] - 0.5, dy=y - square[1] - 0.5,
+            turn=(turn + phrase.turn) % 360,
+            long=phrase.long, deep=phrase.deep))
+        if not THINGS[phrase.thing].flat:
+            floor.reserved |= covered(out[-1]) | {square}
     return out
 
 

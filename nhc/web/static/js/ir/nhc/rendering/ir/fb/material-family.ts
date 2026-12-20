@@ -9,5 +9,6 @@ export enum MaterialFamily {
   Stone = 3,
   Earth = 4,
   Liquid = 5,
-  Special = 6
+  Special = 6,
+  Metal = 7
 }

@@ -15,7 +15,8 @@ import nhc_render
 
 from nhc.authoring.compile import CompiledLevel, Label
 from nhc.authoring.plan import DOWN, UP, neighbours
-from nhc.dungeon.model import Level, Terrain, Tile
+from nhc.dungeon.model import Level, Terrain, Tile, edge_between
+from nhc.dungeon.placing import SIDES
 from nhc.rendering._ir_helpers import CELL, PADDING
 from nhc.rendering.ir_emitter import build_floor_ir
 
@@ -82,6 +83,19 @@ def _what_players_see(compiled: CompiledLevel) -> Level:
     ways_in = compiled.stairs.get(UP) or compiled.stairs.get(DOWN) or [
         min(r.floor_tiles(), key=lambda s: (s[1], s[0]))
         for r in level.rooms[:1]]
+    # Inside a building the walls are edges, open where a door shows.
+    def walled(a, b) -> bool:
+        if edge_between(a, b) not in level.interior_edges:
+            return False
+        for s, t in ((a, b), (b, a)):
+            tile = level.tile_at(*s)
+            side = SIDES.get(tile.door_side or "")
+            if side and "door" in (tile.feature or "") and (
+                    tile.feature != "door_secret") and (
+                    s[0] + side[0], s[1] + side[1]) == t:
+                return False
+        return True
+
     seen = set(ways_in)
     todo = list(ways_in)
     while todo:
@@ -90,7 +104,9 @@ def _what_players_see(compiled: CompiledLevel) -> Level:
             tile = level.tile_at(*near)
             if (near in seen or tile is None
                     or tile.terrain in (Terrain.VOID, Terrain.WALL)
-                    or tile.feature == "door_secret"):
+                    or tile.feature == "door_secret" and not (
+                        tile.door_side and level.interior_edges)
+                    or walled((x, y), near)):
                 continue
             seen.add(near)
             todo.append(near)

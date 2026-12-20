@@ -1,0 +1,67 @@
+# A ship that came down long ago: a deck, with walls that follow curves.
+# Shapes are measured in squares from the corner of the plan, 0:0.
+place: derelict
+name: {en: The derelict, ca: La nau perduda, es: La nave perdida}
+seed: 5
+
+deck:
+  hull:
+    - ellipse 52x30 at 28:17
+    - ellipse 22x8 at 13:6 turn 20
+    - ellipse 22x8 at 13:28 turn -20
+    - cut torn polygon 45:0 70:0 70:36 42:36
+  bulk: machinery
+stairs: {"<": lift on 26:17 size 2, ">": hatch on 7.6:4.6}
+
+rooms:
+  ring: {shape: ring 13 9 at 26:17, floor: grating}
+  1:
+    name: {en: The well of light, ca: El pou de llum, es: El pozo de luz}
+    shape: circle 9 at 26:17
+    floor: radial-plate
+    things: [energy column x6 in ring 7]
+  2:
+    name: {en: The sleepers, ca: Els adormits, es: Los durmientes}
+    shape: ring 22 13 at 26:17 from 290 to 70
+    floor: hex-plate
+    things: [cryo pod x9 in ring 19.6 about 26:17 from 300 to 60 facing in size 1.3]
+    creatures: [{is: skeleton, count: 2}]
+  3:
+    name: {en: The garden, ca: El jardí, es: El jardín}
+    shape: ring 22 13 at 26:17 from 110 to 250
+    floor: membrane
+    things: [pod seed x6 in ring 19 about 26:17 from 120 to 240 facing in size 1.4]
+  4:
+    name: {en: The bridge, ca: El pont, es: El puente}
+    shape: ellipse 14x13 at 9:17
+    floor: black-glass
+    things: [helm on 6:17 size 2 turned 270, pilot seat on 8.4:17 turned 90 size 1.3]
+  5:
+    name: {en: The torn hold, ca: La bodega esquinçada, es: La bodega rota}
+    shape: polygon 31:12 50:10 50:24 31:22
+    floor: ribbed-plate
+    things: [broken shuttle on 40.4:17 size 5 turned 80, {thing: teleporter on 37:20.4 size 1.4, tag: A}]
+  6:
+    name: {en: The horn, ca: La banya, es: El cuerno}
+    shape: ellipse 12x5 at 9:5 turn 20
+    floor: scales
+    things: [{thing: teleporter on 11.4:5.6 size 1.4, tag: A}]
+  7:
+    name: {en: A way out, ca: Una sortida, es: Una salida}
+    shape: rough circle 10 at 47:17
+    outside: yes
+  west: {shape: tube 2 through 20:17 14:17, floor: grating}
+
+ways:
+  - 1-ring iris at 26:12.5
+  - 1-ring iris at 26:21.5
+  - ring-2 sliding
+  - ring-3 force-field wide 1.6
+  - ring-west open wide 1.6
+  - west-4 blast
+  - ring-5 sliding at 32.5:17
+  - 5-7 open wide 3
+
+runs:
+  - pipe 0.5 curved through 17:30 24:30.6 31:30
+  - cable curved through 36:6.6 40:7 43:9

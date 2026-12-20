@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import pickle
+
 import pytest
 
+from nhc.core.actions._teleport import maybe_teleport_player
 from nhc.core.autosave import _build_payload, _restore_payload
 from nhc.core.events import LevelEntered
 from nhc.core.game import Game
+from nhc.dungeon.edges import edge_blocks_movement
 from nhc.dungeon.model import Level
 from nhc.entities.registry import EntityRegistry
 from nhc.i18n import init as i18n_init
@@ -250,3 +254,60 @@ def test_playing_a_place_leaves_other_saves_alone(tmp_path, monkeypatch):
     assert game.save_dir == home / "places" / "torre"
     autosave.autosave(game, game.save_dir)
     assert (home / "autosave.nhc").read_bytes() == b"another game"
+
+
+DECK = """
+place: nau
+deck: {hull: ellipse 30x18 at 16:10}
+stairs: {"<": lift on 16:10}
+rooms:
+  1: {name: El cor, shape: circle 8 at 16:10, things: [{thing: teleporter on 14:10, tag: A}]}
+  2: {name: La banya, shape: circle 5 at 5:10, things: [{thing: teleporter on 5:10, tag: A}]}
+  3: {name: La cua, shape: ring 16 8 at 16:10 from 45 to 135}
+ways: [1-3 iris]
+"""
+
+
+@pytest.fixture
+def ship(tmp_path):
+    i18n_init("ca")
+    EntityRegistry.discover_all()
+    path = tmp_path / "nau.yaml"
+    path.write_text(DECK, encoding="utf-8")
+    g = Game(client=_Client(), backend=None, style="classic",
+             save_dir=tmp_path, seed=5)
+    g.initialize(place_path=path)
+    yield g
+    i18n_init("en")
+
+
+def test_teleporters_of_a_deck_take_who_steps_on_them(ship):
+    here, there = next(iter(ship.level.teleporter_pairs.items()))
+    _stand(ship, here)
+    assert maybe_teleport_player(ship.world, ship.level, ship.player_id)
+    assert _player(ship) == there
+
+
+def test_the_walls_of_a_deck_stop_people_and_its_doors_let_them_by(ship):
+    level = ship.level
+    one, _, three = level.rooms
+    edges = [(a, (a[0] + dx, a[1] + dy))
+             for a in one.floor_tiles()
+             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+             if (a[0] + dx, a[1] + dy) in three.floor_tiles()]
+    assert len(edges) > 3
+    assert all(edge_blocks_movement(level, a, b) for a, b in edges)
+    doors = [(x, y) for x, y, t in level.iter_world()
+             if t.feature == "door_closed"]
+    assert len(doors) == 1
+
+
+def test_a_deck_survives_a_save(ship, tmp_path):
+    payload = pickle.loads(pickle.dumps(_build_payload(ship)))
+    other = Game(client=_Client(), backend=None, style="classic",
+                 save_dir=tmp_path / "b", seed=5)
+    _restore_payload(other, payload)
+    kept = other.level
+    assert kept.hull.polygon.equals(ship.level.hull.polygon)
+    assert [c for r in kept.rooms for c in r.shape.cuts] == [
+        c for r in ship.level.rooms for c in r.shape.cuts]

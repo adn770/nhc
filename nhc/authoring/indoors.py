@@ -231,7 +231,7 @@ def parse_stairs(text: str) -> tuple[StairLook, Phrase]:
         look.going = m[1]
         words = words.replace(m[0], " ")
     first = words.split()[0] if words.split() else ""
-    if first and first not in ("at", "in", "size", "along"):
+    if first and first not in ("at", "in", "on", "size", "along"):
         if first not in STAIR_STYLES:
             raise PlacingError(
                 f'no stairs are called "{first}"'
@@ -245,13 +245,17 @@ def parse_stairs(text: str) -> tuple[StairLook, Phrase]:
 
 
 def _set_stairs(level: Level, squares, stairs: dict[str, str],
-                rng: random.Random) -> None:
+                rng: random.Random, origin: int | None = None) -> None:
+    """Put the stairs on free squares. ``at X:Y`` counts them from the
+    first of the floor, or from the corner of the plan at ``origin``."""
     taken = set()
     for x, y in squares:
         if level.tile_at(x, y).feature:
             taken |= {(x, y)} | {
                 (x + dx, y + dy) for dx, dy in SIDES.values()}
-    floor = Floor(set(squares), taken)
+    floor = Floor(set(squares), taken, origin=origin or 0)
+    if origin is not None:
+        floor.x0 = floor.y0 = origin
     for mark, where in stairs.items():
         try:
             look, phrase = parse_stairs(where)

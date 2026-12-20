@@ -8,15 +8,20 @@ room does not reshuffle the others.
 from __future__ import annotations
 
 import copy
+import math
 import random
 from collections import deque
 from dataclasses import dataclass, field
 
+from shapely.geometry import Point
+
 from nhc.authoring.bestiary import find_creature
+from nhc.authoring.deck import build_deck
 from nhc.authoring.indoors import build_indoors, parse_stairs
 from nhc.authoring.outdoors import build_outdoors, scenery
 from nhc.authoring.place import (
-    DoorSpec, LevelSpec, MarkSpec, Place, RoomSpec, ThingSpec, Words,
+    TELEPORTERS, DoorSpec, LevelSpec, MarkSpec, Place, RoomSpec, ThingSpec,
+    Words,
 )
 from nhc.authoring.plan import (
     DOORS, DOWN, MOUTH, PASSAGE, RUBBLE, TRAP, UP, WATER, Plan, PlanRoom,
@@ -31,7 +36,7 @@ from nhc.dungeon.model import (
     Corridor, Decor, EntityPlacement, GroundPatch, Level, LevelMetadata,
     PolygonShape,
     Rect, RectShape, Room, RoomShape, SurfaceType, Terrain, Tile,
-    canonicalize, edge_between, shape_from_type,
+    VectorShape, canonicalize, edge_between, shape_from_type,
 )
 from nhc.dungeon.placing import (
     LONGEST, SIDES, Floor, PlacingError, Square, covered, place,
@@ -119,6 +124,8 @@ def compile_level(
     width, height = plan.width, plan.height
     if spec.footprint:
         width, height = spec.footprint[1:]
+    if spec.deck:
+        width, height = spec.deck.size()
     level = Level.create_empty(
         id=f"{place.id}.{level_id}",
         name=spec.name.in_language(lang) or level_id, depth=depth,
@@ -135,34 +142,46 @@ def compile_level(
         spec = out.spec = _floor_of_a_building(
             place, out, problems, lang)
         plan = spec.plan
+    elif spec.deck:
+        spec = out.spec = _floor_of_a_ship(place, out, problems, lang)
+        plan = spec.plan
     else:
         _lay_squares(level, plan)
         _lay_rooms(level, spec, problems, lang)
     _hang_doors(level, spec, problems)
-    if not spec.footprint:
+    inside = bool(spec.footprint or spec.deck)
+    if not inside:
         _build_walls(level)
     out.stairs = {UP: [], DOWN: []}
     for x, y, tile in level.iter_world():
         if tile.feature in ("stairs_up", "stairs_down"):
             mark = UP if tile.feature == "stairs_up" else DOWN
             out.stairs[mark].append((x, y))
-            if mark in spec.stairs and not spec.footprint:
+            if mark in spec.stairs and not inside:
                 level.stair_looks[x, y] = parse_stairs(
                     spec.stairs[mark])[0]
-    out.exits = (_indoor_exits(level) if spec.footprint
+    out.exits = (_indoor_exits(level) if inside
                  else find_exits(plan))
     for room in level.rooms:
         room.connections = [e for e in out.exits.get(room.id, [])
                             if e not in (UP, DOWN, "")]
         if any(s in room.floor_tiles() for s in out.stairs[UP]):
             room.tags.append("entry")
-    _fill_rooms(place, out, problems, lang)
+    tagged = _fill_rooms(place, out, problems, lang)
+    _join_teleporters(level, tagged)
+    if spec.deck:
+        _number_decks(level, spec)
     out.labels = [
         Label(p.id, p.label[0] + MARGIN + 0.5, p.label[1] + MARGIN + 0.5,
               spec.rooms[p.id].name if p.id in spec.rooms else Words())
         for p in plan.rooms if p.numbered]
     if spec.footprint and not spec.drawn and len(out.labels) == 1:
         out.labels = []         # a tower's floor is its one room
+    # A letter goes beside its thing, to the upper right.
+    out.labels += [
+        Label(tag, d.x + 0.5 + d.dx + d.size * 0.5 + 0.2,
+              d.y + 0.5 + d.dy - d.size * 0.5 - 0.1)
+        for tag, d in tagged]
     return _checked(place, out, problems)
 
 
@@ -254,12 +273,18 @@ def _floor_of_a_building(
         problems.append(Problem(spec.line, 0, str(e)))
         raise PlaceError(problems, place_.source) from e
     spec.plan = Plan([], rooms=rooms)
+    _finish(level, spec, lang)
     known = {r.id for r in rooms}
     for number, said in spec.rooms.items():
         if number not in known:
             problems.append(Problem(
                 said.line, 0, f"room {number}: this interior has rooms "
                 f"1 to {len(rooms)}"))
+    return spec
+
+
+def _finish(level: Level, spec: LevelSpec, lang: str) -> None:
+    """What the rooms of a floor are made of, and what they say."""
     for room in level.rooms:
         said = spec.rooms.get(room.id, RoomSpec(room.id))
         room.floor = said.floor or spec.floor
@@ -267,7 +292,84 @@ def _floor_of_a_building(
         room.tags = list(said.tags)
         room.name = said.name.in_language(lang)
         room.description = said.read.in_language(lang)
+
+
+def _floor_of_a_ship(
+    place_: Place, out: CompiledLevel, problems: list[Problem], lang: str,
+) -> LevelSpec:
+    """A deck, given by its hull; returns its spec with a plan."""
+    level, spec = out.level, copy.copy(out.spec)
+    try:
+        rooms = build_deck(
+            level, spec, MARGIN, _rng(place_.seed, spec.id, "deck"))
+    except PlacingError as e:
+        problems.append(Problem(spec.line, 0, str(e)))
+        raise PlaceError(problems, place_.source) from e
+    spec.plan = Plan([], rooms=rooms)
+    _finish(level, spec, lang)
+    for room in level.rooms:
+        said = spec.rooms.get(room.id, RoomSpec(room.id))
+        rock = room.id in spec.deck.outside
+        room.floor = said.floor or (
+            "plain" if rock else spec.floor or "deck-plate")
+        room.walls = said.walls or ("plain" if rock else "bulkhead")
     return spec
+
+
+def _number_decks(level: Level, spec: LevelSpec) -> None:
+    """Write the number of each room where it covers nothing.
+
+    Away from the walls and from what stands there, though no farther
+    than it needs; an author's own place for it comes first.
+    """
+    for planned in spec.plan.rooms:
+        if not planned.numbered or planned.id in spec.deck.numbers:
+            continue
+        room = next(r for r in level.rooms if r.id == planned.id)
+        polygon = room.shape.polygon
+        things = [
+            (d.x + 0.5 + d.dx, d.y + 0.5 + d.dy,
+             max(d.long, d.deep) * d.size / 2)
+            for d in level.decor if (d.x, d.y) in planned_squares(planned)
+            and not (THINGS[d.thing].flat and d.thing not in TELEPORTERS)]
+        things += [
+            (x + 0.5 + look.dx, y + 0.5 + look.dy, look.size / 2)
+            for (x, y), look in level.stair_looks.items()
+            if (x, y) in planned_squares(planned)]
+        home = (planned.label[0] + MARGIN + 0.5, planned.label[1] + MARGIN + 0.5)
+
+        def airy(at: tuple[float, float]) -> tuple[float, float]:
+            spot = Point(at)
+            air = [polygon.boundary.distance(spot)] + [
+                math.dist(at, (x, y)) - r for x, y, r in things]
+            return round(min(0.95, *air), 2), -math.dist(at, home)
+
+        x0, y0, x1, y1 = polygon.bounds
+        spots = [home] + [
+            (x0 + i / 4, y0 + j / 4)
+            for i in range(round((x1 - x0) * 4) + 1)
+            for j in range(round((y1 - y0) * 4) + 1)]
+        x, y = max((s for s in spots if polygon.contains(Point(s))), key=airy)
+        planned.label = (x - MARGIN - 0.5, y - MARGIN - 0.5)
+
+
+def planned_squares(planned: PlanRoom) -> set[Square]:
+    return {_shift(s) for s in planned.squares}
+
+
+def _join_teleporters(
+    level: Level, tagged: list[tuple[str, Decor]],
+) -> None:
+    """Two on the same level take who steps on one to the other."""
+    ends: dict[str, list[Square]] = {}
+    for tag, d in tagged:
+        if d.thing in TELEPORTERS:
+            ends.setdefault(tag, []).append((d.x, d.y))
+    for spots in ends.values():
+        if len(spots) == 2:
+            for a, b in (spots, spots[::-1]):
+                level.teleporter_pairs[a] = b
+                level.tile_at(*a).feature = "teleporter_pad"
 
 
 def compile_place(place: Place, lang: str = "ca") -> list[CompiledLevel]:
@@ -595,8 +697,10 @@ def _describe(
 
 def _fill_rooms(
     place_: Place, out: CompiledLevel, problems: list[Problem], lang: str,
-) -> None:
+) -> list[tuple[str, Decor]]:
+    """Furnish and people the rooms; returns what has a letter."""
     level, spec = out.level, out.spec
+    tagged: list[tuple[str, Decor]] = []
     for mark, squares in spec.plan.marks.items():
         said = spec.marks[mark]
         if said.ground:
@@ -622,7 +726,11 @@ def _fill_rooms(
         floor = Floor(
             room.floor_tiles(),
             reserved_squares(level, room) | {
-                _shift(s) for s in planned.number})
+                _shift(s) for s in planned.number}, origin=MARGIN)
+        if isinstance(room.shape, VectorShape):
+            # The middle of its box, that a ring and its core share.
+            x0, y0, x1, y1 = room.shape.polygon.bounds
+            floor.middle = ((x0 + x1) / 2, (y0 + y1) / 2)
         for i, thing in enumerate(said_room.things):
             try:
                 placed = place(thing.phrase, floor, _rng(*path, "thing", i))
@@ -632,6 +740,8 @@ def _fill_rooms(
                 continue
             _describe(placed, thing, lang)
             level.decor.extend(placed)
+            if thing.tag:
+                tagged.extend((thing.tag, d) for d in placed)
             if thing.hidden:
                 out.hidden.extend(placed)
         for kind in said_room.dress:
@@ -639,6 +749,7 @@ def _fill_rooms(
                 dress_room(level, room, kind, _rng(*path, "dress", kind))
             furnish_room(level, room, kind, _rng(*path, "furnish", kind))
         _populate(level, room, said_room, path, problems)
+    return tagged
 
 
 _PER_GOLD = {"gold": 1, "silver": 10, "copper": 100}

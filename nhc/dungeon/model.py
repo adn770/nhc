@@ -344,6 +344,28 @@ class PolygonShape(RoomShape):
         return set(self._tiles)
 
 
+class VectorShape(PolygonShape):
+    """A room with walls of any shape, and the squares that follow it.
+
+    ``polygon`` is its outline in squares of the level, as Shapely has
+    it; ``cuts`` are the openings in it: both ends, and the style of
+    what hangs there (``DOOR_STYLES``, ``secret``, or nothing).
+    """
+
+    type_name = "vector"
+
+    def __init__(
+        self, tiles: set[tuple[int, int]], polygon: Any,
+        cuts: list[tuple[float, float, float, float, str]] = (),
+    ) -> None:
+        super().__init__(tiles)
+        self.polygon = polygon
+        self.cuts = list(cuts)
+
+    def add(self, tile: tuple[int, int]) -> None:
+        self._tiles = self._tiles | {tile}
+
+
 class CrossShape(RoomShape):
     """Cross-shaped room — a + shape with both symmetry axes.
 
@@ -809,6 +831,7 @@ class Decor:
     size: float = 1.0       # in squares, about the tile's centre
     dx: float = 0.0         # shift from the tile's centre, in squares
     dy: float = 0.0
+    turn: float = 0.0       # degrees clockwise beyond its facing
     long: int = 1           # squares along its front, and from front
     deep: int = 1           # to back, about the same centre
     look: str = ""          # what an author says of it
@@ -816,6 +839,23 @@ class Decor:
     holds: tuple[tuple[str, str], ...] = ()
     used: bool = False      # searched, or drunk from
     secret: bool = False    # the author hides it from the players
+
+
+@dataclass
+class Hull:
+    """The skin of a ship about its rooms (``VectorShape``)."""
+    polygon: Any
+    bulk: str = "machinery"     # the floor drawn where no room is
+    cuts: list[tuple[float, float, float, float, str]] = field(
+        default_factory=list)
+
+
+@dataclass
+class Run:
+    """What goes along a line: a pipe, a cable, a track..."""
+    kind: str
+    points: list[tuple[float, float]]
+    width: float = 0.0          # in squares; 0 is its usual one
 
 
 @dataclass
@@ -997,6 +1037,9 @@ class Level(FillsDefaults):
     # the level is walked like a dungeon floor but is drawn as a
     # building's (the towers of authored places).
     shell: Any = None
+    # The ship this level is a deck of, and what runs along it.
+    hull: Hull | None = None
+    runs: list[Run] = field(default_factory=list)
     # World-space origin of the tile grid. Surfaces and dungeons keep
     # ``(0, 0)`` so ``tiles[y][x]`` is a world coordinate. Building
     # floors allocate a footprint-sized grid anchored at the building's

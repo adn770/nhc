@@ -1,0 +1,255 @@
+"""Shapes in words: ``ring 20 14 at 30:18 from 90 to 270``.
+
+For floors that squares cannot draw. A shape is a kind, its measures and
+where its middle is, all in squares and fractions of them; ``0:0`` is
+the north-west corner of the plan. Angles are those of a compass, in
+degrees: 0 is north and 90 is east. A list of shapes adds up, and what
+begins with ``cut`` is taken away from what came before::
+
+    circle D at X:Y             rect WxH at X:Y [round R]
+    ellipse WxH at X:Y          hexagon D at X:Y   octagon D at X:Y
+    ring OUTER INNER at X:Y     wedge D at X:Y from A to B
+    polygon X:Y X:Y X:Y...      blob X:Y X:Y X:Y...
+    tube WIDTH [curved] through X:Y X:Y...
+
+Any of them can be ``torn`` (ragged, like broken metal) or ``rough``
+(uneven, like rock), be turned with ``turn DEGREES``, have its corners
+taken off with ``round R``, and be doubled by a mirror that stands at a
+given X: ``mirrored 32``.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+import re
+from typing import Iterable
+
+from shapely import affinity
+from shapely.geometry import LineString, Polygon
+from shapely.geometry.polygon import orient
+from shapely.ops import unary_union
+
+from nhc.utils.words import did_you_mean
+
+Point = tuple[float, float]
+
+KINDS = ("circle", "ellipse", "rect", "hexagon", "octagon", "ring", "wedge",
+         "polygon", "blob", "tube")
+_NUMBER = r"\d+(?:\.\d+)?"
+_POINT = re.compile(rf"(-?{_NUMBER}):(-?{_NUMBER})")
+_SIDES = 96         # of a whole circle
+_MEASURES = {
+    "circle": (1, "a circle is one number, its width: circle 7"),
+    "ellipse": (2, "an ellipse is as wide and high as: ellipse 8x5"),
+    "rect": (2, "a rect is as wide and high as: rect 8x5"),
+    "hexagon": (1, "a hexagon is one number, its width: hexagon 7"),
+    "octagon": (1, "an octagon is one number, its width: octagon 7"),
+    "ring": (2, "a ring has two widths: ring 12 8"),
+    "wedge": (1, "a wedge is one number, the width of its circle"),
+    "tube": (1, "a tube is one number, its width: tube 2"),
+    "polygon": (0, "a polygon is only its points"),
+    "blob": (0, "a blob is only its points"),
+}
+
+
+def compass(angle: float, r: float, at: Point = (0.0, 0.0)) -> Point:
+    """The point at that bearing and distance."""
+    a = math.radians(angle)
+    return at[0] + r * math.sin(a), at[1] - r * math.cos(a)
+
+
+def smooth(points: list[Point], closed: bool = False) -> list[Point]:
+    """A curve through the points (Catmull-Rom, centripetal enough)."""
+    n = len(points)
+    if n < 3:
+        return points
+    out: list[Point] = []
+    for i in range(n if closed else n - 1):
+        if closed:
+            p = [points[(i + k) % n] for k in (-1, 0, 1, 2)]
+        else:
+            p = [points[min(max(i + k, 0), n - 1)] for k in (-1, 0, 1, 2)]
+        steps = max(4, math.ceil(math.dist(p[1], p[2]) * 3))
+        for s in range(steps):
+            t = s / steps
+            out.append(tuple(
+                0.5 * (2 * p[1][a] + (p[2][a] - p[0][a]) * t
+                       + (2 * p[0][a] - 5 * p[1][a] + 4 * p[2][a]
+                          - p[3][a]) * t * t
+                       + (3 * p[1][a] - p[0][a] - 3 * p[2][a]
+                          + p[3][a]) * t ** 3)
+                for a in (0, 1)))
+    if not closed:
+        out.append(points[-1])
+    return out
+
+
+def _take(pattern: str, text: str) -> tuple[re.Match | None, str]:
+    match = re.search(pattern, text)
+    if match is None:
+        return None, text
+    return match, text[:match.start()] + " " + text[match.end():]
+
+
+def parse_path(text: str) -> LineString:
+    """``[curved] [through] X:Y X:Y...`` as a line."""
+    curved, rest = _take(r"\bcurved\b", text)
+    points = [(float(x), float(y)) for x, y in _POINT.findall(rest)]
+    rest = re.sub(r"\bthrough\b", " ", _POINT.sub(" ", rest)).split()
+    if rest:
+        raise ValueError(f'what is "{rest[0]}"?')
+    if len(points) < 2:
+        raise ValueError("a line goes through two points or more: "
+                         "through 3:4 9:4")
+    return LineString(smooth(points) if curved else points)
+
+
+def _arc(start: float, end: float) -> list[float]:
+    """Bearings from one to the other, clockwise."""
+    sweep = (end - start) % 360 or 360
+    n = max(2, math.ceil(sweep / 360 * _SIDES))
+    return [start + sweep * i / n for i in range(n + 1)]
+
+
+def _uneven(polygon: Polygon, text: str, step: float, reach: float,
+            curved: bool) -> Polygon:
+    """Its outline moved in and out, the same way every time."""
+    rng = random.Random(text)
+    line = polygon.exterior
+    n = max(5, round(line.length / step))
+    points = []
+    for i in range(n):
+        at = (i + (0 if curved else rng.uniform(-0.38, 0.38))) / n
+        here = line.interpolate(at % 1.0, normalized=True)
+        ahead = line.interpolate((at + 0.002) % 1.0, normalized=True)
+        dx, dy = ahead.x - here.x, ahead.y - here.y
+        far = math.hypot(dx, dy) or 1.0
+        # Teeth of every size, some of them long.
+        by = rng.choice((0.25, 0.5, 0.8, 1.0, 1.7)) * reach * (
+            1 if i % 2 else -1)
+        if curved:
+            by = rng.uniform(-reach, reach)
+        points.append((here.x - dy / far * by, here.y + dx / far * by))
+    out = Polygon(smooth(points, closed=True) if curved else points)
+    return out if out.is_valid else out.buffer(0)
+
+
+def parse_shape(text: str) -> tuple[bool, Polygon]:
+    """One shape; the first value says whether it cuts."""
+    said = " ".join(text.split())
+    cut, rest = _take(r"^cut\b", said)
+    torn, rest = _take(r"\btorn\b", rest)
+    rough, rest = _take(r"\brough\b", rest)
+    turn, rest = _take(rf"\bturn (-?{_NUMBER})", rest)
+    rounded, rest = _take(rf"\bround ({_NUMBER})", rest)
+    mirror, rest = _take(rf"\bmirrored (?:at )?({_NUMBER})", rest)
+    span, rest = _take(rf"\bfrom (-?{_NUMBER}) to (-?{_NUMBER})", rest)
+    words = rest.split()
+    kind = words[0] if words else ""
+    if kind not in KINDS:
+        raise ValueError(f'no shape is called "{kind}"'
+                         f"{did_you_mean(kind, KINDS)}: {', '.join(KINDS)}")
+    rest = " ".join(words[1:])
+
+    if kind in ("polygon", "blob", "tube"):
+        size, rest = _take(rf"^({_NUMBER})(?![:.\d])", rest)
+        if kind == "tube":
+            if size is None:
+                raise ValueError(_MEASURES[kind][1])
+            out = parse_path(rest).buffer(
+                float(size[1]) / 2, quad_segs=12, cap_style="round")
+        else:
+            points = [(float(x), float(y)) for x, y in _POINT.findall(rest)]
+            left = _POINT.sub(" ", rest).split()
+            if left:
+                raise ValueError(f'what is "{left[0]}"?')
+            if len(points) < 3:
+                raise ValueError(f"a {kind} has three points or more")
+            out = Polygon(smooth(points, closed=True) if kind == "blob"
+                          else points)
+            out = out if out.is_valid else out.buffer(0)
+    else:
+        at, rest = _take(rf"\bat (-?{_NUMBER}):(-?{_NUMBER})", rest)
+        sizes = [float(n) for n in re.findall(_NUMBER, rest)]
+        left = re.sub(rf"{_NUMBER}|(?<=\d)\s*x\s*(?=\d)|(?<= )x(?= )", " ",
+                      rest).replace(" x ", " ").split()
+        if left:
+            raise ValueError(f'what is "{left[0]}"?')
+        if len(sizes) != _MEASURES[kind][0] or not all(sizes):
+            raise ValueError(_MEASURES[kind][1])
+        if at is None:
+            raise ValueError(f"a {kind}: where is it? Say the middle of it, "
+                             "like at 12:8")
+        out = _about(kind, sizes, (float(at[1]), float(at[2])),
+                     (float(span[1]), float(span[2])) if span else None)
+        span = None
+    if span is not None:
+        raise ValueError('"from A to B" is for rings and wedges')
+    if rounded:
+        r = float(rounded[1])
+        out = out.buffer(-r, join_style="mitre").buffer(r, quad_segs=12)
+    if turn:
+        out = affinity.rotate(out, float(turn[1]), origin=out.envelope.centroid)
+    if torn:
+        out = _uneven(out, said, 1.1, 0.5, curved=False)
+    if rough:
+        out = _uneven(out, said, 1.6, 0.45, curved=True)
+    if mirror:
+        x = float(mirror[1])
+        out = unary_union([out, affinity.scale(out, -1, 1, origin=(x, 0))])
+    if out.is_empty:
+        raise ValueError("there is nothing left of it")
+    return cut is not None, out
+
+
+def _about(kind: str, sizes: list[float], at: Point,
+           span: tuple[float, float] | None) -> Polygon:
+    """The shapes that have a middle."""
+    if span and kind not in ("ring", "wedge"):
+        raise ValueError('"from A to B" is for rings and wedges')
+    if kind == "rect":
+        w, h = sizes[0] / 2, sizes[1] / 2
+        return Polygon([(at[0] - w, at[1] - h), (at[0] + w, at[1] - h),
+                        (at[0] + w, at[1] + h), (at[0] - w, at[1] + h)])
+    if kind in ("hexagon", "octagon"):
+        n = 6 if kind == "hexagon" else 8
+        # An octagon has flat sides to the four winds.
+        r = sizes[0] / 2 if n == 6 else sizes[0] / 2 / math.cos(math.pi / 8)
+        first = 90 if n == 6 else 22.5
+        return Polygon([compass(first + 360 * i / n, r, at)
+                        for i in range(n)])
+    if kind in ("circle", "ellipse"):
+        w, h = sizes[0] / 2, sizes[-1] / 2
+        return Polygon([
+            (at[0] + w * x, at[1] + h * y)
+            for x, y in (compass(360 * i / _SIDES, 1) for i in range(_SIDES))])
+    if kind == "wedge":
+        if span is None:
+            raise ValueError('a wedge goes "from A to B", in degrees')
+        return Polygon([at] + [compass(a, sizes[0] / 2, at)
+                               for a in _arc(*span)])
+    outer, inner = sizes
+    if inner >= outer:
+        raise ValueError("the outer side of a ring comes first: ring 12 8")
+    if span is None or (span[1] - span[0]) % 360 == 0:
+        whole = [compass(360 * i / _SIDES, 1) for i in range(_SIDES)]
+        return Polygon(
+            [(at[0] + outer / 2 * x, at[1] + outer / 2 * y)
+             for x, y in whole],
+            [[(at[0] + inner / 2 * x, at[1] + inner / 2 * y)
+              for x, y in whole]])
+    arc = _arc(*span)
+    return Polygon([compass(a, outer / 2, at) for a in arc]
+                   + [compass(a, inner / 2, at) for a in reversed(arc)])
+
+
+def parse_shapes(texts: Iterable[str]):
+    """A list of shapes put together, as a polygon (or several)."""
+    out = Polygon()
+    for text in texts:
+        cut, shape = parse_shape(text)
+        out = out.difference(shape) if cut else unary_union([out, shape])
+    if out.geom_type == "GeometryCollection":
+        out = unary_union([g for g in out.geoms if g.area])
+    return orient(out) if out.geom_type == "Polygon" else out

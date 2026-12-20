@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from nhc.authoring.deck import DeckSpec, parse_deck_way, parse_run
 from nhc.authoring.indoors import (
     Way, parse_footprint, parse_interior, parse_stairs, parse_way,
 )
@@ -24,6 +25,7 @@ from nhc.authoring.outdoors import (
 )
 from nhc.authoring.plan import MARKS, Plan, parse_plan
 from nhc.authoring.problems import PlaceError, Problem
+from nhc.authoring.shapes import parse_shapes
 from nhc.authoring.source import Map, Seq, Text, read
 from nhc.dungeon.furnish import FURNISHINGS
 from nhc.dungeon.interior.registry import ARCHETYPE_CONFIG
@@ -65,6 +67,7 @@ class ThingSpec:
     hidden: bool = False
     look: Words = field(default_factory=Words)
     holds: list[TreasureSpec] = field(default_factory=list)
+    tag: str = ""               # a letter beside it on the map
 
 
 @dataclass
@@ -181,6 +184,7 @@ class LevelSpec:
     interior: str = ""          # an archetype, or
     drawn: dict[str, set] = field(default_factory=dict)     # its rooms
     ways: list[Way] = field(default_factory=list)
+    deck: DeckSpec | None = None
     entrance: str = ""
     stairs: dict[str, str] = field(default_factory=dict)
 
@@ -279,11 +283,14 @@ class _Reader:
         return tuple(n for n in names if n)
 
 
+# Things that lead to the other one with their letter.
+TELEPORTERS = ("teleporter", "gate-ring", "portal")
 _SURFACES = ("floor", "walls", "wear")
 LITTER = ("none", "stones", "bones")
 _LEVEL_KEYS = ("plan", "name", "theme", "litter", *_SURFACES, "marks", "rooms",
                "doors", "links", "outdoors", "buildings", "things",
-               "footprint", "interior", "ways", "entrance", "stairs")
+               "footprint", "interior", "ways", "entrance", "stairs", "deck",
+               "runs")
 _ROOM_KEYS = ("name", "read", "secret", *_SURFACES, "shape", "dress",
               "things", "creatures", "treasure", "tags", "light")
 # Read and accepted, for the day the game plays them.
@@ -331,7 +338,7 @@ def parse_place(text: str, source: str = "") -> Place:
             r.keys(value, _LEVEL_KEYS, "a level")
             if isinstance(value, Map):
                 place.levels[str(key)] = _level(r, str(key), value, key.line)
-    elif "plan" in data or "footprint" in data:
+    elif "plan" in data or "footprint" in data or "deck" in data:
         level = _level(r, place_id, data, data.line)
         place.levels[place_id] = level
     elif not _LATER & set(data):
@@ -339,6 +346,7 @@ def parse_place(text: str, source: str = "") -> Place:
     if "start" in data:
         place.start = r.one_of(data["start"], place.levels, "level")
     _check_links(r, place, data)
+    _check_tags(r, place)
     r.problems = list(dict.fromkeys(r.problems))
     errors = [p for p in r.problems if not p.warning]
     if errors:
@@ -346,6 +354,25 @@ def parse_place(text: str, source: str = "") -> Place:
             r.problems, key=lambda p: (p.line, p.column)), source)
     place.warnings = r.problems
     return place
+
+
+def _check_tags(r: _Reader, place: Place) -> None:
+    """The letter of a teleporter is on the one it leads to as well."""
+    ends: dict[str, list[ThingSpec]] = {}
+    for level in place.levels.values():
+        for room in level.rooms.values():
+            for thing in room.things:
+                if thing.tag and thing.phrase.thing in TELEPORTERS:
+                    ends.setdefault(thing.tag, []).append(thing)
+    for tag, things in ends.items():
+        at = Text(tag)
+        at.line = things[-1].line
+        if len(things) == 1:
+            r.wrong(at, f'nothing else is tagged "{tag}": a teleporter '
+                    "leads to the other one with its letter")
+        elif len(things) > 2:
+            r.wrong(at, f'"{tag}" is on {len(things)} teleporters: only two '
+                    "can share a letter")
 
 
 def _level(r: _Reader, level_id: str, data: Map, line: int) -> LevelSpec:
@@ -371,6 +398,10 @@ def _level(r: _Reader, level_id: str, data: Map, line: int) -> LevelSpec:
         if "plan" in data:
             r.wrong(data["plan"], "give a plan or a footprint, not both")
         plan = Plan([])
+    elif "deck" in data:
+        if "plan" in data:
+            r.wrong(data["plan"], "give a plan or a deck, not both")
+        plan = Plan([])
     elif "plan" in data and outdoors is not None:
         rows = r.text(data["plan"], "a plan")
         plan = parse_outdoor_plan(
@@ -387,6 +418,8 @@ def _level(r: _Reader, level_id: str, data: Map, line: int) -> LevelSpec:
         level_id, plan, r.words(data.get("name"), "a name"),
         walls=walls, marks=marks, line=line, outdoors=outdoors,
         footprint=footprint)
+    if "deck" in data:
+        _deck(r, spec, data)
     _indoors(r, spec, data)
     for value in r.listed(data.get("things")):
         _thing(r, spec, value)
@@ -408,20 +441,64 @@ def _level(r: _Reader, level_id: str, data: Map, line: int) -> LevelSpec:
             r.wrong(rooms, "rooms go by their number")
             rooms = Map()
         known = {p.id for p in plan.rooms if p.numbered}
-        if footprint and not spec.interior:
+        if spec.deck:
+            known = {str(k) for k in rooms}
+        elif footprint and not spec.interior:
             known = set(spec.drawn) or {"1"}
         for key, value in rooms.items():
             # (the rooms of an interior are known once it is divided)
             if key not in known and not spec.interior:
                 r.wrong(key, f"room {key} is not "
                         f"{'in the interior' if spec.drawn else 'on the plan'}")
-            spec.rooms[str(key)] = _room(r, key, value)
+            spec.rooms[str(key)] = _room(r, key, value, spec.deck)
     _doors(r, spec, data.get("doors"))
     if data.get("links") is not None:
         links = r.keys(data["links"], ("<", ">"), "links")
         spec.links = {str(k): str(r.text(v, "a link"))
                       for k, v in links.items()}
     return spec
+
+
+def _geometry(r: _Reader, value: Any, what: str):
+    """A shape, or a list of them that add up."""
+    texts = [t for t in (r.text(v, what) for v in r.listed(value)) if t]
+    try:
+        shape = parse_shapes(texts)
+    except ValueError as e:
+        r.wrong(value if isinstance(value, Text) else texts[0], str(e))
+        return None
+    if shape.is_empty:
+        r.wrong(value, f"there is nothing left of {what}")
+        return None
+    return shape
+
+
+def _deck(r: _Reader, spec: LevelSpec, data: Map) -> None:
+    """``deck: {hull, bulk, skin}``, with ``ways`` and ``runs``."""
+    said = r.keys(data["deck"], ("hull", "bulk", "skin"), "a deck")
+    if "hull" not in said:
+        r.wrong(data["deck"], 'a deck has a hull: "hull: ellipse 40x24 at '
+                '20:12"')
+        return
+    hull = _geometry(r, said["hull"], "the hull")
+    if hull is None:
+        return
+    if min(hull.bounds[:2]) < 0:
+        r.wrong(said["hull"], "the plan starts at 0:0, and the hull goes "
+                "beyond it, to the north or the west")
+    spec.deck = DeckSpec(hull)
+    spec.litter = "none"
+    if "bulk" in said:
+        spec.deck.bulk = r.one_of(said["bulk"], FLOORS, "floor") or "plain"
+    if "skin" in said:
+        spec.deck.skin = _size(r, said["skin"])
+    for key, parse, out in (("ways", parse_deck_way, spec.deck.ways),
+                            ("runs", parse_run, spec.deck.runs)):
+        for value in r.listed(data.get(key)):
+            try:
+                out.append(parse(r.text(value, f"one of the {key}")))
+            except ValueError as e:
+                r.wrong(value, str(e))
 
 
 _HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -527,7 +604,8 @@ def _buildings(r: _Reader, spec: LevelSpec, data: Any) -> None:
 
 
 def _indoors(r: _Reader, spec: LevelSpec, data: Map) -> None:
-    given = [k for k in ("interior", "ways", "entrance") if k in data]
+    given = [k for k in ("interior", "ways", "entrance") if k in data
+             and not (k == "ways" and "deck" in data)]
     if "stairs" in data:
         _stairs(r, spec, data["stairs"])
     if given and spec.footprint is None:
@@ -544,6 +622,8 @@ def _indoors(r: _Reader, spec: LevelSpec, data: Map) -> None:
     elif "interior" in data:
         spec.interior = r.one_of(
             data["interior"], ARCHETYPE_CONFIG, "interior")
+    if spec.deck is not None:
+        return                  # it has ways of its own
     if "ways" in data and not spec.drawn:
         r.wrong(data["ways"], '"ways" goes with a drawn interior')
     for value in r.listed(data.get("ways")):
@@ -564,7 +644,7 @@ def _stairs(r: _Reader, spec: LevelSpec, data: Any) -> None:
         except PlacingError as e:
             r.wrong(said, str(e))
             continue
-        if spec.footprint is None:
+        if spec.footprint is None and spec.deck is None:
             if phrase.where:
                 r.wrong(said, "the plan shows where its stairs are; "
                         "say only what they are")
@@ -634,8 +714,37 @@ def _size(r: _Reader, value: Any) -> float:
     return float(word)
 
 
-def _room(r: _Reader, key: Text, data: Any) -> RoomSpec:
+def _deck_room(r: _Reader, key: Text, data: Map, deck: DeckSpec) -> None:
+    """What only the rooms of a deck say: where they are."""
+    if "shape" not in data:
+        r.wrong(key, f"room {key} has no shape: on a deck each says its own")
+        return
+    shape = _geometry(r, data["shape"], f"room {key}")
+    if shape is not None:
+        deck.shapes[str(key)] = shape
+    if "outside" in data and r.yes(data["outside"], "outside"):
+        deck.outside.add(str(key))
+    if "number" in data:
+        where = re.fullmatch(r"(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)",
+                             r.text(data["number"], "a place"))
+        if where is None:
+            r.wrong(data["number"], "where the number goes is a point of "
+                    "the plan: 12.5:8")
+        else:
+            deck.numbers[str(key)] = (float(where[1]), float(where[2]))
+
+
+def _room(r: _Reader, key: Text, data: Any,
+          deck: DeckSpec | None = None) -> RoomSpec:
     spec = RoomSpec(str(key), key.line)
+    if deck is not None:
+        if not isinstance(data, Map) or r.only_words(data):
+            data = Map({Text("name"): data})
+        _deck_room(r, key, data, deck)
+        data = Map({k: v for k, v in data.items()
+                    if k not in ("shape", "outside", "number")})
+        if not data:
+            return spec
     if r.only_words(data):              # "7: Dormitori"
         spec.name = r.words(data, "a name")
         return spec
@@ -678,7 +787,8 @@ def _thing(r: _Reader, spec: RoomSpec | LevelSpec, value: Any) -> None:
     words = value
     data = Map()
     if isinstance(value, Map):
-        data = r.keys(value, ("thing", "hidden", "look", "holds"), "a thing")
+        data = r.keys(value, ("thing", "hidden", "look", "holds", "tag"),
+                      "a thing")
         words = data.get("thing")
         hidden = "hidden" in data and r.yes(data["hidden"], "hidden")
     words = r.text(words, "a thing")
@@ -687,6 +797,7 @@ def _thing(r: _Reader, spec: RoomSpec | LevelSpec, value: Any) -> None:
     try:
         thing = ThingSpec(parse_phrase(words), words.line, hidden)
         _contents(r, thing, data)
+        thing.tag = str(data.get("tag") or "")
         spec.things.append(thing)
     except PlacingError as e:
         r.wrong(words, str(e))
