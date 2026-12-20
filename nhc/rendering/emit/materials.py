@@ -126,6 +126,20 @@ SPECIAL_ABYSS = 2
 SPECIAL_VOID = 3
 
 
+# Metal — style (``families/metal.rs``)
+METAL_DECK_PLATE = 0
+METAL_HEX_PLATE = 1
+METAL_GRATING = 2
+METAL_TREAD = 3
+METAL_BLACK_GLASS = 4
+METAL_CIRCUIT = 5
+METAL_RIBBED = 6
+METAL_SCALES = 7
+METAL_MACHINERY = 8
+METAL_RADIAL = 9
+METAL_MEMBRANE = 10
+
+
 def _make_material(
     family: int, style: int, sub_pattern: int, tone: int, seed: int
 ) -> MaterialT:
@@ -177,6 +191,12 @@ def material_liquid(*, style: int = LIQUID_WATER, seed: int = 0) -> MaterialT:
 
 def material_special(*, style: int = SPECIAL_CHASM, seed: int = 0) -> MaterialT:
     return _make_material(MaterialFamily.Special, style, 0, 0, seed)
+
+
+def material_metal(
+    *, style: int = METAL_DECK_PLATE, sub_pattern: int = 0, seed: int = 0,
+) -> MaterialT:
+    return _make_material(MaterialFamily.Metal, style, sub_pattern, 0, seed)
 
 
 # ── WallMaterial factories ─────────────────────────────────────
@@ -327,6 +347,16 @@ def wall_material_iron(
         family, style, WallTreatment.Iron,
         corner_style=corner_style, seed=seed,
     )
+
+
+def wall_material_deck(treatment: int, width: float = 0.0) -> WallMaterialT:
+    """The walls of a deck, and what runs along it (``hull.rs``).
+
+    ``width`` is in squares, and 0 the usual one.
+    """
+    return _make_wall_material(
+        MaterialFamily.Metal, METAL_DECK_PLATE, treatment,
+        tone=round(width * 10))
 
 
 def wall_material_post_and_rail(

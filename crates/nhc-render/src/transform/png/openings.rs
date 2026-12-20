@@ -155,6 +155,46 @@ pub(crate) fn draw_opening(
                 painter.fill_circle(c.x, c.y, 1.9, &Paint::solid(INK));
             }
         }
+        CutStyle::DoorIris => draw_iris(&f, clear, painter),
+        CutStyle::DoorSliding => {
+            // Two leaves that meet, thinner than the wall they slide into.
+            for side in [-1.0, 1.0] {
+                let leaf = f.block(
+                    clear / 2.0 - 0.8, 4.6, side * (clear / 4.0 + 0.4));
+                fill(painter, &leaf, PAPER);
+                outline(painter, &leaf, 1.3);
+                jamb(&f, side, clear, wall_width, painter);
+            }
+        }
+        CutStyle::DoorBlast => {
+            let half = wall_width.max(9.0) / 2.0 + 1.5;
+            let block = f.block(clear + 2.0, half * 2.0, 0.0);
+            fill(painter, &block, Color { r: 0x9C, g: 0xA4, b: 0xAC, a: 1.0 });
+            outline(painter, &block, 1.8);
+            // The teeth of the two leaves.
+            let teeth = [-1.0, -0.5, 0.0, 0.5, 1.0];
+            let mut seam = PathOps::new();
+            for (i, t) in teeth.iter().enumerate() {
+                let p = f.at(if i % 2 == 0 { -2.6 } else { 2.6 }, t * half);
+                if i == 0 { seam.move_to(p) } else { seam.line_to(p) };
+            }
+            painter.stroke_path(
+                &seam, &Paint::solid(INK), &Stroke { width: 1.6, ..Stroke::default() });
+        }
+        CutStyle::ForceField => {
+            let n = (clear / 4.0).round().max(3.0) as i32;
+            for i in 0..n {
+                let t = (i as f32 + 0.5) / n as f32 - 0.5;
+                for across in [-1.6, 1.6] {
+                    let shift = if across > 0.0 { 0.25 } else { -0.25 };
+                    let c = f.at((t + shift / n as f32) * clear, across);
+                    painter.fill_circle(c.x, c.y, 0.95, &Paint::solid(INK));
+                }
+            }
+            for side in [-1.0, 1.0] {
+                jamb(&f, side, clear, wall_width + 3.0, painter);
+            }
+        }
         _ => {
             let (color, share, depth) = leaf(style);
             let along = f.len * share;
@@ -191,6 +231,28 @@ pub(crate) fn draw_opening(
                 _ => {}
             }
         }
+    }
+}
+
+/// The post at one side of an opening.
+fn jamb(f: &Frame, side: f32, clear: f32, across: f32, painter: &mut dyn Painter) {
+    let post = f.block(3.0, across + 1.0, side * (clear / 2.0 + 0.6));
+    fill(painter, &post, INK);
+}
+
+/// Blades that close on the middle of the opening.
+fn draw_iris(f: &Frame, clear: f32, painter: &mut dyn Painter) {
+    const BLADES: usize = 6;
+    let r = clear * 0.40;
+    for side in [-1.0, 1.0] {
+        line(painter, f.at(side * r, 0.0), f.at(side * f.len / 2.0, 0.0), 5.0);
+    }
+    painter.fill_circle(f.mid.x, f.mid.y, r + 1.0, &Paint::solid(INK));
+    painter.fill_circle(f.mid.x, f.mid.y, r - 0.7, &Paint::solid(PAPER));
+    let at = |a: f32, r: f32| f.at(r * a.cos(), r * a.sin());
+    for i in 0..BLADES {
+        let a = std::f32::consts::TAU * i as f32 / BLADES as f32;
+        line(painter, at(a, r), at(a + 1.15, r * 0.30), 1.1);
     }
 }
 
@@ -386,10 +448,17 @@ pub(crate) fn draw(
                 continue;
             }
             WallTreatment::Masonry | WallTreatment::Partition => 8.0,
+            WallTreatment::Hull => super::hull::HULL_WIDTH,
+            WallTreatment::Bulkhead => super::hull::BULKHEAD_WIDTH,
             _ => 5.0,
         };
         let region = op.region_ref().unwrap_or("");
-        let floor = floor_color(fir, region);
+        // Through a hull one sees what is outside, not its works.
+        let floor = if wm.treatment() == WallTreatment::Hull {
+            PAPER
+        } else {
+            floor_color(fir, region)
+        };
         if cuts.is_empty() {
             continue;
         }
@@ -436,7 +505,8 @@ mod tests {
             CutStyle::DoorWood, CutStyle::DoorStone, CutStyle::DoorIron,
             CutStyle::DoorSecret, CutStyle::Archway,
             CutStyle::DoorWoodOak, CutStyle::DoorIronBanded,
-            CutStyle::DoorMagical, CutStyle::DoorBronze,
+            CutStyle::DoorMagical, CutStyle::DoorBronze, CutStyle::DoorIris,
+            CutStyle::DoorSliding, CutStyle::DoorBlast, CutStyle::ForceField,
         ] {
             assert!(calls(style) > 1, "{style:?}");
         }

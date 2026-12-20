@@ -15,3 +15,10 @@ class WallTreatment(object):
     PostAndRail = 9
     Hedge = 10
     DrystoneLowWall = 11
+    Hull = 12
+    Bulkhead = 13
+    Pipe = 14
+    Cable = 15
+    Duct = 16
+    Stripe = 17
+    Track = 18

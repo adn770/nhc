@@ -90,7 +90,8 @@ def _offset_byte(shift: float) -> int:
     return max(1, min(255, round(128 + shift * 64)))
 
 
-STAIR_STYLES = ("straight", "spiral", "ladder", "trapdoor", "shaft")
+STAIR_STYLES = ("straight", "spiral", "ladder", "trapdoor", "shaft", "lift",
+                "hatch")
 
 # The painter draws a flight that goes east; quarter turns from there.
 _GOING = {"east": 0, "south": 1, "west": 2, "north": 3}
@@ -150,8 +151,9 @@ def _stair_ops(level: Any) -> tuple[list[OpEntryT], list[Any]]:
         down = tile.feature == "stairs_down"
         look = looks.get((x, y)) or StairLook()
         going = stair_heading(level, x, y)
-        if look.style in ("ladder", "trapdoor", "shaft"):
-            thing = "ladder"
+        if look.style in ("ladder", "trapdoor", "shaft", "lift", "hatch"):
+            thing = {"lift": "lift", "hatch": "floor-hatch"}.get(
+                look.style, "ladder")
             if look.style == "trapdoor" and down:
                 thing = "trapdoor"
             elif look.style == "shaft":
@@ -236,13 +238,18 @@ def _ops_of(placed: list[Any], seed: int) -> list[OpEntryT]:
         # thing is placed by its middle.
         back = (thing.span - 1) / 2 * item.size
         dx, dy = item.dx - back, item.dy - back
-        if not (turns or dx or dy or extent) and item.size == 1.0:
+        if not (turns or dx or dy or extent or item.turn) and (
+                item.size == 1.0):
             plain.setdefault((thing.kind, thing.variant), []).append(
                 _make_anchor(item.x, item.y, variant=thing.variant))
             continue
         anchor = _make_anchor(
             item.x, item.y, variant=thing.variant, orientation=turns,
             scale=extent)
+        if item.turn:
+            # Any angle: 128ths of a turn, under a flag.
+            anchor.orientation = 0x80 | round(
+                (turns * 90 + item.turn) / 360 * 128) & 0x7F
         anchor.cxOff = _offset_byte(dx)
         anchor.cyOff = _offset_byte(dy)
         op = _make_fixture_op(

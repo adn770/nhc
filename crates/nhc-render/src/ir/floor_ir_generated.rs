@@ -19,10 +19,10 @@ pub mod _fb {
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MIN_CUT_STYLE: u8 = 0;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-pub const ENUM_MAX_CUT_STYLE: u8 = 11;
+pub const ENUM_MAX_CUT_STYLE: u8 = 15;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_CUT_STYLE: [CutStyle; 12] = [
+pub const ENUM_VALUES_CUT_STYLE: [CutStyle; 16] = [
   CutStyle::None,
   CutStyle::WoodGate,
   CutStyle::PortcullisGate,
@@ -35,6 +35,10 @@ pub const ENUM_VALUES_CUT_STYLE: [CutStyle; 12] = [
   CutStyle::DoorIronBanded,
   CutStyle::DoorMagical,
   CutStyle::DoorBronze,
+  CutStyle::DoorIris,
+  CutStyle::DoorSliding,
+  CutStyle::DoorBlast,
+  CutStyle::ForceField,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -54,9 +58,13 @@ impl CutStyle {
   pub const DoorIronBanded: Self = Self(9);
   pub const DoorMagical: Self = Self(10);
   pub const DoorBronze: Self = Self(11);
+  pub const DoorIris: Self = Self(12);
+  pub const DoorSliding: Self = Self(13);
+  pub const DoorBlast: Self = Self(14);
+  pub const ForceField: Self = Self(15);
 
   pub const ENUM_MIN: u8 = 0;
-  pub const ENUM_MAX: u8 = 11;
+  pub const ENUM_MAX: u8 = 15;
   pub const ENUM_VALUES: &'static [Self] = &[
     Self::None,
     Self::WoodGate,
@@ -70,6 +78,10 @@ impl CutStyle {
     Self::DoorIronBanded,
     Self::DoorMagical,
     Self::DoorBronze,
+    Self::DoorIris,
+    Self::DoorSliding,
+    Self::DoorBlast,
+    Self::ForceField,
   ];
   /// Returns the variant's name or "" if unknown.
   pub fn variant_name(self) -> Option<&'static str> {
@@ -86,6 +98,10 @@ impl CutStyle {
       Self::DoorIronBanded => Some("DoorIronBanded"),
       Self::DoorMagical => Some("DoorMagical"),
       Self::DoorBronze => Some("DoorBronze"),
+      Self::DoorIris => Some("DoorIris"),
+      Self::DoorSliding => Some("DoorSliding"),
+      Self::DoorBlast => Some("DoorBlast"),
+      Self::ForceField => Some("ForceField"),
       _ => None,
     }
   }
@@ -499,10 +515,10 @@ impl ::flatbuffers::SimpleToVerifyInSlice for CornerStyle {}
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MIN_MATERIAL_FAMILY: u8 = 0;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-pub const ENUM_MAX_MATERIAL_FAMILY: u8 = 6;
+pub const ENUM_MAX_MATERIAL_FAMILY: u8 = 7;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_MATERIAL_FAMILY: [MaterialFamily; 7] = [
+pub const ENUM_VALUES_MATERIAL_FAMILY: [MaterialFamily; 8] = [
   MaterialFamily::Plain,
   MaterialFamily::Cave,
   MaterialFamily::Wood,
@@ -510,6 +526,7 @@ pub const ENUM_VALUES_MATERIAL_FAMILY: [MaterialFamily; 7] = [
   MaterialFamily::Earth,
   MaterialFamily::Liquid,
   MaterialFamily::Special,
+  MaterialFamily::Metal,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -524,9 +541,10 @@ impl MaterialFamily {
   pub const Earth: Self = Self(4);
   pub const Liquid: Self = Self(5);
   pub const Special: Self = Self(6);
+  pub const Metal: Self = Self(7);
 
   pub const ENUM_MIN: u8 = 0;
-  pub const ENUM_MAX: u8 = 6;
+  pub const ENUM_MAX: u8 = 7;
   pub const ENUM_VALUES: &'static [Self] = &[
     Self::Plain,
     Self::Cave,
@@ -535,6 +553,7 @@ impl MaterialFamily {
     Self::Earth,
     Self::Liquid,
     Self::Special,
+    Self::Metal,
   ];
   /// Returns the variant's name or "" if unknown.
   pub fn variant_name(self) -> Option<&'static str> {
@@ -546,6 +565,7 @@ impl MaterialFamily {
       Self::Earth => Some("Earth"),
       Self::Liquid => Some("Liquid"),
       Self::Special => Some("Special"),
+      Self::Metal => Some("Metal"),
       _ => None,
     }
   }
@@ -603,10 +623,10 @@ impl ::flatbuffers::SimpleToVerifyInSlice for MaterialFamily {}
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MIN_WALL_TREATMENT: u8 = 0;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-pub const ENUM_MAX_WALL_TREATMENT: u8 = 11;
+pub const ENUM_MAX_WALL_TREATMENT: u8 = 18;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_WALL_TREATMENT: [WallTreatment; 12] = [
+pub const ENUM_VALUES_WALL_TREATMENT: [WallTreatment; 19] = [
   WallTreatment::PlainStroke,
   WallTreatment::Masonry,
   WallTreatment::Partition,
@@ -619,6 +639,13 @@ pub const ENUM_VALUES_WALL_TREATMENT: [WallTreatment; 12] = [
   WallTreatment::PostAndRail,
   WallTreatment::Hedge,
   WallTreatment::DrystoneLowWall,
+  WallTreatment::Hull,
+  WallTreatment::Bulkhead,
+  WallTreatment::Pipe,
+  WallTreatment::Cable,
+  WallTreatment::Duct,
+  WallTreatment::Stripe,
+  WallTreatment::Track,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -638,9 +665,16 @@ impl WallTreatment {
   pub const PostAndRail: Self = Self(9);
   pub const Hedge: Self = Self(10);
   pub const DrystoneLowWall: Self = Self(11);
+  pub const Hull: Self = Self(12);
+  pub const Bulkhead: Self = Self(13);
+  pub const Pipe: Self = Self(14);
+  pub const Cable: Self = Self(15);
+  pub const Duct: Self = Self(16);
+  pub const Stripe: Self = Self(17);
+  pub const Track: Self = Self(18);
 
   pub const ENUM_MIN: u8 = 0;
-  pub const ENUM_MAX: u8 = 11;
+  pub const ENUM_MAX: u8 = 18;
   pub const ENUM_VALUES: &'static [Self] = &[
     Self::PlainStroke,
     Self::Masonry,
@@ -654,6 +688,13 @@ impl WallTreatment {
     Self::PostAndRail,
     Self::Hedge,
     Self::DrystoneLowWall,
+    Self::Hull,
+    Self::Bulkhead,
+    Self::Pipe,
+    Self::Cable,
+    Self::Duct,
+    Self::Stripe,
+    Self::Track,
   ];
   /// Returns the variant's name or "" if unknown.
   pub fn variant_name(self) -> Option<&'static str> {
@@ -670,6 +711,13 @@ impl WallTreatment {
       Self::PostAndRail => Some("PostAndRail"),
       Self::Hedge => Some("Hedge"),
       Self::DrystoneLowWall => Some("DrystoneLowWall"),
+      Self::Hull => Some("Hull"),
+      Self::Bulkhead => Some("Bulkhead"),
+      Self::Pipe => Some("Pipe"),
+      Self::Cable => Some("Cable"),
+      Self::Duct => Some("Duct"),
+      Self::Stripe => Some("Stripe"),
+      Self::Track => Some("Track"),
       _ => None,
     }
   }

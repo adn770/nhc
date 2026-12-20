@@ -33,7 +33,7 @@ from nhc.rendering.ir._fb.OpEntry import OpEntryT
 from nhc.rendering.ir._fb.StrokeOp import StrokeOpT
 from nhc.rendering.emit.materials import (
     STONE_ASHLAR, STONE_BRICK, WOOD_OAK,
-    wall_material_adobe, wall_material_fortification,
+    wall_material_adobe, wall_material_deck, wall_material_fortification,
     wall_material_masonry,
     wall_material_palisade, wall_material_partition,
     wall_material_plain_stroke,
@@ -82,7 +82,7 @@ def emit_strokes(builder: Any) -> list[OpEntryT]:
     from nhc.dungeon.generators.cellular import CaveShape
     from nhc.dungeon.model import (
         CircleShape, CrossShape, HybridShape, LShape, OctagonShape,
-        PillShape, PolygonShape, RectShape, TempleShape,
+        PillShape, PolygonShape, RectShape, TempleShape, VectorShape,
     )
     from nhc.rendering._cave_geometry import _cave_raw_exterior_coords
     from nhc.rendering._floor_layers import (
@@ -90,7 +90,7 @@ def emit_strokes(builder: Any) -> list[OpEntryT]:
     )
     from nhc.rendering._outline_helpers import (
         cuts_for_cave_mouths, cuts_for_doorless_openings, cuts_for_room_corridor_openings,
-        cuts_for_room_doors,
+        cuts_for_room_doors, cuts_of_shape,
     )
 
     ctx = builder.ctx
@@ -116,6 +116,8 @@ def emit_strokes(builder: Any) -> list[OpEntryT]:
                     continue
                 wm = _room_walls(room, ctx.seed)
                 cuts = (
+                    cuts_of_shape(room.shape.cuts)
+                    if isinstance(room.shape, VectorShape) else
                     cuts_for_room_doors(room, level)
                     + cuts_for_room_corridor_openings(room, level)
                 )
@@ -170,6 +172,8 @@ def emit_strokes(builder: Any) -> list[OpEntryT]:
                 cuts=[],
             )))
 
+    result.extend(_emit_hull_strokes(level))
+
     # 5. Site enclosure (when site.surface == level).
     site = getattr(builder, "site", None)
     if site is not None and level is getattr(site, "surface", None):
@@ -191,6 +195,28 @@ def emit_strokes(builder: Any) -> list[OpEntryT]:
                     ))
                     break
 
+    return result
+
+
+def _emit_hull_strokes(level: Any) -> list[OpEntryT]:
+    """The skin of a ship, and what runs along its decks."""
+    from nhc.rendering._ir_helpers import CELL
+    from nhc.rendering._outline_helpers import (
+        cuts_of_shape, outline_from_polygon,
+    )
+    from nhc.rendering.surfaces import RUNS, WALLS
+
+    result: list[OpEntryT] = []
+    for run in getattr(level, "runs", None) or []:
+        result.append(_wrap(_make_stroke_op(
+            outline=outline_from_polygon(
+                [(x * CELL, y * CELL) for x, y in run.points], closed=False),
+            wall_material=wall_material_deck(RUNS[run.kind], run.width))))
+    hull = getattr(level, "hull", None)
+    if hull is not None:
+        result.append(_wrap(_make_stroke_op(
+            region_ref="hull", wall_material=WALLS["hull"](0),
+            cuts=cuts_of_shape(hull.cuts))))
     return result
 
 

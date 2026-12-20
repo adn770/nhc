@@ -1944,6 +1944,7 @@ pub fn draw<'a>(
 ///
 /// - `orientation`: quarter turns clockwise, about the tile's centre.
 ///   Stairs keep their direction in bit 0 and their turns in bits 1-2.
+///   With bit 7, the other seven are any angle, in 128ths of a turn.
 /// - `cx_off` / `cy_off`: shift in 64ths of a tile from 128 (no
 ///   shift); 0 means unset.
 ///
@@ -1959,20 +1960,21 @@ fn placement(
     ) {
         return (None, None);
     }
-    let turns = if kind == FixtureKind::Stair {
-        (a.orientation() >> 1) & 3
+    let angle = if kind == FixtureKind::Stair {
+        f32::from((a.orientation() >> 1) & 3) / 4.0
+    } else if a.orientation() & 0x80 != 0 {
+        f32::from(a.orientation() & 0x7F) / 128.0
     } else {
-        a.orientation() & 3
-    };
+        f32::from(a.orientation() & 3) / 4.0
+    } * std::f32::consts::TAU;
     let shift = |v: u8| {
         if v == 0 { 0.0 } else { (f64::from(v) - 128.0) / 64.0 * CELL }
     };
     let (dx, dy) = (shift(a.cx_off()), shift(a.cy_off()));
     let cx = ((f64::from(a.x()) + 0.5) * CELL) as f32;
     let cy = ((f64::from(a.y()) + 0.5) * CELL) as f32;
-    let angle = f32::from(turns) * std::f32::consts::FRAC_PI_2;
     (
-        (turns != 0).then(|| Transform::rotate_around(angle, cx, cy)),
+        (angle != 0.0).then(|| Transform::rotate_around(angle, cx, cy)),
         (dx != 0.0 || dy != 0.0)
             .then(|| Transform::translate(dx as f32, dy as f32)),
     )
@@ -1988,7 +1990,8 @@ fn draw_fixture_kind<'a>(
         && anchors.get(0).variant() & super::props::PLAN != 0;
     if plan || super::props::is_prop(kind) {
         for i in 0..anchors.len() {
-            super::props::paint(kind, &anchors.get(i), painter);
+            super::props::paint(
+                kind, &anchors.get(i), op.scale(), painter);
         }
         return true;
     }

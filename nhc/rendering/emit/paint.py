@@ -148,6 +148,12 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
                 material=material_cave(seed=0),
             )))
 
+    # The works of a ship, under its rooms.
+    hull = getattr(level, "hull", None)
+    if hull is not None:
+        result.append(_wrap(_make_paint_op(
+            region_ref="hull", material=FLOORS[hull.bulk](ctx.seed))))
+
     # 2. Per-room (excluding cave rooms; suppressed when building
     # polygon is set).
     for idx, room in enumerate(level.rooms):

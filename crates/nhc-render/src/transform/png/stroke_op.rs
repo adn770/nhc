@@ -41,6 +41,7 @@ fn family_from_fb(family: MaterialFamily) -> Family {
         MaterialFamily::Earth => Family::Earth,
         MaterialFamily::Liquid => Family::Liquid,
         MaterialFamily::Special => Family::Special,
+        MaterialFamily::Metal => Family::Metal,
         _ => Family::Plain,
     }
 }
@@ -195,6 +196,15 @@ pub fn draw<'a>(
         _ => {}
     }
 
+    if super::hull::is_deck(wm.treatment()) {
+        let Some(path) = line_or_rings(&outline) else { return false };
+        let light = substance_color(
+            family, wm.style(), 0, PaletteRole::Highlight,
+        );
+        super::hull::draw(&path, wm.treatment(), wm.tone(), light, painter);
+        return true;
+    }
+
     // An open line: the partitions inside a building.
     if !outline.closed() {
         let verts = match outline.vertices() {
@@ -236,6 +246,20 @@ pub fn draw<'a>(
     };
     painter.stroke_path(stroke_path, &paint, &stroke);
     true
+}
+
+/// The path of an outline, whether it closes or not.
+fn line_or_rings(outline: &crate::ir::Outline<'_>) -> Option<PathOps> {
+    if outline.closed() {
+        return outline_to_path(outline).map(|(path, _)| path);
+    }
+    let verts = outline.vertices()?;
+    let mut path = PathOps::new();
+    for (i, v) in verts.iter().enumerate() {
+        let p = Vec2::new(v.x(), v.y());
+        if i == 0 { path.move_to(p) } else { path.line_to(p) };
+    }
+    (path.len() >= 2).then_some(path)
 }
 
 /// The winding wall of a cave, when `op` strokes one.

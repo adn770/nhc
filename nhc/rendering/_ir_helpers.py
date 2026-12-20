@@ -30,6 +30,7 @@ def mask_secret_doors_as_walls(level: Level) -> Level:
     inherits the door tile's ``explored`` / ``visible`` flags so it
     reads as already-seen masonry, matching the adjacent walls.
     """
+    level = _without_secret_cuts(level)
     if not any(t.feature == "door_secret" for t in level.iter_tiles()):
         return level
     new_rows: list[list[Tile]] = []
@@ -48,6 +49,28 @@ def mask_secret_doors_as_walls(level: Level) -> Level:
                 new_row.append(t)
         new_rows.append(new_row)
     return dataclasses.replace(level, _tiles=new_rows)
+
+
+def _without_secret_cuts(level: Level) -> Level:
+    """The same for the rooms of a deck, which carry their openings."""
+    from nhc.dungeon.model import VectorShape
+
+    def hides(room) -> bool:
+        return isinstance(room.shape, VectorShape) and any(
+            c[4] == "secret" for c in room.shape.cuts)
+
+    if not any(hides(r) for r in getattr(level, "rooms", None) or []):
+        return level
+    rooms = []
+    for room in level.rooms:
+        if hides(room):
+            s = room.shape
+            room = dataclasses.replace(room, shape=VectorShape(
+                s.floor_tiles(room.rect), s.polygon,
+                [c for c in s.cuts if c[4] != "secret"]))
+        rooms.append(room)
+    return dataclasses.replace(level, rooms=rooms)
+
 
 # ── Constants (shared across IR-emitter modules) ───────────────────
 

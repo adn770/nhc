@@ -11,6 +11,7 @@ from typing import Any, Callable
 
 from nhc.rendering.emit import materials as m
 from nhc.rendering.ir._fb.MaterialFamily import MaterialFamily
+from nhc.rendering.ir._fb.WallTreatment import WallTreatment
 
 
 def _stone(style: int, sub: int = 0) -> Callable[[int], Any]:
@@ -26,6 +27,11 @@ def _wood(species: int, layout: int = m.WOOD_PLANK,
 
 def _earth(style: int) -> Callable[[int], Any]:
     return lambda seed: m.material_earth(style=style, seed=seed)
+
+
+def _metal(style: int, sub: int = 0) -> Callable[[int], Any]:
+    return lambda seed: m.material_metal(
+        style=style, sub_pattern=sub, seed=seed)
 
 
 # Every floor takes the seed its pattern is drawn with.
@@ -69,6 +75,19 @@ FLOORS: dict[str, Callable[[int], Any]] = {
     "stubble": _earth(m.EARTH_STUBBLE),
     "vegetables": _earth(m.EARTH_VEGETABLES),
     "vineyard": _earth(m.EARTH_VINEYARD),
+    # Decks
+    "deck-plate": _metal(m.METAL_DECK_PLATE),
+    "hex-plate": _metal(m.METAL_HEX_PLATE),
+    "radial-plate": _metal(m.METAL_RADIAL),
+    "grating": _metal(m.METAL_GRATING),
+    "tread-plate": _metal(m.METAL_TREAD),
+    "ribbed-plate": _metal(m.METAL_RIBBED),
+    "ribbed-plate-upright": _metal(m.METAL_RIBBED, 1),
+    "black-glass": _metal(m.METAL_BLACK_GLASS),
+    "circuit": _metal(m.METAL_CIRCUIT),
+    "scales": _metal(m.METAL_SCALES),
+    "membrane": _metal(m.METAL_MEMBRANE),
+    "machinery": _metal(m.METAL_MACHINERY),
 }
 
 # Open ground, with its names in Catalan and Spanish.
@@ -108,6 +127,15 @@ WALLS: dict[str, Callable[[int], Any]] = {
     "drystone": lambda seed: m.wall_material_drystone(seed=seed),
     "adobe": lambda seed: m.wall_material_adobe(seed=seed),
     "iron": lambda seed: m.wall_material_iron(seed=seed),
+    "bulkhead": lambda seed: m.wall_material_deck(WallTreatment.Bulkhead),
+    "hull": lambda seed: m.wall_material_deck(WallTreatment.Hull),
+}
+
+# What runs along a line (``Level.runs``).
+RUNS: dict[str, int] = {
+    "pipe": WallTreatment.Pipe, "cable": WallTreatment.Cable,
+    "duct": WallTreatment.Duct, "stripe": WallTreatment.Stripe,
+    "track": WallTreatment.Track,
 }
 
 # Decorator bits (``emit/stamp.py``), by name.
@@ -125,13 +153,15 @@ def wear_mask(room: Any) -> int:
 
     Left to itself a plain floor has the broken grid with its cracks
     and scratches; a paved or boarded one draws its own joints, so it
-    keeps only the cracks and scratches.
+    keeps only the cracks and scratches, and metal has neither.
     """
     wear = getattr(room, "wear", None)
     if wear is None:
         plain = getattr(room, "floor", "") in ("", "plain")
+        metal = not plain and FLOORS[room.floor](0).family == (
+            MaterialFamily.Metal)
         wear = (("grid", "cracks", "scratches") if plain
-                else ("cracks", "scratches"))
+                else () if metal else ("cracks", "scratches"))
     mask = 0
     for name in wear:
         mask |= WEAR[name]

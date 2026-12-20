@@ -417,7 +417,26 @@ DOOR_STYLES: dict[str, int] = {
     "portcullis": CutStyle.PortcullisGate,
     "gate": CutStyle.WoodGate,
     "archway": CutStyle.Archway,
+    "iris": CutStyle.DoorIris,
+    "sliding": CutStyle.DoorSliding,
+    "blast": CutStyle.DoorBlast,
+    "force-field": CutStyle.ForceField,
 }
+
+
+def cuts_of_shape(
+    cuts: list[tuple[float, float, float, float, str]],
+) -> list[CutT]:
+    """The openings of a ``VectorShape`` or a hull."""
+    out = []
+    for x0, y0, x1, y1, style in cuts:
+        cut = CutT()
+        cut.start = _vec2(x0 * CELL, y0 * CELL)
+        cut.end = _vec2(x1 * CELL, y1 * CELL)
+        cut.style = (CutStyle.DoorSecret if style == "secret"
+                     else DOOR_STYLES[style] if style else 0)
+        out.append(cut)
+    return out
 
 
 _SIDE_DELTA: dict[str, tuple[int, int]] = {

@@ -149,7 +149,8 @@ def build_render_context(
     # Inverse gates resolved once. Match the existing scattered
     # checks in svg.py / _floor_detail.py exactly so Phase 1 is a
     # pure rename of conditions.
-    shadows_enabled = not is_building
+    shadows_enabled = (
+        not is_building and getattr(level, "hull", None) is None)
     hatching_enabled = not is_building and not is_surface
     atmospherics_enabled = True
     macabre_detail = not is_building

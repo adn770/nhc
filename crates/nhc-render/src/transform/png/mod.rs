@@ -25,6 +25,7 @@ use crate::painter::{Painter, SkiaPainter};
 pub mod enclosure;
 pub mod fixture_op;
 pub mod hatch_op;
+mod hull;
 mod openings;
 pub mod masonry;
 pub mod paint_op;
@@ -374,6 +375,7 @@ pub fn material_from_fb(m: Material<'_>) -> PodMaterial {
         MaterialFamily::Earth => Family::Earth,
         MaterialFamily::Liquid => Family::Liquid,
         MaterialFamily::Special => Family::Special,
+        MaterialFamily::Metal => Family::Metal,
         // Plain (default) and any unknown trailing variant fall
         // through to Plain. The schema rejects unknown enum values
         // at the FB layer, so the catch-all is defensive only.
@@ -439,6 +441,7 @@ mod tests {
             (MaterialFamily::Earth, Family::Earth),
             (MaterialFamily::Liquid, Family::Liquid),
             (MaterialFamily::Special, Family::Special),
+            (MaterialFamily::Metal, Family::Metal),
         ] {
             let buf = build_material(fam_fb, 0);
             let m = flatbuffers::root::<Material>(&buf).expect("parse");

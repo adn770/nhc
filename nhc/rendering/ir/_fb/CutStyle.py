@@ -15,3 +15,7 @@ class CutStyle(object):
     DoorIronBanded = 9
     DoorMagical = 10
     DoorBronze = 11
+    DoorIris = 12
+    DoorSliding = 13
+    DoorBlast = 14
+    ForceField = 15

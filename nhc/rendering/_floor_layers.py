@@ -86,7 +86,7 @@ def _collect_corridor_tiles(
     sits in a corridor and reads as a framed doorway. They are left
     out on:
 
-    - building floors (``building_id`` set) — doors connect rooms,
+    - building floors (``building_id`` set) and decks — doors connect rooms,
       not corridors; and
     - site surfaces (``metadata.prerevealed``) — building *entry*
       doors sit on the street.
@@ -98,6 +98,7 @@ def _collect_corridor_tiles(
     prerevealed = bool(getattr(meta, "prerevealed", False))
     include_doors = (
         getattr(level, "building_id", None) is None
+        and getattr(level, "hull", None) is None
         and not prerevealed
     )
     tiles: set[tuple[int, int]] = set()

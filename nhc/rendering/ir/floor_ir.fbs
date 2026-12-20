@@ -94,6 +94,13 @@ enum CutStyle : ubyte {
   DoorIronBanded = 9,
   DoorMagical    = 10,
   DoorBronze     = 11,
+  // Doors of ships and stranger places: blades that close on a centre,
+  // two leaves that slide into the wall, heavy leaves with teeth, and
+  // a curtain of light between two posts. Appended (no renumber).
+  DoorIris       = 12,
+  DoorSliding    = 13,
+  DoorBlast      = 14,
+  ForceField     = 15,
 }
 
 table Cut {
@@ -168,6 +175,7 @@ enum MaterialFamily : ubyte {
   Earth   = 4,
   Liquid  = 5,
   Special = 6,
+  Metal   = 7,
 }
 
 enum WallTreatment : ubyte {
@@ -201,6 +209,17 @@ enum WallTreatment : ubyte {
   // lower height than full ``Drystone``. Per-edge chain of
   // small ovals along the polygon outline.
   DrystoneLowWall = 11,
+  // Decks (``transform/png/hull.rs``). ``Hull`` is the double skin of a
+  // ship and ``Bulkhead`` the walls inside it. The others are runs along
+  // an open line, as wide as ``tone`` says in tenths of a square.
+  // Appended (no renumber).
+  Hull            = 12,
+  Bulkhead        = 13,
+  Pipe            = 14,
+  Cable           = 15,
+  Duct            = 16,
+  Stripe          = 17,
+  Track           = 18,
 }
 
 enum PathStyle : ubyte {

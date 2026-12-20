@@ -13,6 +13,7 @@ from nhc.dungeon.generators.cellular import CaveShape
 from nhc.dungeon.model import (
     CircleShape, CrossShape, HybridShape, Level, LShape,
     OctagonShape, PillShape, PolygonShape, RectShape, TempleShape,
+    VectorShape,
 )
 from nhc.rendering._ir_helpers import CELL
 
@@ -51,6 +52,10 @@ def _room_shapely_polygon(room) -> Polygon | None:
             (px, py), (px + pw, py),
             (px + pw, py + ph), (px, py + ph),
         ])
+
+    if isinstance(shape, VectorShape):
+        from shapely import affinity
+        return affinity.scale(shape.polygon, CELL, CELL, origin=(0, 0))
 
     if isinstance(shape, PolygonShape):
         from nhc.rendering._floor_layers import _terrain_cluster_geom
@@ -279,6 +284,10 @@ def _build_dungeon_polygon(
 
     if cave_wall_poly is not None and not cave_wall_poly.is_empty:
         polys.append(cave_wall_poly)
+    hull = getattr(level, "hull", None)
+    if hull is not None:
+        from shapely import affinity
+        polys.append(affinity.scale(hull.polygon, CELL, CELL, origin=(0, 0)))
 
     if not polys:
         return Polygon()

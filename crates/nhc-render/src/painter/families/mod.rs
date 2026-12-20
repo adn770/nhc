@@ -15,6 +15,7 @@
 pub mod cave;
 pub mod earth;
 pub mod liquid;
+pub mod metal;
 pub mod plain;
 pub mod special;
 pub mod stone;

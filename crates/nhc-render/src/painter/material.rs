@@ -21,7 +21,7 @@ use crate::painter::{Color, FillRule, Paint, Painter, PathOps};
 /// Per-family stable identifier. Mirrors
 /// `nhc.rendering.ir._fb.MaterialFamily` value-for-value
 /// (Plain=0, Cave=1, Wood=2, Stone=3, Earth=4, Liquid=5,
-/// Special=6). The atomic cut at Phase 1.8 renames the FB enum
+/// Special=6, Metal=7). The atomic cut at Phase 1.8 renames the FB enum
 /// to `MaterialFamily`; this Rust mirror's name stays as `Family`
 /// to read fluently inside the painter module.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,6 +33,7 @@ pub enum Family {
     Earth,
     Liquid,
     Special,
+    Metal,
 }
 
 /// Backend-agnostic Material POD.
@@ -89,6 +90,7 @@ pub fn paint_material<P: Painter + ?Sized>(
         Family::Earth => super::families::earth::paint(painter, region_path, material),
         Family::Liquid => super::families::liquid::paint(painter, region_path, material),
         Family::Special => super::families::special::paint(painter, region_path, material),
+        Family::Metal => super::families::metal::paint(painter, region_path, material),
     }
 }
 
@@ -131,7 +133,9 @@ pub fn substance_color(
     tone: u8,
     role: PaletteRole,
 ) -> Color {
-    use super::families::{cave, earth, liquid, plain, special, stone, wood};
+    use super::families::{
+        cave, earth, liquid, metal, plain, special, stone, wood,
+    };
     match family {
         Family::Plain => match role {
             PaletteRole::Base => plain::PLAIN_FILL,
@@ -172,6 +176,14 @@ pub fn substance_color(
         }
         Family::Liquid => {
             let p = liquid::palette(style);
+            match role {
+                PaletteRole::Base => p.base,
+                PaletteRole::Highlight => p.highlight,
+                PaletteRole::Shadow => p.shadow,
+            }
+        }
+        Family::Metal => {
+            let p = metal::palette(style);
             match role {
                 PaletteRole::Base => p.base,
                 PaletteRole::Highlight => p.highlight,

@@ -73,6 +73,14 @@ struct Tile<'a> {
     y: f32,
     /// How far each edge is moved out, in tiles.
     out: (f32, f32),
+    /// Share of their width that the lines keep.
+    pen: f32,
+}
+
+/// Grown past three times its size a thing is a machine or a boat, and
+/// its outline would be as thick as a wall: the pen stays at twice.
+fn pen(scale: f32) -> f32 {
+    if scale > 3.0 { 2.0 / scale } else { 1.0 }
 }
 
 /// Part of a tile, at each side, that moves out with the edge.
@@ -155,6 +163,7 @@ impl Tile<'_> {
     }
 
     fn shape(&mut self, points: &[(f32, f32)], fill: Color, width: f32) {
+        let width = width * self.pen;
         let mut path = PathOps::new();
         for (i, (x, y)) in points.iter().enumerate() {
             let p = self.at(*x, *y);
@@ -180,6 +189,7 @@ impl Tile<'_> {
 
     /// Dark disc with the filled one inside: an outlined circle.
     fn disc(&mut self, x: f32, y: f32, r: f32, fill: Color, width: f32) {
+        let width = width * self.pen;
         let c = self.at(x, y);
         let r = r * CELL;
         if width > 0.0 {
@@ -193,6 +203,7 @@ impl Tile<'_> {
     }
 
     fn line(&mut self, points: &[(f32, f32)], width: f32) {
+        let width = width * self.pen;
         let mut path = PathOps::new();
         for (i, (x, y)) in points.iter().enumerate() {
             let p = self.at(*x, *y);
@@ -225,8 +236,11 @@ fn ring(n: usize, outer: f32, inner: f32, turn: f32) -> Vec<(f32, f32)> {
         .collect()
 }
 
-/// Paint the plan view of `kind` about the anchor's tile.
-pub(crate) fn paint(kind: FixtureKind, a: &Anchor, painter: &mut dyn Painter) {
+/// Paint the plan view of `kind` about the anchor's tile. `scale` is
+/// how much the caller is enlarging it.
+pub(crate) fn paint(
+    kind: FixtureKind, a: &Anchor, scale: f32, painter: &mut dyn Painter,
+) {
     let variant = if kind == FixtureKind::Prop {
         a.variant()
     } else {
@@ -238,6 +252,7 @@ pub(crate) fn paint(kind: FixtureKind, a: &Anchor, painter: &mut dyn Painter) {
         x: a.x() as f32 * CELL,
         y: a.y() as f32 * CELL,
         out: ((long - 1.0) / 2.0, (deep - 1.0) / 2.0),
+        pen: pen(scale),
     };
     if long > 1.0 && repeats(kind, variant) {
         let first = t.x - t.out.0 * CELL;
@@ -511,7 +526,7 @@ mod tests {
 
     fn painted(kind: FixtureKind) -> usize {
         let mut p = MockPainter::default();
-        paint(kind, &Anchor::new(1, 1, PLAN, 0, 0, 0, 0, 0, 0), &mut p);
+        paint(kind, &Anchor::new(1, 1, PLAN, 0, 0, 0, 0, 0, 0), 1.0, &mut p);
         p.calls.len()
     }
 
@@ -570,12 +585,20 @@ mod tests {
         assert_eq!(pulled(0.5, 1.0), 0.5);
         let count = |kind, scale| {
             let mut p = MockPainter::default();
-            paint(kind, &Anchor::new(1, 1, PLAN, 0, scale, 0, 0, 0, 0), &mut p);
+            paint(kind, &Anchor::new(1, 1, PLAN, 0, scale, 0, 0, 0, 0), 1.0, &mut p);
             p.calls.len()
         };
         let table = FixtureKind::Table;
         assert_eq!(count(table, 4), count(table, 0));
         let shelf = FixtureKind::Bookshelf;
         assert_eq!(count(shelf, 4), 3 * count(shelf, 0));
+    }
+
+    #[test]
+    fn a_big_thing_is_drawn_with_a_thinner_pen() {
+        assert_eq!((pen(1.0), pen(3.0)), (1.0, 1.0));
+        for scale in [3.5, 4.4, 8.0] {
+            assert!((pen(scale) * scale - 2.0).abs() < 1e-4);
+        }
     }
 }

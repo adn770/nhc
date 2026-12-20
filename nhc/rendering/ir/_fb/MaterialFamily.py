@@ -10,3 +10,4 @@ class MaterialFamily(object):
     Earth = 4
     Liquid = 5
     Special = 6
+    Metal = 7

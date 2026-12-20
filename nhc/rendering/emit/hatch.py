@@ -66,7 +66,8 @@ def emit_hatches(builder: Any) -> list[OpEntryT]:
     # with different stamp distributions (Room vs Corridor); the
     # visual artifact is overlapping hatch noise around corridors.
     corridor_hatch_tiles: set[tuple[int, int]] = set()
-    if tiles_grid is not None:
+    # (the doors of a deck are in its walls: it has no corridors)
+    if tiles_grid is not None and getattr(level, "hull", None) is None:
         for y in range(level.origin_y, level.origin_y + level.height):
             for x in range(level.origin_x, level.origin_x + level.width):
                 tile = level.tile_at(x, y)

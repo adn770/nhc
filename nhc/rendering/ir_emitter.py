@@ -21,6 +21,7 @@ from nhc.dungeon.generators.cellular import CaveShape
 from nhc.dungeon.model import (
     CircleShape, CrossShape, HybridShape, LShape, OctagonShape,
     PillShape, PolygonShape, RectShape, TempleShape,
+    VectorShape,
 )
 from nhc.rendering._cave_geometry import (
     _build_cave_wall_geometry, _trace_cave_boundary_coords,
@@ -402,6 +403,18 @@ def _multiring_outline(
     return out
 
 
+def _vector_rings(
+    polygon: Any,
+) -> list[tuple[list[tuple[float, float]], bool]]:
+    """The rings of a Shapely polygon in squares, in pixels: the outer
+    one first, and its holes."""
+    def scaled(ring: Any) -> list[tuple[float, float]]:
+        return [(float(x) * CELL, float(y) * CELL) for x, y in ring.coords]
+
+    return [(scaled(polygon.exterior), False)] + [
+        (scaled(hole), True) for hole in polygon.interiors]
+
+
 def _room_region_data(
     room: Any,
 ) -> tuple[
@@ -482,6 +495,10 @@ def _room_region_data(
 
     if isinstance(shape, RectShape):
         return bbox, "rect", None
+
+    if isinstance(shape, VectorShape):
+        rings = _vector_rings(shape.polygon)
+        return rings[0][0], "polygon", _multiring_outline(rings)
 
     if isinstance(shape, PolygonShape):
         from nhc.rendering._floor_layers import _terrain_cluster_coords
@@ -1064,6 +1081,12 @@ def emit_regions(builder: FloorIRBuilder) -> None:
                 shape_tag="corridor",
                 outline=outline,
             )
+    hull = getattr(ctx.level, "hull", None)
+    if hull is not None:
+        rings = _vector_rings(hull.polygon)
+        builder.add_region(
+            id="hull", polygon=_multiring_polygon(rings),
+            shape_tag="hull", outline=_multiring_outline(rings))
     for room in ctx.level.rooms:
         data = _room_region_data(room)
         if data is None:
