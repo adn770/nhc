@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 from pathlib import Path
 
 import pytest
@@ -266,7 +267,12 @@ def test_the_command_line(tmp_path, capsys):
     out = tmp_path / "map.svg"
     assert main(["draw", str(path), "--ink", "--json", "-o", str(out)]) == 0
     assert out.read_text().startswith("<?xml")
-    assert '"text": "1"' in out.with_suffix(".json").read_text()
+    about = json.loads(out.with_suffix(".json").read_text())
+    assert about["labels"][0]["text"] == "1"
+    # (where each room is, for who prints a part of the plan)
+    x, y, w, h = about["rooms"]["1"]
+    assert x < about["labels"][0]["x"] < x + w <= about["width"]
+    assert w == 7 * about["square"] and h > 0
     path.write_text(PLACE.replace("flagstone", "flagstne"))
     assert main(["check", str(path)]) == 1
     assert 'did you mean "flagstone"' in capsys.readouterr().err

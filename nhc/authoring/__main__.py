@@ -27,6 +27,7 @@ from nhc.authoring.sheet import draw_sheet
 from nhc.dungeon.furnish import FURNISHINGS
 from nhc.dungeon.generator import GenerationParams
 from nhc.dungeon.pipeline import generate_level
+from nhc.rendering._ir_helpers import PADDING
 from nhc.rendering._outline_helpers import DOOR_STYLES
 from nhc.rendering.emit.fixture import STAIR_STYLES
 from nhc.rendering.surfaces import FLOORS, GROUNDS, WALLS, WEAR
@@ -109,6 +110,8 @@ def _draw(args: argparse.Namespace) -> int:
         else:
             out.write_text(drawing.svg, encoding="utf-8")
         if args.json:
+            square = drawing.square
+            margin = PADDING * args.scale
             out.with_suffix(".json").write_text(json.dumps({
                 "width": drawing.width, "height": drawing.height,
                 "square": drawing.square,
@@ -116,6 +119,11 @@ def _draw(args: argparse.Namespace) -> int:
                 "labels": [{"text": l.text, "x": l.x, "y": l.y,
                             "name": l.name.in_language(args.lang)}
                            for l in drawing.labels],
+                "rooms": {r.id: [r.rect.x * square + margin,
+                                 r.rect.y * square + margin,
+                                 r.rect.width * square,
+                                 r.rect.height * square]
+                          for r in compiled.level.rooms},
             }, ensure_ascii=False, indent=1), encoding="utf-8")
         print(out)
     return 0
