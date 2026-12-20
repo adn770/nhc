@@ -229,7 +229,7 @@ plan: |
 A room is a patch of floor that holds one number. Its shape is recognised: if the patch is exactly
 the tiles of an octagon, circle, cross, pill, L or temple in its bounding box, it becomes that
 shape, with its smooth wall. Otherwise it is a polygon with straight walls, or a cave where the
-level or room says `walls: cave`. `shape:` overrides the guess.
+level or room says `walls: cave`: worked rooms and caves can share a level. `shape:` overrides the guess.
 
 | Key | Says |
 |---|---|

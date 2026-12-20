@@ -121,6 +121,7 @@ class RoomSpec:
     walls: str = ""
     wear: tuple[str, ...] | None = None
     shape: str = ""
+    cave: bool = False              # winds like a cavern
     dress: tuple[str, ...] = ()
     things: list[ThingSpec] = field(default_factory=list)
     creatures: list[CreatureSpec] = field(default_factory=list)
@@ -375,6 +376,13 @@ def _check_tags(r: _Reader, place: Place) -> None:
                     "can share a letter")
 
 
+def _has_caves(data: Map) -> bool:
+    rooms = data.get("rooms")
+    return isinstance(rooms, Map) and any(
+        isinstance(room, Map) and room.get("walls") == "cave"
+        for room in rooms.values())
+
+
 def _level(r: _Reader, level_id: str, data: Map, line: int) -> LevelSpec:
     marks = _marks(r, data.get("marks"),
                    OUTDOOR_MARKS if "outdoors" in data else MARKS)
@@ -409,7 +417,8 @@ def _level(r: _Reader, level_id: str, data: Map, line: int) -> LevelSpec:
     elif "plan" in data:
         rows = r.text(data["plan"], "a plan")
         plan = parse_plan(rows, line=rows.line, column=rows.column,
-                          cave=walls == "cave", things=declared)
+                          cave=walls == "cave", caves=_has_caves(data),
+                          things=declared)
     else:
         r.wrong(data, f'level "{level_id}" has no plan')
         plan = Plan([])
@@ -764,7 +773,9 @@ def _room(r: _Reader, key: Text, data: Any,
     if "floor" in data:
         spec.floor = r.one_of(data["floor"], FLOORS, "floor")
     if "walls" in data:
-        spec.walls = r.one_of(data["walls"], WALLS, "wall")
+        spec.walls = r.one_of(data["walls"], (*WALLS, "cave"), "wall")
+        if spec.walls == "cave":
+            spec.walls, spec.cave = "", True
     if "wear" in data:
         spec.wear = r.wear(data["wear"])
     if "shape" in data:

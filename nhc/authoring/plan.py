@@ -56,6 +56,8 @@ class Plan:
     line: int = 0                       # of the first row in the file
     column: int = 0
     cave: bool = False
+    # Some of the rooms are caves, though the level is not.
+    caves: bool = False
     # Squares where the cave opens to the outside, and on what side.
     mouths: list[tuple[Square, str]] = field(default_factory=list)
     squares: dict[Square, str] = field(default_factory=dict)
@@ -109,13 +111,14 @@ def patches(squares: set[Square]) -> list[set[Square]]:
 
 def parse_plan(
     text: str, *, line: int = 0, column: int = 0, cave: bool = False,
+    caves: bool = False,
     things: frozenset[str] | set[str] = frozenset(),
 ) -> Plan:
     """Read a plan. ``things`` are the marks the file declares itself."""
     rows = [r.rstrip() for r in text.split("\n")]
     while rows and not rows[-1]:
         rows.pop()
-    plan = Plan(rows, line, column, cave)
+    plan = Plan(rows, line, column, cave, caves)
     numbers: list[tuple[str, list[Square]]] = []
     unknown: dict[str, Square] = {}     # where each is first seen
     for y, row in enumerate(rows):
@@ -158,7 +161,7 @@ def _open_mouths(plan: Plan) -> None:
     for patch in patches(
             {s for s, c in plan.squares.items() if c == MOUTH}):
         first = min(patch, key=lambda s: (s[1], s[0]))
-        if not plan.cave:
+        if not (plan.cave or plan.caves):
             plan.problem(first, '"@" is the mouth of a cave: '
                          'say "walls: cave"')
             continue

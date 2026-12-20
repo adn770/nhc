@@ -87,8 +87,8 @@ def emit_all(builder: Any) -> tuple[list[Any], list[Any]]:
     v5_ops: list[Any] = []
     v5_ops.extend(emit_shadows(builder))
     v5_ops.extend(emit_hatches(builder))
-    v5_ops.extend(emit_paints(builder))
-    v5_ops.extend(emit_strokes(builder))
+    v5_ops.extend(_caves_under_rooms(
+        emit_paints(builder), emit_strokes(builder)))
     v5_ops.extend(emit_stamps(builder))
     v5_ops.extend(emit_roofs(builder))
     v5_ops.extend(emit_paths(builder))
@@ -96,3 +96,27 @@ def emit_all(builder: Any) -> tuple[list[Any], list[Any]]:
     v5_ops.extend(emit_thematic_details(builder))
     v5_ops.extend(emit_loose_stones(builder))
     return v5_regions, v5_ops
+
+
+def _caves_under_rooms(paints: list[Any], strokes: list[Any]) -> list[Any]:
+    """The floors and then the walls, but for caves beside worked rooms.
+
+    The wall of a cave winds past its squares. Where its passage meets a
+    worked room it would show inside, so there it is drawn first, and the
+    floor of the room covers it.
+    """
+    def region(entry: Any) -> str:
+        ref = getattr(entry.op, "regionRef", None) or ""
+        return ref.decode() if isinstance(ref, bytes) else ref
+
+    def is_cave(entry: Any) -> bool:
+        return region(entry).startswith("cave.")
+
+    caves = [e for e in paints if is_cave(e)]
+    worked = any(region(e) and not is_cave(e) and region(e) != "corridor"
+                 for e in strokes)
+    if not caves or not worked:
+        return [*paints, *strokes]
+    return [*caves, *(e for e in strokes if is_cave(e)),
+            *(e for e in paints if not is_cave(e)),
+            *(e for e in strokes if not is_cave(e))]

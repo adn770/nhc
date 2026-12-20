@@ -15,6 +15,8 @@ from nhc.authoring.__main__ import main
 from nhc.authoring.bestiary import find_creature
 from nhc.authoring.draw import draw_level, to_png
 from nhc.dungeon.generators.cellular import CaveShape
+from nhc.rendering.ir._fb.FloorIR import FloorIRT
+from nhc.rendering.ir_emitter import build_floor_ir
 from nhc.dungeon.model import (
     CircleShape, OctagonShape, PolygonShape, RectShape, SurfaceType,
     Terrain,
@@ -126,6 +128,29 @@ def test_caves():
                 "     ....2.\n")
     assert all(isinstance(r.shape, CaveShape) for r in out.level.rooms)
     assert out.level.metadata.theme == "cave"
+
+
+def test_a_cave_among_worked_rooms():
+    """One level may have both, and the mouth is the cave's."""
+    text = ("place: x\nplan: |\n  .....   ......@\n  ..1..+##..2...@\n"
+            "  .....    ....\nrooms:\n  2: {%sname: Cau}\n")
+    out = build(text % "walls: cave, ")
+    worked, cave = out.level.rooms
+    assert isinstance(worked.shape, RectShape)
+    assert isinstance(cave.shape, CaveShape) and cave.name == "Cau"
+    assert out.level.mouths
+    assert "walls: cave" in wrong(text % "")
+
+
+def test_a_cave_does_not_wind_into_a_worked_room():
+    """Its wall is drawn before the floor of the room, which covers it."""
+    out = build("place: x\nplan: |\n  .....   ......\n  ..1..+##..2...\n"
+                "  .....    ....\nrooms: {2: {walls: cave}}\n")
+    ops = FloorIRT.InitFromPackedBuf(bytes(build_floor_ir(out.level))).ops
+    order = [(type(e.op).__name__, e.op.regionRef) for e in ops
+             if hasattr(e.op, "regionRef")]
+    assert (order.index(("StrokeOpT", b"cave.0"))
+            < order.index(("PaintOpT", b"1")))
 
 
 def test_adding_a_room_moves_nothing_in_the_others():

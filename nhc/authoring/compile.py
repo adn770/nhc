@@ -500,7 +500,7 @@ def _lay_rooms(
         rect = Rect(min(xs), min(ys), max(xs) - min(xs) + 1,
                     max(ys) - min(ys) + 1)
         said = spec.rooms.get(planned.id, RoomSpec(planned.id))
-        if spec.plan.cave and not said.shape:
+        if said.cave or spec.plan.cave and not said.shape:
             shape: RoomShape = CaveShape(squares)
         elif said.shape == "polygon":
             shape = PolygonShape(squares)
