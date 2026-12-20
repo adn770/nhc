@@ -166,9 +166,13 @@ class FloorIRBuilder:
         fir.regions = regions
         fir.ops = ops
 
-        builder = flatbuffers.Builder(1024)
-        builder.Finish(fir.Pack(builder), _FILE_IDENTIFIER)
-        return bytes(builder.Output())
+        return pack_floor_ir(fir)
+
+
+def pack_floor_ir(fir: FloorIRT) -> bytes:
+    builder = flatbuffers.Builder(1024)
+    builder.Finish(fir.Pack(builder), _FILE_IDENTIFIER)
+    return bytes(builder.Output())
 
 
 def _shapely_to_polygon(geom: Any) -> PolygonT:

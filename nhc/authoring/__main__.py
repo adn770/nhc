@@ -101,7 +101,7 @@ def _draw(args: argparse.Namespace) -> int:
         drawing = draw_level(
             compiled, audience=args.audience, seed=place.seed,
             labels=not (args.no_labels or png), scale=args.scale,
-            ink=args.ink)
+            ink=args.ink, grid=args.grid)
         if png:
             if args.no_labels:
                 drawing.labels.clear()
@@ -184,6 +184,8 @@ def main(argv: list[str] | None = None) -> int:
     draw.add_argument("--scale", type=float, default=1.0)
     draw.add_argument("--ink", action="store_true",
                       help="black and white, for print")
+    draw.add_argument("--grid", default="", metavar="COLOUR",
+                      help="a grid over what can be walked on")
     draw.add_argument("--no-labels", action="store_true")
     draw.add_argument("--json", action="store_true",
                       help="also write where the labels go")

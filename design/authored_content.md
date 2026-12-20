@@ -487,6 +487,9 @@ painted in side view in the game have a second painter from above, chosen with t
 - **Ink style.** A painter that wraps the real one and maps colour to ink: walls and lines black,
   floors white. `Painter` is a trait and PNG and SVG share one dispatcher, so one wrapper serves
   both. Water, grass and earth are flat fills and need hatched or dotted textures of their own.
+- **Grid.** `--grid COLOUR` lays thin see-through lines over what a party can walk on, rooms, passages and
+  caves in their true curves, in place of the painter's broken ones. A ship's hull, the rock, the hatching and
+  deep water have none; neither have outdoor plans.
 - **Audience.** `--for dm` shows secret doors, traps, room numbers and things marked hidden. `--for
   players` shows none of them.
 - **Labels.** Numbers, names, scale bar and north arrow go in a last layer over the drawing, as SVG
@@ -525,7 +528,7 @@ Keys and locks, levers, conditions (`wakes: light`), dialogue, shops and quests.
 
 ```text
 python -m nhc.authoring check  FILE          problems, with line and column; rooms and their exits
-python -m nhc.authoring draw   FILE [--level L] [--ink] [--for dm|players] [--no-labels] [--json] [-o OUT]
+python -m nhc.authoring draw   FILE [--level L] [--ink] [--grid COLOUR] [--for dm|players] [--no-labels] [--json] [-o OUT]
 python -m nhc.authoring things [WORD]        what can be asked for
 python -m nhc.authoring things --sheet FILE  the same, drawn
 python -m nhc.authoring freeze dungeon|crypt|cave --seed N [-o FILE]

@@ -12,13 +12,19 @@ from dataclasses import dataclass
 from xml.sax.saxutils import escape
 
 import nhc_render
+from shapely import make_valid
+from shapely.geometry import LineString, MultiLineString, Point, Polygon
+from shapely.ops import unary_union
 
 from nhc.authoring.compile import CompiledLevel, Label
 from nhc.authoring.plan import DOWN, UP, neighbours
 from nhc.dungeon.model import Level, Terrain, Tile, edge_between
 from nhc.dungeon.placing import SIDES
 from nhc.rendering._ir_helpers import CELL, PADDING
-from nhc.rendering.ir_emitter import build_floor_ir
+from nhc.rendering.emit.stamp import BIT_GRID_LINES
+from nhc.rendering.ir._fb.FloorIR import FloorIRT
+from nhc.rendering.ir._fb.Op import Op
+from nhc.rendering.ir_emitter import build_floor_ir, pack_floor_ir
 
 AUDIENCES = ("dm", "players")
 LABEL_SIZE = 17.0       # px at scale 1, a little over half a square
@@ -38,11 +44,14 @@ class Drawing:
 def draw_level(
     compiled: CompiledLevel, *, audience: str = "dm", seed: int | None = None,
     labels: bool = True, scale: float = 1.0, ink: bool = False,
+    grid: str = "",
 ) -> Drawing:
     """Draw a level for the referee or for the players.
 
     ``ink`` prints it in black and white. With ``labels=False`` the numbers are left to the caller, who finds
     them in ``Drawing.labels`` and can set them in the book's type.
+    ``grid`` is a colour: thin see-through lines over whatever a party can
+    walk on, in place of the broken ones of the painter.
     """
     if audience not in AUDIENCES:
         raise ValueError(f"audience is one of {', '.join(AUDIENCES)}")
@@ -55,7 +64,13 @@ def draw_level(
     ir = bytes(build_floor_ir(
         level, seed=seed if seed is not None else len(level.rooms),
         reveal_secrets=referee, site=site))
+    ground = None
+    if grid and compiled.spec.outdoors is None:
+        ground = _ground(ir, {r.id for r in level.rooms})
+        ir = _without_its_grid(ir)
     svg = nhc_render.ir_to_svg(ir, scale, doors=True, ink=ink)
+    if ground is not None:
+        svg = svg.replace("</svg>", _grid_layer(ground, grid, scale) + "</svg>")
     spots = [
         Label(l.text, (l.x * CELL + PADDING) * scale,
               (l.y * CELL + PADDING) * scale, l.name)
@@ -66,6 +81,92 @@ def draw_level(
     return Drawing(
         svg, (level.width * CELL + 2 * PADDING) * scale,
         (level.height * CELL + 2 * PADDING) * scale, CELL * scale, spots)
+
+
+# ── the grid ─────────────────────────────────────────────────
+
+GRID_WIDTH = 1.4        # px at scale 1
+GRID_OPACITY = 0.5
+OFF_THE_WALL = 2.0      # px: no line runs along the foot of a wall
+NO_FOOTING = ("water", "lava", "chasm")
+
+
+def _ground(ir: bytes, rooms: set[str]):
+    """What a party can walk on, in pixels from the first square, as the
+    painter outlines it.
+
+    Rooms, passages and caves, with their true curves; not the hull of a
+    ship, the rock about a dungeon nor what would swallow the party.
+    """
+    floor, holes = [], []
+    for region in FloorIRT.InitFromPackedBuf(ir).regions:
+        name = region.id.decode() if region.id else ""
+        kind = name.split(".")[0]
+        into = (holes if kind in NO_FOOTING else floor
+                if name in rooms or kind in ("corridor", "cave") else None)
+        if into is None or region.outline is None:
+            continue
+        into.append(_shape(region.outline))
+    return unary_union(floor).difference(unary_union(holes))
+
+
+def _shape(outline) -> Polygon:
+    """A region of the drawing as a polygon, with its holes."""
+    points = [(v.x, v.y) for v in outline.vertices or []]
+    if not points:
+        return Point(outline.cx, outline.cy).buffer(outline.rx or 0)
+    rings = [(points[r.start:r.start + r.count], r.isHole)
+             for r in outline.rings or []] or [(points, False)]
+    solid = unary_union([make_valid(Polygon(r)) for r, hole in rings
+                         if not hole])
+    return solid.difference(unary_union(
+        [make_valid(Polygon(r)) for r, hole in rings if hole]))
+
+
+def walking_ground(compiled: CompiledLevel):
+    """The ground a party can walk on, in squares of the level."""
+    from shapely.affinity import affine_transform
+
+    level = compiled.level
+    ir = bytes(build_floor_ir(level, reveal_secrets=True))
+    px = _ground(ir, {r.id for r in level.rooms})
+    return affine_transform(
+        px, [1 / CELL, 0, 0, 1 / CELL, 0, 0])
+
+
+def _without_its_grid(ir: bytes) -> bytes:
+    fir = FloorIRT.InitFromPackedBuf(ir)
+    for entry in fir.ops:
+        if entry.opType == Op.StampOp:
+            entry.op.decoratorMask &= ~BIT_GRID_LINES
+    fir.ops = [e for e in fir.ops
+               if e.opType != Op.StampOp or e.op.decoratorMask]
+    return pack_floor_ir(fir)
+
+
+def _grid_layer(ground, colour: str, scale: float) -> str:
+    inner = ground.buffer(-OFF_THE_WALL)
+    if inner.is_empty:
+        return ""
+    x0, y0, x1, y1 = inner.bounds
+    lines = [LineString([(x, y0 - 1), (x, y1 + 1)]) for x in _pitch(x0, x1)]
+    lines += [LineString([(x0 - 1, y), (x1 + 1, y)]) for y in _pitch(y0, y1)]
+    cut = MultiLineString(lines).intersection(inner)
+    path = "".join(
+        "ML"[i] + ",".join(f"{(v + PADDING) * scale:.1f}" for v in end)
+        for line in getattr(cut, "geoms", [cut])
+        if isinstance(line, LineString) and not line.is_empty
+        for i, end in enumerate((line.coords[0], line.coords[-1])))
+    return (f'<path class="grid" d="{path}" fill="none" stroke="{colour}" '
+            f'stroke-width="{GRID_WIDTH * scale:g}" '
+            f'stroke-opacity="{GRID_OPACITY}"/>')
+
+
+def _pitch(low: float, high: float) -> list[float]:
+    """The sides of the squares between two points of an axis."""
+    first = int(low // CELL) + 1
+    last = int(high // CELL)
+    return [i * CELL for i in range(first, last + 1)]
 
 
 def _what_players_see(compiled: CompiledLevel) -> Level:
