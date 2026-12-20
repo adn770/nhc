@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -139,3 +140,14 @@ def test_a_small_region_is_measured_in_feet():
 def test_barrows_of_each_kind_have_a_mark():
     assert {"barrow", "open-barrow", "buried-barrow", "fallen-barrow"} <= set(
         MARKS)
+
+
+def test_vineyards_are_planted_in_rows():
+    """Vines stand in lines on a slope, not scattered as trees do."""
+    text = "region: r\nhex: {feet: 500}\nplan: |\n  v\n"
+    region = parse_region(text)
+    assert region.terrain[(1, 1)] == "vineyard"
+    drawn = draw_region(region, labels=False).svg
+    heights = {round(float(y), 1) for y in
+               re.findall(r'class="vine" d="M[\d.]+,([\d.]+)', drawn)}
+    assert drawn.count('class="vine"') >= 12 and 3 <= len(heights) <= 5

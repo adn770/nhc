@@ -33,11 +33,13 @@ from nhc.authoring.place import Words, _Reader
 from nhc.authoring.problems import PlaceError
 from nhc.authoring.source import Map, Text, read
 
-# The land by its letter; the names are those of ``hexcrawl.model.Biome``.
+# The land by its letter; the names are those of ``hexcrawl.model.Biome``,
+# but for the vineyard, which is for small grounds.
 LAND: dict[str, str] = {
     "g": "greenlands", "f": "forest", "h": "hills", "m": "mountain",
     "s": "swamp", "r": "marsh", "w": "water", "d": "drylands",
     "x": "deadlands", "a": "sandlands", "i": "icelands",
+    "v": "vineyard",
 }
 SIDES: dict[str, tuple[float, float]] = {
     "north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}
@@ -327,6 +329,24 @@ def _dead_tree(x: float, y: float, rng: random.Random) -> str:
     return _path(f"M{x:.1f},{y:.1f}v-9m0,4l-3,-4m3,1.5l3,-3.5", .8)
 
 
+def _vine(x: float, y: float) -> str:
+    """A stake, and the vine about it."""
+    return _path(f"M{x:.1f},{y:.1f}v-6.5M{x - 2.4:.1f},{y - 5.6:.1f}"
+                 "q2.4,-2.6 4.8,0q-.4,2.6 -2.4,2.6t-2.4,-2.6z", .6,
+                 stroke=GREY).replace("<path", '<path class="vine"')
+
+
+def _vineyard(spot: Spot, clear: list[Point]) -> list[tuple[float, str]]:
+    """Vines in rows, which is how they are told from a wood."""
+    cx, cy = _at(spot)
+    return [(y, "".join(_vine(cx + (i - (many - 1) / 2) * 10.5, y)
+                        for i in range(many)
+                        if all(math.dist((cx + (i - (many - 1) / 2) * 10.5,
+                                          y - 4), p) > 13 for p in clear)))
+            for y, many in ((cy - 15, 4), (cy - 2, 5), (cy + 11, 5),
+                            (cy + 24, 4))]
+
+
 Symbol = Callable[[float, float, random.Random], str]
 # What a land is drawn with, how many to the hex, and how far apart.
 _SYMBOLS: dict[str, tuple[Symbol, int, float]] = {
@@ -342,6 +362,8 @@ _SYMBOLS: dict[str, tuple[Symbol, int, float]] = {
 def _land(land: str, spot: Spot, clear: list[Point],
           rng: random.Random) -> list[tuple[float, str]]:
     """The symbols of a hex, with the height each stands at."""
+    if land == "vineyard":
+        return _vineyard(spot, clear)
     symbol, many, apart = _SYMBOLS[land]
     cx, cy = _at(spot)
     placed: list[Point] = []

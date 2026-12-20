@@ -432,7 +432,7 @@ roads: [0202 0202 south]
 
 - **Scale:** `hex: {miles: 6}`, or `{feet: 50}` for a smaller ground, such as a field of barrows.
 - **Plan:** one letter to the hex: `g` greenlands, `f` forest, `h` hills, `m` mountain, `s` swamp,
-  `r` marsh, `w` water, `d` drylands, `x` deadlands, `a` sandlands, `i` icelands, the biomes of the game.
+  `r` marsh, `w` water, `d` drylands, `x` deadlands, `a` sandlands, `i` icelands, the biomes of the game, and `v` vineyard.
   Hexes are flat-topped, and every second column stands half a hex lower.
 - **Where:** `0203` is the second column, third row. A side after it (`north`, `south`, `east`, `west`)
   moves a point that way, so two places can share a hex, and a river run beside a road.
