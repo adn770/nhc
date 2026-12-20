@@ -56,6 +56,23 @@ def test_hexes_stand_as_the_game_lays_them():
     assert y2 - y1 == pytest.approx((y3 - y1) / 2)
 
 
+def test_a_map_can_grow_to_the_west():
+    """``first: 0`` numbers a column before the first: nothing else moves."""
+    plan = "  m m h\n  f g h\n  w w w\n"
+    wider = REGION.replace(plan, "  f m m h\n  f f g h\n  w w w w\n")
+    old = parse_region(REGION)
+    new = parse_region(wider.replace("plan:", "first: 0\nplan:"))
+    assert new.terrain[0, 1] == "forest" and new.columns == 4
+    assert {k: v for k, v in new.terrain.items() if k[0]} == old.terrain
+    before, after = draw_region(old), draw_region(new)
+    assert after.width == pytest.approx(before.width + 60)
+    shift = {(round(b.x - a.x, 3), round(b.y - a.y, 3))
+             for a, b in zip(before.labels, after.labels) if a.kind != "scale"}
+    assert shift == {(60, 0)}
+    ET.fromstring(after.svg)
+    assert "not on the map" in _wrong(wider.replace("0201 0202", "0001 0202"))
+
+
 @pytest.mark.parametrize("old, new, said", [
     ("f g h", "f z h", 'no land has the letter "z"'),
     ("f g h", "f g", "3 hexes"),

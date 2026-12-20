@@ -82,6 +82,7 @@ class Region:
     seed: int = 0
     columns: int = 0
     rows: int = 0
+    first: int = 1          # the number of the column at the left
     terrain: dict[tuple[int, int], str] = field(default_factory=dict)
     places: list[Landmark] = field(default_factory=list)
     rivers: list[list[Spot]] = field(default_factory=list)
@@ -120,7 +121,7 @@ def load_region(path: str | Path) -> Region:
 def parse_region(text: str, source: str = "") -> Region:
     data = read(text, source)
     r = _Reader()
-    r.keys(data, ("region", "name", "seed", "hex", "plan", "places",
+    r.keys(data, ("region", "name", "seed", "hex", "first", "plan", "places",
                   "rivers", "roads"), "a region")
     region = Region(str(data.get("region") or ""),
                     r.words(data.get("name"), "a name"))
@@ -133,6 +134,8 @@ def parse_region(text: str, source: str = "") -> Region:
         for unit in size:
             region.unit = str(unit)
             region.miles = r.number(size[unit], str(unit), 1)
+    if "first" in data:
+        region.first = r.number(data["first"], "the first column", 0)
     if "plan" in data:
         _plan(r, region, data["plan"])
     else:
@@ -165,7 +168,7 @@ def _plan(r: _Reader, region: Region, plan: Any) -> None:
         if len(row) != region.columns:
             r.wrong(plan, f"row {j} has {len(row)} hexes, and others have "
                     f"{region.columns} hexes")
-        for i, letter in enumerate(row, 1):
+        for i, letter in enumerate(row, region.first):
             if letter not in LAND:
                 r.wrong(plan, f'row {j}: no land has the letter "{letter}"')
                 continue
@@ -178,7 +181,7 @@ def _spot(r: _Reader, region: Region, at: Any, words: list[str]) -> Spot:
         r.wrong(at, f'"{code}": a hex is four digits, column and row: 0203')
         return Spot(1, 1)
     spot = Spot(int(code[:2]), int(code[2:]))
-    if not (1 <= spot.column <= region.columns
+    if not (0 <= spot.column - region.first < region.columns
             and 1 <= spot.row <= region.rows):
         r.wrong(at, f"{code} is not on the map")
     if len(words) > 1:
@@ -463,8 +466,12 @@ def draw_region(region: Region, audience: str = "dm", lang: str = "ca",
     clear = (marks + [p for _, way in ways for p in way]
              + [p for label in names for p in _under(label)])
 
+    # The columns are laid from the one numbered 1; here, from the left.
+    left = SIZE * 1.5 * (1 - region.first)
     out = [f'<rect width="{width:.1f}" height="{height:.1f}" '
            f'fill="#ffffff"/>']
+    if left:
+        out.append(f'<g transform="translate({left:g},0)">')
     for column, row in region.terrain:
         ring = " ".join(f"{x:.1f},{y:.1f}" for x, y in _corners(column, row))
         out.append(f'<polygon points="{ring}" fill="none" stroke="{PALE}" '
@@ -484,10 +491,14 @@ def draw_region(region: Region, audience: str = "dm", lang: str = "ca",
                        + _path(d, 1.6, more=' stroke-dasharray="5 4"'))
     out += [svg for _, svg in sorted(symbols, key=lambda s: s[0])]
     out += [_mark(p.mark, at) for p, at in zip(shown, marks)]
+    if left:
+        out.append("</g>")
 
     words = names + [
         RegionLabel(str(p.number), at[0] + 11, at[1] - 11, "number")
         for p, at in zip(shown, marks) if p.number and audience == "dm"]
+    for word in words:
+        word.x += left
     # The scale: a hex from side to side.
     pitch, foot = SIZE * ROOT3, height - MARGIN
     out.append(_path(f"M{MARGIN},{foot - 4:.1f}v4h{pitch:.1f}v-4", 1.2))
