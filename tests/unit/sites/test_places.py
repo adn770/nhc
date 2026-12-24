@@ -136,3 +136,27 @@ def test_what_lives_in_a_den_lies_near_it():
             assert kind in DENIZENS["forest_beasts"]
             assert max(abs(x - site.heart[0]), abs(y - site.heart[1])) <= 3
     assert 5 < seen < 35
+
+
+def test_tracks_lead_to_the_den():
+    tracked = 0
+    for seed in range(20):
+        site = assemble_den(f"d{seed}", random.Random(seed),
+                            feature=Minor.LAIR, biome=Biome.HILLS)
+        prints = [(d.x, d.y) for d in site.surface.decor
+                  if d.thing == "paw-prints"]
+        tracked += len(prints) >= 4
+        if prints:
+            assert min(max(abs(x - site.heart[0]), abs(y - site.heart[1]))
+                       for x, y in prints) <= 6
+    assert 8 <= tracked < 20
+
+
+def test_what_grows_is_of_its_land():
+    def grown(biome):
+        return {d.thing for seed in range(8) for d in assemble_clearing(
+            f"c{seed}", random.Random(seed), feature=Minor.BONE_PILE,
+            biome=biome).surface.decor}
+    assert "cactus" in grown(Biome.SANDLANDS)
+    assert "fern" in grown(Biome.FOREST)
+    assert not {"cactus", "fern"} & grown(Biome.ICELANDS)

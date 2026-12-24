@@ -363,15 +363,19 @@ class Country:
 
 
 _SCRUB: dict[Biome, tuple[float, tuple[str, ...]]] = {
-    Biome.GREENLANDS: (0.04, ("flower", "flower", "bush", "tree")),
-    Biome.FOREST: (0.10, ("tree", "bush", "bush", "stump", "mushroom")),
-    Biome.HILLS: (0.05, ("bush", "small-boulder", "tree")),
+    Biome.GREENLANDS: (0.04, ("flower", "flower", "bush", "tree",
+                              "anthill")),
+    Biome.FOREST: (0.10, ("tree", "bush", "fern", "fern", "stump",
+                          "mushroom", "berry-bush")),
+    Biome.HILLS: (0.05, ("bush", "small-boulder", "tree", "berry-bush")),
     Biome.MOUNTAIN: (0.06, ("small-boulder", "small-boulder", "bush",
                             "boulder", "tree")),
     Biome.MARSH: (0.08, ("reeds", "reeds", "bush", "puddle")),
     Biome.SWAMP: (0.09, ("reeds", "puddle", "dead-tree", "tree", "bush")),
-    Biome.DRYLANDS: (0.04, ("bush", "small-boulder", "bones")),
-    Biome.SANDLANDS: (0.02, ("small-boulder", "bones", "bush")),
+    Biome.DRYLANDS: (0.04, ("bush", "small-boulder", "bones", "cactus",
+                             "anthill")),
+    Biome.SANDLANDS: (0.02, ("small-boulder", "bones", "bush", "cactus",
+                              "cactus")),
     Biome.ICELANDS: (0.03, ("small-boulder", "tree", "boulder")),
     Biome.DEADLANDS: (0.05, ("tree", "bones", "small-boulder", "skull")),
 }
@@ -725,8 +729,7 @@ def brambles(c: Country) -> None:
         return
     for near in sorted(c.blob(at, 2.6)):
         if c.rng.random() < 0.55:
-            c.put("bush", *near, jitter=0.2, size=1.3, holds=(
-                (("berries", ""),) if c.rng.random() < 0.4 else ()))
+            c.put("berry-bush", *near, jitter=0.2, size=1.2)
 
 
 mushrooms = patch_of("mushroom", 8)

@@ -137,6 +137,25 @@ def track(c: Country, end: Square) -> None:
     c.taken |= squares
 
 
+def prints(c: Country, end: Square) -> None:
+    """The tracks of whatever goes home to ``end``, from a side of the
+    map; they come and go."""
+    x, y = c.rng.choice(((1, c.h // 2), (c.w - 2, c.h // 2),
+                         (c.w // 2, c.h - 4)))
+    while max(abs(end[0] - x), abs(end[1] - y)) > 3:
+        dx, dy = end[0] - x, end[1] - y
+        flat = c.rng.random() * (abs(dx) + abs(dy)) < abs(dx)
+        if flat:
+            x += 1 if dx > 0 else -1
+            facing = "east" if dx > 0 else "west"
+        else:
+            y += 1 if dy > 0 else -1
+            facing = "south" if dy > 0 else "north"
+        if c.rng.random() < 0.7:
+            c.put("paw-prints", x, y, facing=facing, jitter=0.15,
+                  size=0.8)
+
+
 def pave(c: Country, squares: set[Square]) -> None:
     for at in squares - c.water:
         if c.inside(at):
@@ -177,8 +196,8 @@ def fallen_trunk(c: Country, at: Square, tag: str) -> None:
     strewn(c, at, ("mushroom", "mushroom", "flowers"), c.rng.randint(3, 7))
     for _ in range(c.rng.randint(0, 2)):
         near = c.rng.choice(ring(c, at, 3, 10))
-        c.put("logs", *near, facing=c.rng.choice(("north", "east")),
-              size=1.3)
+        c.put("fallen-tree", *near, long=2,
+              facing=c.rng.choice(("north", "south", "east", "west")))
 
 
 def bone_heap(c: Country, at: Square, tag: str) -> None:
@@ -336,6 +355,8 @@ def lair(nest: bool) -> Scene:
                 c.put("eggs", x + i, y + 1, jitter=0.2)
         strewn(c, (x, y + 2), ("bones", "bones", "skull"),
                c.rng.randint(2, 6), 1.7)
+        if c.rng.random() < 0.7:
+            prints(c, at)
         if c.rng.random() < 0.35:   # somebody who did not get away
             strewn(c, (x, y + 2), ("sack",), 1, 2, c.rng.choice((
                 (("gold", "3d6"),), (("rations", ""),), (("dagger", ""),))))

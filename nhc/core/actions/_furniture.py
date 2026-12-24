@@ -32,7 +32,7 @@ FINDS: dict[str, list[tuple]] = {
     "jars": [("lamp_oil", 0.05), ("potion_healing", 0.02)],
     "valuables": [("gold", 0.25, "2d6"), ("candles", 0.08)],
     # What lies or grows outdoors (``_nature.py``).
-    "berries": [("berries", 0.20)],
+    "berries": [("berries", 0.75)],
     "cairn": [("gold", 0.30, "2d6"), ("chalk", 0.10), ("rations", 0.10)],
     "gems": [("gem_amethyst", 0.12), ("gem_topaz", 0.06),
              ("gem_sapphire", 0.03)],
