@@ -1,0 +1,112 @@
+"""Every sub-hex of a flower can be explored."""
+
+from __future__ import annotations
+
+import asyncio
+import random
+
+import pytest
+
+from nhc.core.game import Game
+from nhc.dungeon.model import Terrain
+from nhc.entities.registry import EntityRegistry
+from nhc.hexcrawl.mode import GameMode
+from nhc.hexcrawl.model import Biome, HexFeatureType, MinorFeatureType
+from nhc.i18n import init as i18n_init, t
+
+
+class _Client:
+    game_mode = "classic"
+    lang = "en"
+    edge_doors = False
+
+    def __init__(self) -> None:
+        self.messages: list[str] = []
+        self.todo: list[tuple] = []
+
+    def add_message(self, text, *_a, **_kw) -> None:
+        self.messages.append(text)
+
+    async def get_input(self):
+        return self.todo.pop(0) if self.todo else ("disconnect", None)
+
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return lambda *_a, **_kw: None
+
+
+@pytest.fixture
+def game(tmp_path):
+    i18n_init("en")
+    EntityRegistry.discover_all()
+    mode = GameMode.HEX_EASY
+    g = Game(client=_Client(), backend=None, style="classic",
+             world_type=mode.world_type, difficulty=mode.difficulty,
+             save_dir=tmp_path, seed=42)
+    g.initialize()
+    return g
+
+
+def _enter(game, macro, sub) -> str:
+    game.hex_world.enter_flower(macro, sub)
+    game.renderer.todo = [("hex_enter", None)]
+    return asyncio.run(game._hex._process_flower_turn())
+
+
+def _bare(game):
+    macro = game.hex_player_position
+    cell = game.hex_world.get_cell(macro)
+    return macro, next(
+        (c, sc) for c, sc in cell.flower.cells.items()
+        if sc.minor_feature is MinorFeatureType.NONE
+        and sc.major_feature is HexFeatureType.NONE)
+
+
+def test_a_whole_flower_can_be_explored(game):
+    macro = game.hex_player_position
+    cell = game.hex_world.get_cell(macro)
+    for sub in cell.flower.cells:
+        assert _enter(game, macro, sub) == "entered", sub
+        assert game.level is not None
+        game._exit_to_overland_sync()
+
+
+@pytest.mark.parametrize("biome", [b for b in Biome if b is not Biome.WATER])
+def test_open_country_is_told_and_drawn_as_its_land(game, biome):
+    from nhc.sites._ground import BIOME_GROUND
+
+    macro, (sub, sc) = _bare(game)
+    sc.biome, sc.has_river = biome, False
+    assert _enter(game, macro, sub) == "entered"
+    assert t(f"hex.wild.{biome.value}") in game.renderer.messages
+    assert not t(f"hex.wild.{biome.value}").startswith("hex.")
+    assert game._active_site.kind == "wild"
+    assert game.level.metadata.ground == BIOME_GROUND.get(biome, "")
+    assert game._leave_site_narration_key() == "leave_site.exit_wild"
+
+
+def test_the_river_of_the_map_runs_through(game):
+    macro, (sub, sc) = _bare(game)
+    sc.has_river = True
+    _enter(game, macro, sub)
+    assert t("hex.wild.river") in game.renderer.messages
+    assert any(tile.terrain is Terrain.WATER
+               for tile in game.level.iter_tiles())
+
+
+def test_one_leaves_by_walking_off(game):
+    macro, (sub, _) = _bare(game)
+    _enter(game, macro, sub)
+    pos = game.world.get_component(game.player_id, "Position")
+    pos.y = game.level.height - 1
+    assert game._is_site_edge_exit(0, 1)
+
+
+def test_coming_back_finds_the_same_place(game):
+    macro, (sub, _) = _bare(game)
+    _enter(game, macro, sub)
+    first = game.level
+    game._exit_to_overland_sync()
+    _enter(game, macro, sub)
+    assert game.level is first

@@ -1,0 +1,139 @@
+"""Draw a site over many seeds and biomes on one sheet.
+
+Most faults of a generator are plain in a contact sheet and in no
+test. Every row is a biome and every column a seed::
+
+    .venv/bin/python scripts/site_sheet.py wild --seeds 4 \
+        --biomes forest,marsh -o debug/sheets/wild.png
+    .venv/bin/python scripts/site_sheet.py clearing \
+        --feature mushroom_ring -o debug/sheets/mushrooms.png
+
+The sites are the ones the game would build: assembled, given the
+ground of their land, and settled.
+"""
+
+from __future__ import annotations
+
+import argparse
+import inspect
+import io
+import random
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import nhc_render
+from PIL import Image, ImageDraw
+
+from nhc.hexcrawl.model import Biome, HexFeatureType, MinorFeatureType
+from nhc.rendering.ir_emitter import build_floor_ir
+
+MARGIN = 6
+
+
+def _assemblers() -> dict:
+    from nhc.sites import (
+        campsite, clearing, den, graveyard, orchard, sacred, wayside, wild,
+    )
+
+    return {
+        "campsite": (campsite.assemble_campsite, "campsite"),
+        "clearing": (clearing.assemble_clearing, "mushroom_ring"),
+        "den": (den.assemble_den, "animal_den"),
+        "graveyard": (graveyard.assemble_graveyard, "graveyard"),
+        "orchard": (orchard.assemble_orchard, "orchard"),
+        "sacred": (sacred.assemble_sacred, "shrine"),
+        "wayside": (wayside.assemble_wayside, "well"),
+        "wild": (wild.assemble_wild, ""),
+    }
+
+
+def find_feature(word: str) -> HexFeatureType | MinorFeatureType:
+    for kind in (MinorFeatureType, HexFeatureType):
+        try:
+            return kind(word)
+        except ValueError:
+            continue
+    raise ValueError(f"unknown feature {word!r}")
+
+
+def build(kind: str, seed: int, biome: Biome, feature: str = "",
+          **more: object):
+    """The site of a kind as the game would lay it out."""
+    from nhc.sites._ground import lay_biome_ground
+
+    assemblers = _assemblers()
+    if kind not in assemblers:
+        raise ValueError(f"unknown site kind {kind!r}; expected one of "
+                         f"{', '.join(sorted(assemblers))}")
+    assemble, usual = assemblers[kind]
+    offered = {"biome": biome, **more}
+    if usual:
+        offered["feature"] = find_feature(feature or usual)
+    takes = inspect.signature(assemble).parameters
+    site = assemble(f"sheet_{kind}_{biome.value}_{seed}",
+                    random.Random(seed),
+                    **{k: v for k, v in offered.items() if k in takes})
+    lay_biome_ground(site.surface, biome)
+    return site
+
+
+def draw(site, scale: float) -> Image.Image:
+    ir = bytes(build_floor_ir(site.surface, seed=7, site=site))
+    return Image.open(io.BytesIO(
+        nhc_render.ir_to_png(ir, scale))).convert("RGB")
+
+
+def sheet(kind: str, biomes: list[Biome], seeds: range, *,
+          feature: str = "", scale: float = 0.4,
+          **more: object) -> Image.Image:
+    rows = [[draw(build(kind, seed, biome, feature, **more), scale)
+             for seed in seeds] for biome in biomes]
+    w = max(i.width for row in rows for i in row) + MARGIN
+    heights = [max(i.height for i in row) + MARGIN + 12 for row in rows]
+    out = Image.new("RGB", (w * len(seeds), sum(heights)), "white")
+    pen = ImageDraw.Draw(out)
+    top = 0
+    for biome, row, height in zip(biomes, rows, heights):
+        for column, picture in enumerate(row):
+            out.paste(picture, (column * w, top + 12))
+            pen.text((column * w + 2, top), f"{biome.value} {seeds[column]}",
+                     fill="black")
+        top += height
+    return out
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="site_sheet", description=__doc__.split("\n")[0])
+    parser.add_argument("kind")
+    parser.add_argument("--biomes", default="",
+                        help="comma-separated; default all the lands")
+    parser.add_argument("--seeds", type=int, default=4)
+    parser.add_argument("--feature", default="")
+    parser.add_argument("--scale", type=float, default=0.4)
+    parser.add_argument("--water", default="", help="river or lake")
+    parser.add_argument("--road", action="store_true")
+    parser.add_argument("-o", "--output", default="debug/sheets/sheet.png")
+    args = parser.parse_args(argv)
+    try:
+        biomes = ([Biome(b) for b in args.biomes.split(",")] if args.biomes
+                  else [b for b in Biome if b is not Biome.WATER])
+        out = sheet(args.kind, biomes, range(args.seeds),
+                    feature=args.feature, scale=args.scale,
+                    water=args.water, road=args.road)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    path = Path(args.output)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    out.save(path)
+    print(path)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

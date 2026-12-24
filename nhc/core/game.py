@@ -218,7 +218,7 @@ def _resolve_click(
                           edge_doors=edge_doors)
 
     # Distant click — check target is walkable floor
-    if tile.terrain not in (Terrain.FLOOR, Terrain.WATER):
+    if tile.terrain not in (Terrain.FLOOR, Terrain.WATER, Terrain.GRASS):
         return None
 
     # Step one tile toward the target
@@ -1081,6 +1081,9 @@ class Game:
                 tier=tier,
             )
 
+        if kind == "wild":
+            return await self._enter_wild(macro, sub, biome)
+
         if kind in ("campsite", "orchard"):
             return await self._enter_sub_hex_settlement(
                 macro, sub, kind=kind,
@@ -1162,12 +1165,15 @@ class Game:
             feature=feature, biome=biome,
         )
 
-    def _lay_ground_of(self, macro: "HexCoord", site) -> None:
-        """Give a small site the ground of the land it stands in."""
+    def _lay_ground_of(
+        self, macro: "HexCoord", site, biome=None,
+    ) -> None:
+        """Give a small site the ground of the land it stands in, or
+        that of ``biome``."""
         cell = (self.hex_world.get_cell(macro)
                 if self.hex_world is not None else None)
         if cell is not None:
-            lay_biome_ground(site.surface, cell.biome)
+            lay_biome_ground(site.surface, biome or cell.biome)
 
     async def _enter_sub_hex_farm(
         self,
@@ -1277,6 +1283,7 @@ class Game:
         build_population=None,
         faction: str | None = None,
         tier=None,
+        biome=None,
     ) -> bool:
         """Shared body for no-building sub-hex family entries.
 
@@ -1328,7 +1335,7 @@ class Game:
             f"sub_{macro.q}_{macro.r}_{sub.q}_{sub.r}_{site_id_suffix}",
             rng,
         )
-        self._lay_ground_of(macro, site)
+        self._lay_ground_of(macro, site, biome)
         self.level = site.surface
         self._active_site = site
         # Wayside-style families clear the inherited biome faction
@@ -1400,6 +1407,40 @@ class Game:
         self._update_fov()
         self._notify_floor_change(depth)
         return True
+
+    async def _enter_wild(
+        self, macro: "HexCoord", sub: "HexCoord", biome,
+    ) -> bool:
+        """Walk about open country, where the map marks nothing."""
+        from nhc.core.sub_hex_entry import water_through
+        from nhc.sites._types import SiteTier, SubHexPopulation
+        from nhc.sites.wild import assemble_wild, wild_beasts
+
+        cell = self.hex_world.get_cell(macro)
+        sub_cell = (cell.flower.cells.get(sub)
+                    if cell is not None and cell.flower else None)
+        if sub_cell is None:
+            return False
+        biome = biome or sub_cell.biome
+
+        def _populate(rng, site, feature_xy):
+            return SubHexPopulation(
+                creatures=wild_beasts(site.surface, rng, biome))
+
+        return await self._enter_sub_hex_assembled(
+            macro, sub,
+            kind="wild",
+            seed_template="bespoke:wild",
+            site_id_suffix="wild",
+            assemble=lambda site_id, rng: assemble_wild(
+                site_id, rng, biome=biome, road=sub_cell.has_road,
+                water=water_through(sub_cell),
+            ),
+            feature_tags=(),
+            build_population=_populate,
+            tier=SiteTier.SMALL,
+            biome=biome,
+        )
 
     async def _enter_sub_hex_settlement(
         self,
@@ -2914,6 +2955,7 @@ class Game:
                         major = sub_cell.major_feature
                         if major is not HexFeatureType.NONE:
                             return f"leave_site.exit_{major.value}"
+                        return "leave_site.exit_wild"
         if self._active_site is not None:
             kind = getattr(self._active_site, "kind", None)
             if kind:

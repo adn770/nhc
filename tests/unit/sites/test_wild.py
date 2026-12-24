@@ -1,0 +1,119 @@
+"""The open country: what a hex with nothing on it looks like."""
+
+from __future__ import annotations
+
+import random
+
+import pytest
+
+from nhc.dungeon.model import Terrain
+from nhc.dungeon.settle import settle
+from nhc.hexcrawl.model import Biome
+from nhc.rendering.things import THINGS
+from nhc.sites.wild import FINDS_OF, LANDFORMS_OF, assemble_wild, wild_beasts
+
+LANDS = [b for b in Biome if b is not Biome.WATER]
+
+
+def _wild(seed: int, biome: Biome, **kw):
+    return assemble_wild(f"w{seed}_{biome.value}", random.Random(seed),
+                         biome=biome, **kw)
+
+
+def _look(site) -> tuple:
+    s = site.surface
+    return (s.width, s.height,
+            tuple((x, y, t.terrain, t.feature) for x, y, t in s.iter_world()),
+            tuple((d.thing, d.x, d.y) for d in s.decor))
+
+
+def _reached(level, start) -> set:
+    seen, todo = {start}, [start]
+    while todo:
+        x, y = todo.pop()
+        for at in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            tile = level.tile_at(*at)
+            if at not in seen and tile is not None and tile.walkable:
+                seen.add(at)
+                todo.append(at)
+    return seen
+
+
+@pytest.mark.parametrize("biome", LANDS)
+def test_every_land_has_forms_and_finds(biome):
+    assert len(LANDFORMS_OF[biome]) >= 3
+    assert len(FINDS_OF[biome]) >= 4
+
+
+@pytest.mark.parametrize("biome", LANDS)
+def test_the_same_seed_gives_the_same_place(biome):
+    assert _look(_wild(3, biome)) == _look(_wild(3, biome))
+
+
+@pytest.mark.parametrize("biome", LANDS)
+def test_no_two_places_are_alike(biome):
+    assert len({_look(_wild(s, biome)) for s in range(12)}) == 12
+    things = {frozenset(d.thing for d in _wild(s, biome).surface.decor)
+              for s in range(12)}
+    assert len(things) >= 6
+
+
+@pytest.mark.parametrize("biome", LANDS)
+@pytest.mark.parametrize("water", ["", "river", "lake"])
+def test_one_can_walk_all_over_it(biome, water):
+    for seed in range(6):
+        site = _wild(seed, biome, water=water, road=seed % 2 == 0)
+        level = site.surface
+        settle(level)
+        entry = (level.width // 2, level.height - 2)
+        tile = level.tile_at(*entry)
+        assert tile.walkable and tile.terrain is not Terrain.WATER
+        walkable = {(x, y) for x, y, t in level.iter_world() if t.walkable}
+        assert len(_reached(level, entry)) > 0.97 * len(walkable)
+        # Nothing walls it in: one leaves by walking off.
+        assert any(y == level.height - 1 for _, y in walkable)
+
+
+@pytest.mark.parametrize("biome", LANDS)
+def test_things_are_known_and_on_the_map(biome):
+    for seed in range(12):
+        level = _wild(seed, biome).surface
+        for d in level.decor:
+            assert d.thing in THINGS
+            assert level.in_bounds(d.x, d.y)
+
+
+def test_a_river_crosses_from_side_to_side():
+    for seed in range(6):
+        level = _wild(seed, Biome.GREENLANDS, water="river").surface
+        wet = {(x, y) for x, y, t in level.iter_world()
+               if t.terrain is Terrain.WATER}
+        assert {x for x, _ in wet} == set(range(level.width))
+
+
+def test_a_lake_fills_a_good_part():
+    level = _wild(1, Biome.GREENLANDS, water="lake").surface
+    wet = sum(t.terrain is Terrain.WATER for t in level.iter_tiles())
+    assert 0.2 < wet / (level.width * level.height) < 0.6
+
+
+def test_a_road_over_a_river_has_a_crossing():
+    for seed in range(8):
+        level = _wild(seed, Biome.HILLS, water="river", road=True).surface
+        assert any(p.kind == "dirt" for p in level.patches)
+        assert any(d.thing in ("bridge", "stepping-stones")
+                   for d in level.decor)
+
+
+def test_beasts_keep_away_from_the_way_in():
+    some = 0
+    for seed in range(40):
+        rng = random.Random(seed)
+        site = _wild(seed, Biome.FOREST)
+        w, h = site.surface.width, site.surface.height
+        beasts = wild_beasts(site.surface, rng, Biome.FOREST)
+        some += bool(beasts)
+        for _, (x, y) in beasts:
+            assert max(abs(x - w // 2), abs(y - (h - 2))) >= 9
+            assert site.surface.tile_at(x, y).walkable
+    assert 5 < some < 35

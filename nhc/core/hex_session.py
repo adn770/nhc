@@ -499,16 +499,6 @@ class HexSession:
                 )
                 return "ignored"
 
-            if resolved[0] == "non-enterable":
-                reason = resolved[1]
-                self.renderer.add_message(
-                    t(
-                        "hex.msg.blocks_way",
-                        feature=t(f"hex.feature.{reason}"),
-                    ),
-                )
-                return "ignored"
-
             def _enter_message_key() -> str:
                 """Pick the locale key for the enter-feature
                 narration. Macro features key off the macro cell's
@@ -538,6 +528,11 @@ class HexSession:
                 "hex.msg.enter_feature",
                 feature=t(_enter_message_key()),
             )
+            if resolved[1] == "wild":
+                from nhc.core.sub_hex_entry import water_through
+
+                place = water_through(sub_cell) or sub_cell.biome.value
+                enter_msg = t(f"hex.wild.{place}")
 
             if resolved[0] == "dungeon":
                 # Caves and holes bypass the surface site layer

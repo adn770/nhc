@@ -83,8 +83,6 @@ hex_session.hex_enter
        ▼
 resolve_sub_hex_entry(sub_cell)
        │
-       ├─► ("non-enterable", reason)  ──► render rejection
-       │
        ├─► ("dungeon", template)      ──► Game.enter_dungeon()
        │                                  (cellular Floor 1 + cluster)
        │
@@ -112,8 +110,9 @@ resolve_sub_hex_entry(sub_cell)
   or, for towns, from `sub_cell.dungeon.size_class`.
 - `("dungeon", template)` — `CAVE` / `HOLE` macros. The caller
   routes to `Game.enter_dungeon()`; no surface site is built.
-- `("non-enterable", reason)` — `LAKE` / `RIVER`.
-- `None` — sub-hex is empty; "nothing to enter here."
+- `("site", "wild", SMALL)` — nothing marked, or only a `LAKE` /
+  `RIVER`: open country (see "Open country" below).
+- `None` — open sea.
 
 The resolver is a pure function of the sub-hex's
 `major_feature`, `minor_feature`, and (for towns) `dungeon`. It
@@ -300,7 +299,25 @@ moves what the assembler's own rng decides, blocks a step, or is needed for play
 assembler get their ground in `Game._lay_ground_of`.
 
 To look at them all at once, render each kind over a few seeds and biomes side by side: most faults
-are plain in a contact sheet and in no test.
+are plain in a contact sheet and in no test. `scripts/site_sheet.py` does it:
+
+```bash
+.venv/bin/python scripts/site_sheet.py wild --biomes forest,marsh --water river --road
+.venv/bin/python scripts/site_sheet.py den --feature nest --seeds 6
+```
+
+## Open country
+
+Every sub-hex can be walked. One with nothing on it is a `wild` site (`nhc/sites/wild.py`): no walls
+about it, a size of its own, and one leaves by walking off. It is made of
+
+- what the hex map shows: a river, a lake, a road (with a bridge where they meet);
+- one or two **landforms** of its biome (`LANDFORMS_OF`): deep wood, pond, scree, oasis...;
+- one to three **finds** (`FINDS_OF`): a cold camp, a lost traveller, a sheepfold, old stones...;
+- beasts of the biome, sometimes, never near the way in (`wild_beasts`).
+
+A landform or a find is a function of a `Country`, which knows the squares that are still free. The
+renderer draws these sites as it does authored outdoor plans, with flowing edges.
 
 ## What the player sees
 

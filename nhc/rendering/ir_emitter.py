@@ -1006,10 +1006,16 @@ def _cave_pools(ctx: Any, terrain: Any) -> list[Any]:
 
 
 def _authored_outdoors(builder: FloorIRBuilder) -> bool:
-    """Whether this is the surface of an authored outdoor plan."""
+    """Whether this is open country, drawn with flowing edges: the
+    surface of an authored outdoor plan, or of a wild place."""
     site = getattr(builder, "site", None)
-    return (getattr(site, "kind", "") == "authored"
+    return (getattr(site, "kind", "") in ("authored", "wild")
             and builder.ctx.level is getattr(site, "surface", None))
+
+
+def _is_broad(geom: Any) -> bool:
+    """A piece of ground, and not a track one or two squares wide."""
+    return not geom.buffer(-CELL * 1.05).is_empty
 
 
 def _street_family(level: Any) -> int | None:
@@ -1131,6 +1137,7 @@ def emit_regions(builder: FloorIRBuilder) -> None:
 
     from nhc.rendering.organic import flowing, squares_reaching_out, trail
     authored = _authored_outdoors(builder)
+    wild = authored and builder.site.kind == "wild"
     size = (ctx.level.width, ctx.level.height)
     bounds = (0.0, 0.0, size[0] * CELL, size[1] * CELL)
     for terrain_kind, region_prefix in (
@@ -1207,7 +1214,8 @@ def emit_regions(builder: FloorIRBuilder) -> None:
         for j, cluster in enumerate(parts):
             geom = _terrain_cluster_geom(cluster)
             if (patch.soft and len(cluster) > 3 and authored
-                    and patch.kind not in ("dirt", "gravel")):
+                    and (patch.kind not in ("dirt", "gravel")
+                         or wild and _is_broad(geom))):
                 reach = squares_reaching_out(cluster, *size)
                 if under:
                     reach = reach.union(reach.buffer(CELL * 0.6).intersection(
@@ -1215,6 +1223,8 @@ def emit_regions(builder: FloorIRBuilder) -> None:
                 soft = flowing(reach, ctx.seed + 31 * i + j, bounds=bounds)
                 if not soft.is_empty:
                     geom = soft
+            elif wild and patch.soft and patch.kind == "dirt":
+                geom = trail(set(cluster), ctx.seed + 31 * i + j, *size)
             elif patch.soft and len(cluster) > 3:
                 # A track is too narrow to be smoothed like a pond: it
                 # would close up towards its ends.

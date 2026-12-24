@@ -746,26 +746,36 @@ def test_resolve_entry_macro_graveyard() -> None:
     assert tier is SiteTier.SMALL
 
 
-def test_resolve_entry_non_enterable_lake() -> None:
+@pytest.mark.parametrize("biome", [b for b in Biome if b is not Biome.WATER])
+@pytest.mark.parametrize(
+    "major", [HexFeatureType.NONE, HexFeatureType.LAKE,
+              HexFeatureType.RIVER])
+def test_resolve_entry_open_country(biome, major) -> None:
+    """Where the map marks nothing, one can still look about."""
+    from nhc.core.sub_hex_entry import resolve_sub_hex_entry
+    from nhc.sites._types import SiteTier
+
+    sub = _sub_cell(major=major)
+    sub.biome = biome
+    assert resolve_sub_hex_entry(sub) == ("site", "wild", SiteTier.SMALL)
+
+
+def test_resolve_entry_open_sea_is_none() -> None:
     from nhc.core.sub_hex_entry import resolve_sub_hex_entry
 
-    sub = _sub_cell(major=HexFeatureType.LAKE)
-    kind, _reason = resolve_sub_hex_entry(sub)
-    assert kind == "non-enterable"
+    sub = _sub_cell()
+    sub.biome = Biome.WATER
+    assert resolve_sub_hex_entry(sub) is None
 
 
-def test_resolve_entry_non_enterable_river() -> None:
-    from nhc.core.sub_hex_entry import resolve_sub_hex_entry
+def test_water_through() -> None:
+    from nhc.core.sub_hex_entry import water_through
 
-    sub = _sub_cell(major=HexFeatureType.RIVER)
-    kind, _reason = resolve_sub_hex_entry(sub)
-    assert kind == "non-enterable"
-
-
-def test_resolve_entry_empty_returns_none() -> None:
-    from nhc.core.sub_hex_entry import resolve_sub_hex_entry
-
-    assert resolve_sub_hex_entry(_sub_cell()) is None
+    assert water_through(_sub_cell()) == ""
+    assert water_through(_sub_cell(major=HexFeatureType.LAKE)) == "lake"
+    sub = _sub_cell()
+    sub.has_river = True
+    assert water_through(sub) == "river"
 
 
 # ---------------------------------------------------------------------------

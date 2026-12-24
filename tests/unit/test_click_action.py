@@ -83,3 +83,11 @@ class TestResolveClick:
         world, level, pid = _make_world_and_level()
         action = _resolve_click(world, level, pid, -1, -1)
         assert action is None
+
+
+def test_click_on_distant_grass_walks_there():
+    world, level, pid = _make_world_and_level()
+    level.set_tile(8, 5, Tile(terrain=Terrain.GRASS))
+    action = _resolve_click(world, level, pid, 8, 5)
+    assert isinstance(action, BumpAction)
+    assert (action.dx, action.dy) == (1, 0)

@@ -1700,6 +1700,9 @@ leave_site:
   exit_stones: "Deixes enrere el cercle de pedres."
   exit_wonder: "Deixes enrere la meravella."
   exit_portal: "T'allunyes del portal."
+  exit_lake: "Deixes la riba del llac."
+  exit_river: "Deixes la vora del riu."
+  exit_wild: "Tornes al teu camí."
 
 
 town:
@@ -3065,6 +3068,20 @@ hex:
     lair: "Cau de bèstia"
     nest: "Niu"
     burrow: "Llodriguera"
+  # Going into open country, by biome or by its water
+  wild:
+    greenlands: "Passeges per les terres verdes."
+    forest: "T'endinses entre els arbres."
+    hills: "T'enfiles pels turons."
+    mountain: "Puges com pots pel vessant de la muntanya."
+    marsh: "Entres als aiguamolls, temptejant el terra ferm."
+    swamp: "T'endinses al pantà amb l'aigua als genolls."
+    drylands: "Camines per l'herba resseca."
+    sandlands: "Avances feixugament per la sorra."
+    icelands: "Les botes se t'enfonsen a la neu."
+    deadlands: "A cada pas aixeques cendra."
+    river: "Baixes fins a la vora del riu."
+    lake: "Baixes fins a la riba del llac."
   msg:
     enter_feature: "Entres a {feature}."
     leave_area: "Surts del lloc."
@@ -3072,7 +3089,6 @@ hex:
     cant_go_that_way: "No pots anar per aquí."
     nothing_to_enter: "Aquí no hi ha res on entrar."
     panic_flee: "Fuges en pànic."
-    blocks_way: "{feature} et barra el pas."
     start_journey: "Comences el teu viatge. Mou-te amb y/u/n/b/j/k. Prem 'x' per entrar en un lloc. Prem 'L' per sortir."
   biome:
     greenlands: "Terres verdes"

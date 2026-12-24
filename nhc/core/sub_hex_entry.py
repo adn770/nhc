@@ -13,25 +13,21 @@ four possible outcomes:
   caller routes straight into the cellular dungeon system via
   ``Game.enter_dungeon``. Cave clusters share Floor 2 the same
   way they did before unification.
-- ``("non-enterable", reason)`` — lake, river. Emit a
-  feature-specific rejection message.
-- ``None`` — the sub-hex is empty; "nothing to enter here."
+- ``("site", "wild", tier)`` — nothing is marked on the sub-hex,
+  or only a lake or a river: open country of its biome.
+- ``None`` — the open sea.
 """
 
 from __future__ import annotations
 
 from nhc.hexcrawl.model import (
+    Biome,
     HexFeatureType,
     MinorFeatureType,
     SubHexCell,
 )
 from nhc.sites._types import SiteTier
 
-
-_NON_ENTERABLE_MAJOR: dict[HexFeatureType, str] = {
-    HexFeatureType.LAKE: "lake",
-    HexFeatureType.RIVER: "river",
-}
 
 # Cave / hole features dispatch to the dungeon system directly --
 # no surface site (Q1 of the convergence plan). Template strings
@@ -137,12 +133,9 @@ _MINOR_TIER: dict[MinorFeatureType, SiteTier] = {
 def resolve_sub_hex_entry(
     sub_cell: SubHexCell,
 ) -> tuple | None:
-    """Map ``sub_cell`` to an entry route, or ``None`` if empty."""
+    """Map ``sub_cell`` to an entry route, or ``None`` at sea."""
     major = sub_cell.major_feature
     minor = sub_cell.minor_feature
-
-    if major in _NON_ENTERABLE_MAJOR:
-        return ("non-enterable", _NON_ENTERABLE_MAJOR[major])
 
     if major in _DUNGEON_MAJOR:
         return ("dungeon", _DUNGEON_MAJOR[major])
@@ -171,4 +164,16 @@ def resolve_sub_hex_entry(
         tier = _MINOR_TIER.get(minor, SiteTier.SMALL)
         return ("site", kind, tier)
 
-    return None
+    if sub_cell.biome is Biome.WATER:
+        return None
+    return ("site", "wild", SiteTier.SMALL)
+
+
+def water_through(sub_cell: SubHexCell) -> str:
+    """The water that the map shows on a sub-hex: "lake", "river", ""."""
+    if sub_cell.major_feature is HexFeatureType.LAKE:
+        return "lake"
+    if (sub_cell.has_river
+            or sub_cell.major_feature is HexFeatureType.RIVER):
+        return "river"
+    return ""

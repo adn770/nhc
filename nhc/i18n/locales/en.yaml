@@ -1557,6 +1557,9 @@ leave_site:
   exit_stones: "You leave the stone circle."
   exit_wonder: "You leave the wonder behind."
   exit_portal: "You step away from the portal."
+  exit_lake: "You leave the lake shore."
+  exit_river: "You leave the river bank."
+  exit_wild: "You go back to your way."
 
 
 town:
@@ -2717,6 +2720,20 @@ hex:
     lair: "Lair"
     nest: "Nest"
     burrow: "Burrow"
+  # Going into open country, by biome or by its water
+  wild:
+    greenlands: "You wander through the green country."
+    forest: "You go in among the trees."
+    hills: "You climb about the hills."
+    mountain: "You pick your way up the mountainside."
+    marsh: "You step into the marsh, feeling for firm ground."
+    swamp: "You wade into the swamp."
+    drylands: "You walk out over the parched grass."
+    sandlands: "You trudge over the sand."
+    icelands: "Your boots sink in the snow."
+    deadlands: "Ash rises at every step you take."
+    river: "You go down to the river bank."
+    lake: "You go down to the lake shore."
   msg:
     enter_feature: "You enter the {feature}."
     leave_area: "You leave the area."
@@ -2724,7 +2741,6 @@ hex:
     cant_go_that_way: "You can't go that way."
     nothing_to_enter: "There is nothing to enter here."
     panic_flee: "You bail out in a panic."
-    blocks_way: "The {feature} blocks your way."
     start_journey: "You begin your journey. Move with y/u/n/b/j/k. Press 'x' to enter a feature. Press 'L' to leave."
   time:
     morning: "Morning"

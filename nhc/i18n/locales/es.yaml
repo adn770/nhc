@@ -1631,6 +1631,9 @@ leave_site:
   exit_stones: "Dejas atrás el círculo de piedras."
   exit_wonder: "Dejas atrás la maravilla."
   exit_portal: "Te alejas del portal."
+  exit_lake: "Dejas la orilla del lago."
+  exit_river: "Dejas la ribera del río."
+  exit_wild: "Vuelves a tu camino."
 
 
 town:
@@ -2784,6 +2787,20 @@ hex:
     lair: "Guarida"
     nest: "Nido"
     burrow: "Conejera"
+  # Going into open country, by biome or by its water
+  wild:
+    greenlands: "Paseas por las tierras verdes."
+    forest: "Te adentras entre los árboles."
+    hills: "Subes por las colinas."
+    mountain: "Trepas como puedes por la ladera de la montaña."
+    marsh: "Entras en la marisma, tanteando el suelo firme."
+    swamp: "Te adentras en el pantano con el agua por las rodillas."
+    drylands: "Caminas por la hierba reseca."
+    sandlands: "Avanzas pesadamente por la arena."
+    icelands: "Las botas se te hunden en la nieve."
+    deadlands: "A cada paso levantas ceniza."
+    river: "Bajas hasta la ribera del río."
+    lake: "Bajas hasta la orilla del lago."
   msg:
     enter_feature: "Entras en {feature}."
     leave_area: "Sales del lugar."
@@ -2791,7 +2808,6 @@ hex:
     cant_go_that_way: "No puedes ir por ahí."
     nothing_to_enter: "Aquí no hay nada donde entrar."
     panic_flee: "Huyes presa del pánico."
-    blocks_way: "{feature} te cierra el paso."
     start_journey: "Comienzas tu viaje. Muévete con y/u/n/b/j/k. Pulsa 'x' para entrar en un lugar. Pulsa 'L' para salir."
   biome:
     greenlands: "Tierras verdes"
