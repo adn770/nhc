@@ -317,7 +317,16 @@ about it, a size of its own, and one leaves by walking off. It is made of
 - beasts of the biome, sometimes, never near the way in (`wild_beasts`).
 
 A landform or a find is a function of a `Country`, which knows the squares that are still free. The
-renderer draws these sites as it does authored outdoor plans, with flowing edges.
+renderer draws these sites as it does authored outdoor plans, with flowing edges
+(`Site.open_country`).
+
+The small marked sites (wayside, clearing, sacred, den, campsite, graveyard, orchard) stand in the
+same country, so they too have the road and the water of their hex and no walls. `places.py` picks a
+`Site.heart` for the thing itself, keeps landforms off it, and lays a **scene** round it that varies
+from one place to the next. Their sizes are in `EXTENTS` (`wild.py`), not in `SITE_TIER_DIMS`.
+
+Most of what stands there can be searched, prayed at or robbed, once each: see
+`nhc/core/actions/_nature.py`.
 
 ## What the player sees
 

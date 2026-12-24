@@ -12,7 +12,7 @@ import random
 
 from nhc.dungeon.model import SurfaceType, Terrain
 from nhc.hexcrawl.model import MinorFeatureType
-from nhc.sites._types import SITE_TIER_DIMS, SiteTier
+from nhc.sites._types import SiteTier
 from nhc.sites._site import Site
 from nhc.sites.orchard import assemble_orchard
 
@@ -49,16 +49,6 @@ class TestAssembleOrchardBasics:
             tier=SiteTier.MEDIUM,
         )
         assert site.enclosure is None
-
-    def test_fits_in_medium_tier_dims(self):
-        med_w, med_h = SITE_TIER_DIMS[SiteTier.MEDIUM]
-        site = assemble_orchard(
-            "o1", random.Random(1),
-            feature=MinorFeatureType.ORCHARD,
-            tier=SiteTier.MEDIUM,
-        )
-        assert site.surface.width == med_w
-        assert site.surface.height == med_h
 
 
 class TestOrchardFeatureTiles:
@@ -97,22 +87,6 @@ class TestOrchardSurface:
             if t.surface_type == SurfaceType.FIELD
         )
         assert field_tiles > 0
-
-    def test_perimeter_has_walls(self):
-        site = assemble_orchard(
-            "o1", random.Random(1),
-            feature=MinorFeatureType.ORCHARD,
-            tier=SiteTier.MEDIUM,
-        )
-        surface = site.surface
-        wall_count = sum(
-            1 for y in range(surface.height)
-            for x in range(surface.width)
-            if (x in (0, surface.width - 1)
-                or y in (0, surface.height - 1))
-            and surface.tile_at(x, y).terrain == Terrain.WALL
-        )
-        assert wall_count > 0
 
     def test_no_interior_walls(self):
         """The orchard is a clearing; only the 1-tile perimeter

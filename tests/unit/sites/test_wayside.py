@@ -12,9 +12,9 @@ from __future__ import annotations
 
 import random
 
-from nhc.dungeon.model import SurfaceType, Terrain
+from nhc.dungeon.model import SurfaceType
 from nhc.hexcrawl.model import MinorFeatureType
-from nhc.sites._types import SITE_TIER_DIMS, SiteTier
+from nhc.sites._types import SiteTier
 from nhc.sites._site import Site
 from nhc.sites.wayside import assemble_wayside
 
@@ -52,16 +52,6 @@ class TestAssembleWaysideBasics:
         )
         assert site.enclosure is None
 
-    def test_fits_in_small_tier_dims(self):
-        small_w, small_h = SITE_TIER_DIMS[SiteTier.SMALL]
-        site = assemble_wayside(
-            "w1", random.Random(1),
-            feature=MinorFeatureType.WELL,
-            tier=SiteTier.SMALL,
-        )
-        assert site.surface.width == small_w
-        assert site.surface.height == small_h
-
 
 class TestWaysideFeatureTile:
     def test_well_stamps_single_well_tile(self):
@@ -92,7 +82,7 @@ class TestWaysideFeatureTile:
         wx, wy = wells[0]
         tile = site.surface.tile_at(wx, wy)
         assert tile is not None
-        assert tile.terrain == Terrain.FLOOR
+        assert tile.walkable
 
     def test_unknown_feature_falls_back_to_landmark(self):
         """Any feature the wayside doesn't recognise gets a
@@ -137,22 +127,3 @@ class TestWaysideSurface:
             if t.surface_type == SurfaceType.FIELD
         )
         assert field_tiles > 0
-
-    def test_perimeter_has_walls(self):
-        """The 1-tile perimeter stays WALL so the player can't step
-        off the map by accident. Leave-site uses the overland exit
-        mechanic at the edge instead."""
-        site = assemble_wayside(
-            "w1", random.Random(1),
-            feature=MinorFeatureType.WELL,
-            tier=SiteTier.SMALL,
-        )
-        surface = site.surface
-        wall_count = sum(
-            1 for y in range(surface.height)
-            for x in range(surface.width)
-            if (x in (0, surface.width - 1)
-                or y in (0, surface.height - 1))
-            and surface.tile_at(x, y).terrain == Terrain.WALL
-        )
-        assert wall_count > 0

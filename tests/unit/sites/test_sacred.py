@@ -12,9 +12,9 @@ from __future__ import annotations
 
 import random
 
-from nhc.dungeon.model import SurfaceType, Terrain
+from nhc.dungeon.model import SurfaceType
 from nhc.hexcrawl.model import HexFeatureType, MinorFeatureType
-from nhc.sites._types import SITE_TIER_DIMS, SiteTier
+from nhc.sites._types import SiteTier
 from nhc.sites._site import Site
 from nhc.sites.sacred import assemble_sacred
 
@@ -51,16 +51,6 @@ class TestAssembleSacredBasics:
             tier=SiteTier.MEDIUM,
         )
         assert site.enclosure is None
-
-    def test_fits_in_medium_tier_dims(self):
-        med_w, med_h = SITE_TIER_DIMS[SiteTier.MEDIUM]
-        site = assemble_sacred(
-            "s1", random.Random(1),
-            feature=MinorFeatureType.SHRINE,
-            tier=SiteTier.MEDIUM,
-        )
-        assert site.surface.width == med_w
-        assert site.surface.height == med_h
 
 
 class TestSacredFeatureTags:
@@ -137,7 +127,7 @@ class TestSacredFeatureTags:
         cx, cy = _feature_tiles(site.surface, "shrine")[0]
         tile = site.surface.tile_at(cx, cy)
         assert tile is not None
-        assert tile.terrain == Terrain.FLOOR
+        assert tile.walkable
 
 
 class TestSacredSurface:
@@ -152,22 +142,6 @@ class TestSacredSurface:
             if t.surface_type == SurfaceType.FIELD
         )
         assert field_tiles > 0
-
-    def test_perimeter_has_walls(self):
-        site = assemble_sacred(
-            "s", random.Random(1),
-            feature=MinorFeatureType.SHRINE,
-            tier=SiteTier.MEDIUM,
-        )
-        surface = site.surface
-        wall_count = sum(
-            1 for y in range(surface.height)
-            for x in range(surface.width)
-            if (x in (0, surface.width - 1)
-                or y in (0, surface.height - 1))
-            and surface.tile_at(x, y).terrain == Terrain.WALL
-        )
-        assert wall_count > 0
 
 
 class TestSacredDeterminism:
@@ -188,90 +162,16 @@ class TestSacredDeterminism:
         )
 
 
-# ── Opus Romano plaza around the centrepiece ─────────────────
-
-
-class TestSacredOpusRomanoPlaza:
-    def _opus_tiles(self, surface) -> list[tuple[int, int]]:
-        return [
-            (x, y)
-            for x, y, t in surface.iter_world()
-            if t.surface_type == SurfaceType.OPUS_ROMANO
-        ]
-
-    def test_centrepiece_sits_on_opus_romano(self):
-        for seed in range(20):
-            site = assemble_sacred(
-                "s", random.Random(seed),
-                feature=MinorFeatureType.SHRINE,
-                tier=SiteTier.MEDIUM,
-            )
-            shrine = _feature_tiles(site.surface, "shrine")
-            assert len(shrine) == 1
-            tx, ty = shrine[0]
-            tile = site.surface.tile_at(tx, ty)
-            assert tile.surface_type == SurfaceType.OPUS_ROMANO
-
-    def test_plaza_is_5x5_around_centrepiece(self):
-        for seed in range(20):
-            site = assemble_sacred(
-                "s", random.Random(seed),
-                feature=MinorFeatureType.SHRINE,
-                tier=SiteTier.MEDIUM,
-            )
-            shrine = _feature_tiles(site.surface, "shrine")
-            assert shrine
-            cx, cy = shrine[0]
-            opus = set(self._opus_tiles(site.surface))
-            # Every tile within +/-2 of the centrepiece (and
-            # not on the wall border) should be OPUS_ROMANO.
-            for dy in range(-2, 3):
-                for dx in range(-2, 3):
-                    tx, ty = cx + dx, cy + dy
-                    if not site.surface.in_bounds(tx, ty):
-                        continue
-                    tile = site.surface.tile_at(tx, ty)
-                    if tile.terrain == Terrain.WALL:
-                        continue
-                    assert (tx, ty) in opus, (
-                        f"seed={seed}: tile ({tx},{ty}) at "
-                        f"offset ({dx},{dy}) from centrepiece "
-                        f"({cx},{cy}) is not OPUS_ROMANO"
-                    )
-
-    def test_plaza_does_not_overwrite_walls(self):
-        for seed in range(20):
-            site = assemble_sacred(
-                "s", random.Random(seed),
-                feature=MinorFeatureType.SHRINE,
-                tier=SiteTier.MEDIUM,
-            )
-            for x in range(site.surface.width):
-                for y in (0, site.surface.height - 1):
-                    assert (
-                        site.surface.tile_at(x, y).terrain
-                        == Terrain.WALL
-                    )
-            for y in range(site.surface.height):
-                for x in (0, site.surface.width - 1):
-                    assert (
-                        site.surface.tile_at(x, y).terrain
-                        == Terrain.WALL
-                    )
-
-    def test_field_still_dominates_the_plaza(self):
-        """Most of the walled interior remains FIELD; only the
-        5x5 centrepiece patch is paved."""
-        site = assemble_sacred(
-            "s", random.Random(1),
-            feature=MinorFeatureType.SHRINE,
-            tier=SiteTier.MEDIUM,
-        )
-        opus_count = len(self._opus_tiles(site.surface))
-        field_count = sum(
-            1 for t in site.surface.iter_tiles()
-            if t.surface_type == SurfaceType.FIELD
-        )
-        # Plaza is at most 5*5 = 25 tiles; FIELD must dominate.
-        assert opus_count <= 25
-        assert field_count > opus_count
+def test_some_shrines_are_paved_and_some_are_not():
+    paved = []
+    for seed in range(30):
+        surface = assemble_sacred(
+            f"s{seed}", random.Random(seed),
+            feature=MinorFeatureType.SHRINE).surface
+        heart = _feature_tiles(surface, "shrine")[0]
+        stones = {(x, y) for x, y, t in surface.iter_world()
+                  if t.surface_type is SurfaceType.OPUS_ROMANO}
+        assert len(stones) <= 25
+        assert not stones or heart in stones
+        paved.append(len(stones))
+    assert 0 in paved and len(set(paved)) >= 4

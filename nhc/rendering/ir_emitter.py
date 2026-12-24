@@ -1009,7 +1009,8 @@ def _authored_outdoors(builder: FloorIRBuilder) -> bool:
     """Whether this is open country, drawn with flowing edges: the
     surface of an authored outdoor plan, or of a wild place."""
     site = getattr(builder, "site", None)
-    return (getattr(site, "kind", "") in ("authored", "wild")
+    return ((getattr(site, "kind", "") == "authored"
+             or getattr(site, "open_country", False))
             and builder.ctx.level is getattr(site, "surface", None))
 
 
@@ -1137,7 +1138,7 @@ def emit_regions(builder: FloorIRBuilder) -> None:
 
     from nhc.rendering.organic import flowing, squares_reaching_out, trail
     authored = _authored_outdoors(builder)
-    wild = authored and builder.site.kind == "wild"
+    wild = authored and builder.site.kind != "authored"
     size = (ctx.level.width, ctx.level.height)
     bounds = (0.0, 0.0, size[0] * CELL, size[1] * CELL)
     for terrain_kind, region_prefix in (

@@ -281,8 +281,9 @@ def _pick_settlement_npc_tile(
         candidate = surface.tile_at(cx, ny)
         if (
             candidate is not None
-            and candidate.terrain is Terrain.FLOOR
+            and candidate.terrain in (Terrain.FLOOR, Terrain.GRASS)
             and candidate.feature in (None, "")
+            and not any((d.x, d.y) == (cx, ny) for d in surface.decor)
         ):
             return (cx, ny)
     return feature_xy
@@ -967,6 +968,8 @@ class Game:
         if kind == "farm" and tier is SiteTier.TINY:
             return await self._enter_sub_hex_farm(macro, sub, biome)
 
+        country = self._country_of(macro, sub, biome)
+
         if kind == "wayside":
             from nhc.sites.wayside import assemble_wayside
 
@@ -988,6 +991,7 @@ class Game:
                 site_id_suffix="wayside",
                 assemble=lambda site_id, rng: assemble_wayside(
                     site_id, rng, feature=feature, tier=tier,
+                    **country,
                 ),
                 feature_tags=("well", "signpost", "landmark"),
                 build_population=_populate,
@@ -1004,6 +1008,7 @@ class Game:
                 site_id_suffix="clearing",
                 assemble=lambda site_id, rng: assemble_clearing(
                     site_id, rng, feature=feature, tier=tier,
+                    **country,
                 ),
                 feature_tags=(
                     "mushrooms", "herbs", "hollow_log", "bones",
@@ -1021,6 +1026,7 @@ class Game:
                 site_id_suffix="sacred",
                 assemble=lambda site_id, rng: assemble_sacred(
                     site_id, rng, feature=feature, tier=tier,
+                    **country,
                 ),
                 feature_tags=(
                     "shrine", "monolith", "cairn",
@@ -1030,7 +1036,14 @@ class Game:
             )
 
         if kind == "den":
-            from nhc.sites.den import assemble_den
+            from nhc.core.actions._nature import den_dwellers
+            from nhc.sites.den import assemble_den, creature_faction
+
+            def _populate(rng, site, feature_xy):
+                from nhc.sites._types import SubHexPopulation
+
+                return SubHexPopulation(creatures=den_dwellers(
+                    site.surface, rng, feature_xy))
 
             return await self._enter_sub_hex_assembled(
                 macro, sub,
@@ -1039,9 +1052,11 @@ class Game:
                 site_id_suffix="den",
                 assemble=lambda site_id, rng: assemble_den(
                     site_id, rng,
-                    feature=feature, biome=biome, tier=tier,
+                    feature=feature, tier=tier, **country,
                 ),
                 feature_tags=("den_mouth",),
+                build_population=_populate,
+                faction=creature_faction(country["biome"]),
                 tier=tier,
             )
 
@@ -1074,6 +1089,7 @@ class Game:
                 assemble=lambda site_id, rng: assemble_graveyard(
                     site_id, rng,
                     feature=HexFeatureType.GRAVEYARD, tier=tier,
+                    **country,
                 ),
                 feature_tags=("tomb_entrance",),
                 build_population=_populate,
@@ -1372,7 +1388,8 @@ class Game:
         self._sub_hex_entry_tile = entry_tile
 
         feature_xy = (
-            self._find_feature_tile_on(site.surface, feature_tags)
+            getattr(site, "heart", None)
+            or self._find_feature_tile_on(site.surface, feature_tags)
             if feature_tags else None
         )
         if build_population is not None:
@@ -1415,6 +1432,25 @@ class Game:
         manager = self._site_cache_manager
         return key in self._site_cache or key in self._floor_cache or (
             manager is not None and manager.remembers(key))
+
+    def _country_of(
+        self, macro: "HexCoord", sub: "HexCoord", biome=None,
+    ) -> dict:
+        """The land about a sub-hex and what the map says goes through
+        it, as the assemblers of the small sites take them."""
+        from nhc.core.sub_hex_entry import water_through
+        from nhc.hexcrawl.model import Biome
+
+        cell = (self.hex_world.get_cell(macro)
+                if self.hex_world is not None else None)
+        sub_cell = (cell.flower.cells.get(sub)
+                    if cell is not None and cell.flower else None)
+        land = biome or getattr(sub_cell, "biome", None) or getattr(
+            cell, "biome", None) or Biome.GREENLANDS
+        if sub_cell is None:
+            return {"biome": land}
+        return {"biome": land, "road": sub_cell.has_road,
+                "water": water_through(sub_cell)}
 
     async def _enter_wild(
         self, macro: "HexCoord", sub: "HexCoord", biome,
@@ -1493,7 +1529,8 @@ class Game:
             kind=kind,
             seed_template=seed_template,
             site_id_suffix=kind,
-            assemble=lambda site_id, rng: _asm(site_id, rng),
+            assemble=lambda site_id, rng: _asm(
+                site_id, rng, **self._country_of(macro, sub)),
             feature_tags=feature_tags,
             build_population=_populate,
         )

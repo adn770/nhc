@@ -10,6 +10,7 @@ thing gives what it has once.
 from __future__ import annotations
 
 import math
+import random
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -40,6 +41,29 @@ DENIZENS: dict[str, tuple[str, ...]] = {
     "mountain_beasts": ("wolf", "giant_lizard", "giant_bat"),
     "": ("giant_rat", "wolf", "giant_snake"),
 }
+DWELLERS_ABOUT = 0.4    # how often one of them is seen outside
+
+
+def den_dwellers(surface: Level, rng: random.Random,
+                 den: tuple[int, int] | None) -> list[tuple]:
+    """One or two of those that live in a den, lying near it."""
+    if den is None or rng.random() >= DWELLERS_ABOUT:
+        return []
+    kind = rng.choice(DENIZENS.get(
+        surface.metadata.faction or "", DENIZENS[""]))
+    solid = {(d.x, d.y) for d in surface.decor}
+    way_in = (surface.width // 2, surface.height - 2)
+    spots = [
+        (x, y) for x in range(den[0] - 3, den[0] + 4)
+        for y in range(den[1] - 3, den[1] + 4)
+        if (tile := surface.tile_at(x, y)) is not None and tile.walkable
+        and tile.terrain is not Terrain.WATER
+        and (x, y) not in solid and (x, y) != den
+        and max(abs(x - way_in[0]), abs(y - way_in[1])) > 4]
+    count = min(len(spots), rng.choice((1, 1, 2)))
+    return [(kind, at) for at in rng.sample(spots, count)]
+
+
 WORDS = tuple(f"nature.{k}" for k in (
     "worth_a_look", "pray_blessed", "pray_healed", "pray_silence",
     "runes_place", "runes_worn", "hive_stung", "hive_smoked", "hive_calm",

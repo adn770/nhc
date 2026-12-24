@@ -113,42 +113,6 @@ def path_to_edge(
     return set()
 
 
-def trample(surface: Level, site_id: str, centre: Square, reach: int) -> None:
-    """Bare earth where many feet or paws have been."""
-    rng = random.Random(f"{site_id}:trampled")
-    cx, cy = centre
-    squares = set()
-    for x in range(cx - reach, cx + reach + 1):
-        for y in range(cy - reach, cy + reach + 1):
-            tile = surface.tile_at(x, y)
-            near = (x - cx) ** 2 + (y - cy) ** 2 <= (
-                reach - rng.random() * 0.9) ** 2
-            if near and tile is not None and tile.terrain in (
-                    Terrain.GRASS, Terrain.FLOOR):
-                squares.add((x, y))
-    surface.patches.append(GroundPatch("mud", squares, soft=True))
-
-
-def road_across(surface: Level, site_id: str, line: int) -> None:
-    """A track from side to side that wanders about ``line``; what stood
-    on it is gone."""
-    rng = random.Random(f"{site_id}:road")
-    squares: set[Square] = set()
-    y = line
-    for x in range(surface.width):
-        if x % 4 == 3:
-            step = rng.choice((-1, 0, 0, 1))
-            if abs(y + step - line) <= 1:
-                y += step
-        for at in ((x, y), (x, y + 1)):
-            if surface.in_bounds(*at) and surface.tile_at(
-                    *at).terrain is not Terrain.WALL:
-                squares.add(at)
-    surface.patches.append(GroundPatch("dirt", squares, soft=True))
-    surface.decor = [d for d in surface.decor
-                     if (d.x, d.y) not in squares]
-
-
 def _arable(surface: Level, keep_off: set[Square]) -> set[Square]:
     """Open field with nothing on it but scrub, a step from all else.
 

@@ -436,10 +436,13 @@ def test_site_cache_unknown_key_shape_raises(tmp_path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _tier_dims(tier: str) -> tuple[int, int]:
-    from nhc.sites._types import SITE_TIER_DIMS, SiteTier
+def _fits(level, tier: str) -> bool:
+    """Whether a piece of country has a size of its tier."""
+    from nhc.sites._types import SiteTier
+    from nhc.sites.wild import EXTENTS
 
-    return SITE_TIER_DIMS[SiteTier(tier)]
+    (w0, w1), (h0, h1) = EXTENTS[SiteTier(tier)]
+    return w0 <= level.width <= w1 and h0 <= level.height <= h1
 
 
 def test_wayside_well_small_tier_has_well_feature() -> None:
@@ -459,9 +462,8 @@ def test_wayside_well_small_tier_has_well_feature() -> None:
         feature=MinorFeatureType.WELL,
         tier=SiteTier.SMALL,
     )
-    w, h = _tier_dims("small")
-    assert site.surface.width == w
-    assert site.surface.height == h
+    assert _fits(site.surface, "small")
+    w, h = site.surface.width, site.surface.height
     flagged = [
         (x, y)
         for y in range(h) for x in range(w)
@@ -471,7 +473,7 @@ def test_wayside_well_small_tier_has_well_feature() -> None:
     # The tagged tile is walkable.
     wx, wy = flagged[0]
     wtile = site.surface.tile_at(wx, wy)
-    assert wtile is not None and wtile.terrain is Terrain.FLOOR
+    assert wtile is not None and wtile.walkable
 
 
 def test_wayside_signpost_has_signpost_feature() -> None:
@@ -508,8 +510,8 @@ def test_sacred_site_medium_tier() -> None:
         feature=MinorFeatureType.SHRINE,
         tier=SiteTier.MEDIUM,
     )
-    w, h = _tier_dims("medium")
-    assert (site.surface.width, site.surface.height) == (w, h)
+    assert _fits(site.surface, "medium")
+    w, h = site.surface.width, site.surface.height
     # The shrine tile sits on a walkable floor.
     flagged = [
         (x, y) for y in range(site.surface.height)
@@ -519,7 +521,7 @@ def test_sacred_site_medium_tier() -> None:
     assert flagged
     sx, sy = flagged[0]
     tile = site.surface.tile_at(sx, sy)
-    assert tile is not None and tile.terrain is Terrain.FLOOR
+    assert tile is not None and tile.walkable
 
 
 def test_inhabited_settlement_routes_farm_through_unified_assembler(
@@ -561,8 +563,7 @@ def test_animal_den_medium_tier() -> None:
         biome=Biome.FOREST,
         tier=SiteTier.MEDIUM,
     )
-    w, h = _tier_dims("medium")
-    assert (site.surface.width, site.surface.height) == (w, h)
+    assert _fits(site.surface, "medium")
 
 
 def test_natural_curiosity_small_tier() -> None:
@@ -579,8 +580,7 @@ def test_natural_curiosity_small_tier() -> None:
         feature=MinorFeatureType.HERB_PATCH,
         tier=SiteTier.SMALL,
     )
-    w, h = _tier_dims("small")
-    assert (site.surface.width, site.surface.height) == (w, h)
+    assert _fits(site.surface, "small")
 
 
 def test_undead_site_medium_tier() -> None:
@@ -596,8 +596,7 @@ def test_undead_site_medium_tier() -> None:
         feature=HexFeatureType.GRAVEYARD,
         tier=SiteTier.MEDIUM,
     )
-    w, h = _tier_dims("medium")
-    assert (site.surface.width, site.surface.height) == (w, h)
+    assert _fits(site.surface, "medium")
 
 
 # ---------------------------------------------------------------------------
@@ -839,7 +838,7 @@ def _flower_fixture(tmp_path, feature: MinorFeatureType):
 def test_enter_sub_hex_family_site_wayside_well(tmp_path) -> None:
     """Entering a WELL sub-hex produces a small wayside Level and
     stores it in the floor cache under the sub-hex key."""
-    from nhc.sites._types import SITE_TIER_DIMS, SiteTier
+    from nhc.sites._types import SiteTier
 
     game, macro, sub = _flower_fixture(tmp_path, MinorFeatureType.WELL)
     import asyncio
@@ -851,9 +850,8 @@ def test_enter_sub_hex_family_site_wayside_well(tmp_path) -> None:
         ),
     )
     assert ok is True
-    w, h = SITE_TIER_DIMS[SiteTier.SMALL]
     assert game.level is not None
-    assert (game.level.width, game.level.height) == (w, h)
+    assert _fits(game.level, "small")
     assert game._active_site_sub == sub
 
     # Cache key is the sub-hex namespace, keyed off the macro + sub
@@ -917,7 +915,7 @@ def test_enter_site_wayside_drives_unified_helper(tmp_path) -> None:
     ``enter_sub_hex_family_site`` shim) parks the assembled site
     on ``_active_site``, sets ``_active_site_sub`` to the sub
     coord, and the level lands on the SiteCacheManager."""
-    from nhc.sites._types import SITE_TIER_DIMS, SiteTier
+    from nhc.sites._types import SiteTier
 
     game, macro, sub = _flower_fixture(tmp_path, MinorFeatureType.WELL)
     import asyncio
@@ -930,8 +928,7 @@ def test_enter_site_wayside_drives_unified_helper(tmp_path) -> None:
         ),
     )
     assert ok is True
-    w, h = SITE_TIER_DIMS[SiteTier.SMALL]
-    assert (game.level.width, game.level.height) == (w, h)
+    assert _fits(game.level, "small")
     # M5 invariant: every site entry parks the assembled Site on
     # _active_site, including sub-hex families.
     assert game._active_site is not None
@@ -2540,9 +2537,7 @@ def test_replay_terrain_restores_dug(tmp_path) -> None:
             SiteTier.SMALL, Biome.GREENLANDS,
         ),
     )
-    # Target a boundary wall tile.
-    tile = game.level.tile_at(0, 0)
-    assert tile.terrain is Terrain.WALL
+    assert not game.level.tile_at(0, 0).dug_wall
     game._set_site_mutation("terrain", "0,0", "dug")
     _force_eviction(game, macro, sub_a, sub_b, tmp_path)
     asyncio.run(
@@ -2699,8 +2694,8 @@ def test_undead_site_places_creatures_on_floor_tiles() -> None:
     for _, (x, y) in placements:
         tile = site.surface.tile_at(x, y)
         assert tile is not None
-        assert tile.terrain is Terrain.FLOOR, (
-            f"undead creature at ({x},{y}) must land on FLOOR, "
+        assert tile.walkable and tile.terrain is not Terrain.WATER, (
+            f"undead creature at ({x},{y}) must land on dry ground, "
             f"got {tile.terrain}"
         )
 

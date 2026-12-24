@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import random
 
 import pytest
 
@@ -151,3 +150,23 @@ def test_what_was_searched_and_foraged_is_saved(game):
     back = _deserialize_hex_world(_serialize_hex_world(game.hex_world))
     again = back.get_cell(macro).flower.cells[sub]
     assert (again.searched, again.foraged_day) == (True, 4)
+
+
+def test_a_marked_place_lies_in_the_country_of_its_hex(game):
+    """The road and the river of the sub-hex go through it, and a den
+    knows what lives there."""
+    from nhc.hexcrawl.model import MinorFeatureType
+    from nhc.sites._types import SiteTier
+
+    macro, (sub, sc) = _bare(game)
+    sc.minor_feature, sc.has_river = MinorFeatureType.LAIR, True
+    sc.biome = Biome.FOREST
+    asyncio.run(game.enter_site(
+        macro, sub, "den", SiteTier.SMALL,
+        feature=MinorFeatureType.LAIR, biome=Biome.FOREST))
+    level = game.level
+    assert game._active_site.open_country
+    assert level.metadata.faction == "forest_beasts"
+    wet = {x for x, _, t in level.iter_world()
+           if t.terrain is Terrain.WATER}
+    assert wet == set(range(level.width))

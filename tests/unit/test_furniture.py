@@ -25,7 +25,6 @@ from nhc.entities.components import (
 )
 from nhc.entities.registry import EntityRegistry
 from nhc.i18n import init as i18n_init
-from nhc.rendering.things import THINGS
 from nhc.sites._site import SITE_KINDS, assemble_site
 from nhc.utils.rng import set_seed
 

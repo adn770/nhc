@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import random
 
-from nhc.dungeon.model import SurfaceType, Terrain
+from nhc.dungeon.model import SurfaceType
 from nhc.hexcrawl.model import HexFeatureType
-from nhc.sites._types import SITE_TIER_DIMS, SiteTier
+from nhc.sites._types import SiteTier
 from nhc.sites._site import Site
 from nhc.sites.graveyard import (
     UNDEAD_COUNT_BY_TIER,
@@ -54,16 +54,6 @@ class TestAssembleGraveyardBasics:
         )
         assert site.enclosure is None
 
-    def test_fits_in_medium_tier_dims(self):
-        med_w, med_h = SITE_TIER_DIMS[SiteTier.MEDIUM]
-        site = assemble_graveyard(
-            "g1", random.Random(1),
-            feature=HexFeatureType.GRAVEYARD,
-            tier=SiteTier.MEDIUM,
-        )
-        assert site.surface.width == med_w
-        assert site.surface.height == med_h
-
 
 class TestGraveyardFeatureTile:
     def test_stamps_one_tomb_entrance_tile(self):
@@ -84,7 +74,7 @@ class TestGraveyardFeatureTile:
         tx, ty = _feature_tiles(site.surface, "tomb_entrance")[0]
         tile = site.surface.tile_at(tx, ty)
         assert tile is not None
-        assert tile.terrain == Terrain.FLOOR
+        assert tile.walkable
 
 
 class TestGraveyardSurface:
@@ -99,22 +89,6 @@ class TestGraveyardSurface:
             if t.surface_type == SurfaceType.FIELD
         )
         assert field_tiles > 0
-
-    def test_perimeter_has_walls(self):
-        site = assemble_graveyard(
-            "g1", random.Random(1),
-            feature=HexFeatureType.GRAVEYARD,
-            tier=SiteTier.MEDIUM,
-        )
-        surface = site.surface
-        wall_count = sum(
-            1 for y in range(surface.height)
-            for x in range(surface.width)
-            if (x in (0, surface.width - 1)
-                or y in (0, surface.height - 1))
-            and surface.tile_at(x, y).terrain == Terrain.WALL
-        )
-        assert wall_count > 0
 
     def test_metadata_faction_is_undead(self):
         site = assemble_graveyard(
@@ -187,7 +161,7 @@ class TestPickUndeadPopulation:
         for _cid, (x, y) in placements:
             tile = site.surface.tile_at(x, y)
             assert tile is not None
-            assert tile.terrain is Terrain.FLOOR
+            assert tile.walkable
 
     def test_excludes_reserved_tiles(self):
         site = assemble_graveyard(

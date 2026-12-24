@@ -17,7 +17,7 @@ import random
 from collections.abc import Callable, Iterable
 
 from nhc.dungeon.model import (
-    Decor, GroundPatch, Level, SurfaceType, Terrain,
+    Decor, GroundPatch, Level, Rect, SurfaceType, Terrain,
 )
 from nhc.hexcrawl.encounter import DEFAULT_BIOME_POOLS
 from nhc.hexcrawl.encounter_pipeline import rate_for_biome
@@ -28,8 +28,12 @@ from nhc.sites._types import SiteTier
 Square = tuple[int, int]
 Holds = tuple[tuple[str, str], ...]
 
-WIDTHS = (32, 46)
-HEIGHTS = (24, 32)
+# Widths and heights, by the size of the site.
+EXTENTS: dict[SiteTier, tuple[tuple[int, int], tuple[int, int]]] = {
+    SiteTier.TINY: ((26, 34), (20, 26)),
+    SiteTier.SMALL: ((32, 46), (24, 32)),
+    SiteTier.MEDIUM: ((40, 54), (30, 38)),
+}
 # How near to the way in a wild beast may be at first.
 WARY = 9
 
@@ -40,8 +44,7 @@ def assemble_wild(
     tier: SiteTier = SiteTier.SMALL,
 ) -> Site:
     """Lay out a piece of country. ``water`` is "river", "lake" or ""."""
-    del tier    # the country has no size of its own
-    land = Country(site_id, rng, biome)
+    land = Country(site_id, rng, biome, tier)
     if water == "river":
         land.river()
     elif water == "lake":
@@ -59,7 +62,7 @@ def assemble_wild(
         landing(land)
     land.undergrowth()
     return Site(id=site_id, kind="wild", buildings=[], surface=land.surface,
-                enclosure=None)
+                enclosure=None, open_country=True)
 
 
 def wild_beasts(
@@ -88,10 +91,11 @@ class Country:
     """A surface being laid out, and which squares are spoken for."""
 
     def __init__(self, site_id: str, rng: random.Random,
-                 biome: Biome) -> None:
+                 biome: Biome, tier: SiteTier = SiteTier.SMALL) -> None:
         self.rng = rng
         self.biome = biome
-        w, h = rng.randint(*WIDTHS), rng.randint(*HEIGHTS)
+        widths, heights = EXTENTS.get(tier, EXTENTS[SiteTier.MEDIUM])
+        w, h = rng.randint(*widths), rng.randint(*heights)
         self.surface = Level.create_empty(
             id=f"{site_id}_surface", name=f"{site_id}_surface", depth=0,
             width=w, height=h)
@@ -146,6 +150,57 @@ class Country:
         return not any((x + i, y + j) in self.taken
                        for i in range(-reach, reach + 1)
                        for j in range(-reach, reach + 1))
+
+    def room_for(self, reach: int, by_road: bool = False) -> Square:
+        """The middle of ``reach`` free squares each way; of fewer if
+        there is no such place, and made if there is none at all."""
+        for near in range(reach, 0, -1):
+            free = [(x, y) for x in range(near + 1, self.w - near - 1)
+                    for y in range(near + 1, self.h - near - 1)
+                    if self.is_free(x, y, near)]
+            if by_road and self.way:
+                free = [(x, y) for x, y in free if any(
+                    (x + i, y + j) in self.way
+                    for i, j in ((0, near + 1), (0, -near - 1),
+                                 (near + 1, 0), (-near - 1, 0)))]
+            if free:
+                return self.rng.choice(free)
+        at = (self.w // 2, self.h - 7)
+        self.drain({(at[0] + i, at[1] + j)
+                    for i in (-1, 0, 1) for j in (-1, 0, 1)})
+        return at
+
+    def plot_for(self, width: int, height: int) -> Rect:
+        """A free piece of ground of that size, or as near as can be."""
+        while True:
+            free = [
+                Rect(x, y, width, height)
+                for x in range(1, self.w - width)
+                for y in range(1, self.h - height - 1)
+                if not any((x + i, y + j) in self.taken
+                           for i in range(width) for j in range(height))]
+            if free:
+                return self.rng.choice(free)
+            if width <= 9 and height <= 7:
+                break
+            width, height = max(9, width - 2), max(7, height - 1)
+        plot = Rect((self.w - width) // 2, self.h - 6 - height,
+                    width, height)
+        self.drain({(x, y) for x in range(plot.x, plot.x2)
+                    for y in range(plot.y, plot.y2)})
+        return plot
+
+    def drain(self, squares: set[Square]) -> None:
+        """Take back squares from the water and from the road."""
+        for at in squares:
+            tile = self.surface.tile_at(*at)
+            tile.terrain, tile.feature = Terrain.GRASS, None
+            tile.surface_type = SurfaceType.FIELD
+        for some in (self.water, self.way, self.taken,
+                     *(p.squares for p in self.surface.patches)):
+            some -= squares
+        self.surface.decor = [d for d in self.surface.decor
+                              if (d.x, d.y) not in squares]
 
     def anywhere(self, margin: int = 4) -> Square:
         return (self.rng.randint(margin, self.w - 1 - margin),

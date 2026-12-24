@@ -226,7 +226,7 @@ def test_small_sites_show_their_ground_and_centrepiece(site):
         "the ground is not painted")
     assert _green_share(image) > 0.25
 
-    spot = next((x, y) for x, y, t in surface.iter_world() if t.feature)
+    spot = site.heart
     feature = surface.tile_at(*spot).feature
     assert feature in FEATURE_THINGS or feature == "well"
     surface.tile_at(*spot).feature = None

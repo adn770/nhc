@@ -11,9 +11,9 @@ from __future__ import annotations
 
 import random
 
-from nhc.dungeon.model import SurfaceType, Terrain
+from nhc.dungeon.model import SurfaceType
 from nhc.hexcrawl.model import Biome, MinorFeatureType
-from nhc.sites._types import SITE_TIER_DIMS, SiteTier
+from nhc.sites._types import SiteTier
 from nhc.sites._site import Site
 from nhc.sites.den import assemble_den
 
@@ -54,17 +54,6 @@ class TestAssembleDenBasics:
         )
         assert site.enclosure is None
 
-    def test_fits_in_medium_tier_dims(self):
-        med_w, med_h = SITE_TIER_DIMS[SiteTier.MEDIUM]
-        site = assemble_den(
-            "d1", random.Random(1),
-            feature=MinorFeatureType.LAIR,
-            biome=Biome.FOREST,
-            tier=SiteTier.MEDIUM,
-        )
-        assert site.surface.width == med_w
-        assert site.surface.height == med_h
-
 
 class TestDenFeatureTile:
     def test_stamps_one_den_mouth_tile(self):
@@ -87,7 +76,7 @@ class TestDenFeatureTile:
         mx, my = _feature_tiles(site.surface, "den_mouth")[0]
         tile = site.surface.tile_at(mx, my)
         assert tile is not None
-        assert tile.terrain == Terrain.FLOOR
+        assert tile.walkable
 
 
 class TestDenSurface:
@@ -103,23 +92,6 @@ class TestDenSurface:
             if t.surface_type == SurfaceType.FIELD
         )
         assert field_tiles > 0
-
-    def test_perimeter_has_walls(self):
-        site = assemble_den(
-            "d1", random.Random(1),
-            feature=MinorFeatureType.LAIR,
-            biome=Biome.FOREST,
-            tier=SiteTier.MEDIUM,
-        )
-        surface = site.surface
-        wall_count = sum(
-            1 for y in range(surface.height)
-            for x in range(surface.width)
-            if (x in (0, surface.width - 1)
-                or y in (0, surface.height - 1))
-            and surface.tile_at(x, y).terrain == Terrain.WALL
-        )
-        assert wall_count > 0
 
 
 class TestDenFaction:

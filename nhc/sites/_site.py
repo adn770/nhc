@@ -95,6 +95,10 @@ class Site:
     interior_doors: dict[
         tuple[str, int, int], tuple[str, int, int]
     ] = field(default_factory=dict)
+    # A place in open country: no walls round it, and drawn with
+    # flowing edges. ``heart`` is the square it is all about.
+    open_country: bool = False
+    heart: tuple[int, int] | None = None
     # Structured per-floor cross-building links (M15). The legacy
     # interior_doors dict stays for back-compat with existing
     # movement / door-crossing code; interior_door_links is the

@@ -144,9 +144,10 @@ def test_a_fence_goes_round_and_opens_once():
 
 def test_an_orchard_is_planted_in_rows():
     site = assemble_orchard("o", random.Random(4))
+    (meadow,) = [p for p in site.surface.patches if site.heart in p.squares]
     trees = {(x, y) for x, y, t in site.surface.iter_world()
-             if t.feature == "tree"}
-    assert len(trees) > 25
+             if t.feature == "tree" and (x, y) in meadow.squares}
+    assert len(trees) >= 12
     assert len({x % 3 for x, _ in trees}) == 1
     assert len({y % 3 for _, y in trees}) == 1
     assert not trees & {(d.x, d.y) for d in site.surface.decor}
@@ -154,10 +155,11 @@ def test_an_orchard_is_planted_in_rows():
 
 def test_a_graveyard_is_walled_with_a_path_to_the_tomb():
     surface = assemble_graveyard("g", random.Random(4)).surface
-    (path,) = surface.patches
-    gate = (surface.width // 2, surface.height - 2)
-    assert gate in path.squares
-    walls = [d for d in surface.decor if d.thing == "stone-wall"]
+    (path,) = [p for p in surface.patches
+               if p.kind == "gravel" and not p.soft]
+    gate = max(path.squares, key=lambda s: s[1])
+    walls = [d for d in surface.decor
+             if d.thing in ("stone-wall", "fence")]
     assert walls and not any(
         d.y == gate[1] and abs(d.x + d.dx - gate[0]) < d.long / 2
         for d in walls if not d.facing)
@@ -279,7 +281,7 @@ def test_a_road_goes_by_the_wayside():
         surface = assemble_wayside(
             "w", random.Random(seed),
             feature=MinorFeatureType.SIGNPOST).surface
-        (road,) = surface.patches
+        road = next(p for p in surface.patches if p.kind == "dirt")
         xs = {x for x, _ in road.squares}
         assert len(xs) >= surface.width - 2
         assert not road.squares & {(d.x, d.y) for d in surface.decor}
@@ -293,10 +295,8 @@ def test_camps_and_dens_have_trampled_earth():
         assemble_campsite("c", random.Random(2)),
         assemble_den("d", random.Random(2), biome=Biome.FOREST,
                      feature=MinorFeatureType.LAIR)):
-        (bare,) = site.surface.patches
-        centre = next((x, y) for x, y, t in site.surface.iter_world()
-                      if t.feature)
-        assert bare.kind == "mud" and centre in bare.squares
+        assert any(p.kind == "mud" and site.heart in p.squares
+                   for p in site.surface.patches)
 
 
 def test_a_walk_does_not_lie_on_the_paving():
