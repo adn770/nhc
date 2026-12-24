@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from nhc.core.actions import _gear as gear
 from nhc.core.actions._base import Action
 from nhc.core.actions._helpers import (
     _count_slots_used,
@@ -236,10 +237,12 @@ class DropAction(Action):
 
 
 class UseItemAction(Action):
-    """Use a consumable item from inventory."""
+    """Use a consumable item, or a piece of gear, from inventory."""
 
-    def __init__(self, actor: int, item: int) -> None:
+    def __init__(self, actor: int, item: int,
+                 hex_world: object = None) -> None:
         super().__init__(actor)
+        self.hex_world = hex_world
         self.item = item
 
     async def validate(self, world: "World", level: "Level") -> bool:
@@ -247,9 +250,13 @@ class UseItemAction(Action):
         if not inv or self.item not in inv.slots:
             return False
         consumable = world.get_component(self.item, "Consumable")
-        return consumable is not None
+        return (consumable is not None
+                or gear.gear_kind(world, self.item) is not None)
 
     async def execute(self, world: "World", level: "Level") -> list[Event]:
+        if gear.gear_kind(world, self.item) is not None:
+            return gear.use_gear(
+                world, level, self.actor, self.item, self.hex_world)
         from nhc.core.actions._spells import (
             _use_acid,
             _use_charm_person,

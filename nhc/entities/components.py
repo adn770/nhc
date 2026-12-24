@@ -55,6 +55,10 @@ class AI:
     # One-shot flag: True after the creature has rolled its
     # half-HP morale check, so it does not re-roll every tick.
     morale_checked_on_hp: bool = False
+    # A horn or a holy symbol has tried its nerve already.
+    cowed: bool = False
+    # Where a noise came from, until one has been to look.
+    heard: tuple[int, int] | None = None
 
 
 @dataclass
@@ -310,6 +314,7 @@ class Trap:
                       # "darts", "falling_stone", "spores"
     reactivatable: bool = False  # True for lair traps (re-hide after 40 turns)
     triggered_at_turn: int | None = None  # turn when last triggered
+    owner: int | None = None    # who laid it (``_gear.py``)
 
 
 @dataclass

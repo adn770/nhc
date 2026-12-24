@@ -756,11 +756,16 @@ def decide_action(
             chase_dist = h_dist
             chase_target_pos = hpos
 
-    # Within chase range: pathfind toward nearest target
-    if chase_dist <= chase_radius:
+    # Within chase range: pathfind toward nearest target, or else
+    # go and see what made a noise.
+    if ai.heard is not None and (
+            chase_dist <= chase_radius
+            or chebyshev(pos.x, pos.y, *ai.heard) <= 1):
+        ai.heard = None
+    if chase_dist <= chase_radius or ai.heard is not None:
         can_open_doors = ai.faction in HUMANOID_FACTIONS
 
-        target_xy = (chase_target_pos.x, chase_target_pos.y)
+        target_xy = ai.heard or (chase_target_pos.x, chase_target_pos.y)
 
         def is_walkable(x: int, y: int) -> bool:
             tile = level.tile_at(x, y)
@@ -794,5 +799,6 @@ def decide_action(
             dx = nx - pos.x
             dy = ny - pos.y
             return MoveAction(actor=entity_id, dx=dx, dy=dy)
+        ai.heard = None     # there is no getting there
 
     return None

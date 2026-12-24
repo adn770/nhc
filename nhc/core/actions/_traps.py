@@ -5,10 +5,13 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
-from nhc.core.actions._helpers import _entity_name, _msg, has_ring_effect
+from nhc.core.actions import _gear as gear
+from nhc.core.actions._helpers import (
+    _msg, has_ring_effect, strike_dead,
+)
 from nhc.core.events import Event, MessageEvent, TrapTriggered
 from nhc.entities.components import Poison, Position, StatusEffect
-from nhc.rules.combat import apply_damage
+from nhc.rules.combat import apply_damage, is_dead
 from nhc.utils.rng import d20, roll_dice
 
 if TYPE_CHECKING:
@@ -36,6 +39,12 @@ def _check_traps(
         if status and (status.levitating > 0 or status.flying > 0):
             continue
 
+        if trap.owner is not None:
+            if not gear.is_friend(world, entity_id, trap.owner):
+                events += gear.spring(world, entity_id, eid, trap)
+                _count_the_dead(world, entity_id, trap.owner, events)
+            continue
+
         # DEX save vs trap DC
         stats = world.get_component(entity_id, "Stats")
         dex_bonus = stats.dexterity if stats else 0
@@ -57,8 +66,19 @@ def _check_traps(
         trap.triggered = True
         trap.hidden = False
         trap.triggered_at_turn = world.turn
+        _count_the_dead(world, entity_id, None, events)
 
     return events
+
+
+def _count_the_dead(
+    world: "World", entity_id: int, killer: int | None, events: list[Event],
+) -> None:
+    """A creature may die of a trap. The game sees to the player."""
+    health = world.get_component(entity_id, "Health")
+    if (health is not None and is_dead(health)
+            and not world.has_component(entity_id, "Player")):
+        strike_dead(world, entity_id, killer, events)
 
 
 def _apply_trap_effect(

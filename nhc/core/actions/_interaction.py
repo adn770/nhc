@@ -818,7 +818,8 @@ class SearchAction(Action):
             spot = nature.within_reach(
                 world, level, self.actor, self.hex_world)
             did = (nature.work(spot) if spot is not None
-                   else nature.fish(world, level, self.actor))
+                   else nature.fish(world, level, self.actor)
+                   or nature.fittings.listen(world, level, self.actor))
             if did:
                 return events + did
 

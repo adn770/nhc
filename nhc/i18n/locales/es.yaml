@@ -1697,6 +1697,53 @@ epitaph:
   "10": "«Ganó la apuesta.»"
   "11": "«Dos nombres, y una sola fecha para ambos.»"
 
+# ── Gear, doors and the fittings of a dungeon ──
+door:
+  silence: "Pegas la oreja a la puerta. No se oye nada al otro lado."
+  unsure: "Pegas la oreja a la puerta, pero solo oyes tu corazón."
+  dead: "Tras la puerta algo se arrastra. No se oye respirar a nadie."
+  one: "Pegas la oreja a la puerta. Algo se mueve al otro lado."
+  many: "Pegas la oreja a la puerta. Ahí dentro hay unos cuantos."
+
+gear:
+  noise: "El sonido se extiende a lo lejos. Si hay alguien cerca, vendrá a ver qué pasa."
+  no_room: "Aquí no hay sitio."
+  no_flame: "No tienes con qué encenderlo."
+  laid: "Lo dejas puesto en el suelo: {item}. Ahora más vale apartarse."
+  lit: "Lo viertes en el suelo y dejas una mecha encendida: {item}. Ahora más vale apartarse."
+  stepped_over: "{entity} lo ve a tiempo: {trap}."
+  caught: "{entity} cae de lleno: ¡{trap}!"
+  hurt: "¡{entity} recibe {damage} de daño!"
+  nobody: "No hay nadie lo bastante cerca."
+  net_missed: "La red cae al suelo: {target} se ha apartado a tiempo."
+  netted: "¡La red atrapa a {target}, que se debate sin poder moverse!"
+  nothing_to_turn: "El símbolo te brilla en la mano. Aquí no hay ningún muerto que ahuyentar."
+  turned: "Alzas el símbolo, y los muertos no soportan verlo."
+  not_turned: "Alzas el símbolo, pero los muertos siguen avanzando."
+  horn: "El sonido del cuerno retumba de pared a pared."
+  no_door: "No tienes ninguna puerta cerrada al lado."
+  spiked: "Clavas las estacas bajo la puerta. Ahora tendrían que forzarla."
+  pole_nothing: "Tanteas el suelo a tu alrededor con el palo. Parece seguro."
+  pole_found: "El palo topa con algo: ¡{traps}!"
+  bad_night: "Algo te despierta. ¡Tienes compañía!"
+  incense: "Enciendes las varillas. El humo te serena y sientes que algo vela por ti."
+  nothing_far: "No hay nada lo bastante lejos como para que valga la pena."
+
+fit:
+  coals_idle: "Un brasero lleno de brasas al rojo. No querrías que te lo volcaran encima."
+  coals_tipped: "¡Vuelcas el brasero de una patada!"
+  coals_burn: "¡Las brasas queman! {target} recibe {damage} de daño."
+  ore_no_pick: "Una veta brilla en la roca. Te haría falta un pico."
+  ore_hard: "Picas la roca. Saltan esquirlas, pero aguanta."
+  ore_yields: "La roca cede: ¡{items}!"
+  niche_wakes: "Del nicho sale una mano de huesos. ¡Y detrás, el resto!"
+  circle_guards: "Las líneas se encienden bajo tus pies, y algo te envuelve como una capa."
+  circle_calls: "Las líneas se encienden. ¡Algo responde!"
+  circle_sleeps: "Entras en el círculo. Sirviera para lo que sirviera, ya no queda nada."
+  sit: "Te sientas un rato y recuperas el aliento. (+{hp} PV)"
+  sit_no: "No es momento de sentarse."
+  pat: "Le pasas la mano por el lomo ({thing}). Parece que le gustas."
+
 # ── What wears off ──
 status_ends:
   hasted: "Todo vuelve a su ritmo de siempre."

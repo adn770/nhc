@@ -1766,6 +1766,53 @@ epitaph:
   "10": "«Va guanyar l'aposta.»"
   "11": "«Dos noms, i una sola data per a tots dos.»"
 
+# ── Gear, doors and the fittings of a dungeon ──
+door:
+  silence: "Pares l'orella a la porta. No se sent res a l'altra banda."
+  unsure: "Pares l'orella a la porta, però només et sents el cor."
+  dead: "Darrere la porta alguna cosa s'arrossega. No se sent respirar ningú."
+  one: "Pares l'orella a la porta. Alguna cosa es mou a l'altra banda."
+  many: "Pares l'orella a la porta. A dins n'hi ha uns quants."
+
+gear:
+  noise: "El so s'escampa lluny. Si hi ha algú a prop, vindrà a veure què passa."
+  no_room: "Aquí no hi ha lloc."
+  no_flame: "No tens res per encendre-ho."
+  laid: "Ho deixes parat a terra: {item}. Ara val més apartar-se'n."
+  lit: "Ho aboques a terra i hi deixes un ble encès: {item}. Ara val més apartar-se'n."
+  stepped_over: "{entity} ho veu a temps: {trap}."
+  caught: "{entity} hi cau de ple: {trap}!"
+  hurt: "{entity} rep {damage} de dany!"
+  nobody: "No hi ha ningú prou a prop."
+  net_missed: "La xarxa cau a terra: {target} s'ha apartat a temps."
+  netted: "La xarxa cau damunt {target}, que es debat sense poder-se moure!"
+  nothing_to_turn: "El símbol et brilla a la mà. Aquí no hi ha cap mort que hagi de fugir."
+  turned: "Alces el símbol, i els morts no en poden suportar la vista."
+  not_turned: "Alces el símbol, però els morts continuen avançant."
+  horn: "El so del corn retruny de paret a paret."
+  no_door: "No tens cap porta tancada al costat."
+  spiked: "Claves les estaques sota la porta. Ara l'haurien de forçar."
+  pole_nothing: "Tempteges el terra del voltant amb el pal. Sembla segur."
+  pole_found: "El pal topa amb alguna cosa: {traps}!"
+  bad_night: "Alguna cosa et desperta. Tens companyia!"
+  incense: "Encens els bastonets. El fum t'asserena i sents que alguna cosa vetlla per tu."
+  nothing_far: "No hi ha res prou lluny perquè valgui la pena."
+
+fit:
+  coals_idle: "Un braser ple de brases roents. No voldries pas que te'l tombessin al damunt."
+  coals_tipped: "Tombes el braser d'una puntada de peu!"
+  coals_burn: "Les brases cremen! {target} rep {damage} de dany."
+  ore_no_pick: "Una veta brilla a la roca. Et caldria un pic."
+  ore_hard: "Piques la roca. Salten estelles, però aguanta."
+  ore_yields: "La roca cedeix: {items}!"
+  niche_wakes: "Del nínxol surt una mà d'ossos. I al darrere, la resta!"
+  circle_guards: "Les ratlles s'encenen sota els teus peus, i alguna cosa t'embolcalla com una capa."
+  circle_calls: "Les ratlles s'encenen. Alguna cosa respon!"
+  circle_sleeps: "Entres al cercle. Servís per al que servís, ja no hi queda res."
+  sit: "Seus una estona i recuperes l'alè. (+{hp} PV)"
+  sit_no: "Ara no és moment de seure."
+  pat: "Li passes la mà pel llom ({thing}). Sembla que li agrades."
+
 # ── What wears off ──
 status_ends:
   hasted: "Tot torna al ritme de sempre."

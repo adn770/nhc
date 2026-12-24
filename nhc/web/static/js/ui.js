@@ -204,6 +204,9 @@ const UI = {
       actions.push({ action: "use", label: L.use || "Use" });
       actions.push({ action: "quaff", label: L.quaff || "Quaff" });
     }
+    if (types.includes("tool")) {
+      actions.push({ action: "use", label: L.use || "Use" });
+    }
     if (types.includes("wand")) {
       actions.push({ action: "zap", label: L.zap || "Zap" });
     }
@@ -335,6 +338,7 @@ const UI = {
     if (types.includes("ring")) return "💍";
     if (types.includes("wand")) return "✨";
     if (types.includes("consumable")) return "🧪";
+    if (types.includes("tool")) return "🧰";
     return "📦";
   },
 

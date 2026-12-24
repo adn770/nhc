@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from nhc.core.events import Event, MessageEvent
+from nhc.core.events import CreatureDied, Event, MessageEvent
 from nhc.i18n import t
 
 if TYPE_CHECKING:
@@ -266,6 +266,19 @@ def _emit_henchman_died(
     desc = world.get_component(entity, "Description")
     name = desc.name if desc else "henchman"
     events.append(MessageEvent(text=t("henchman.died", name=name)))
+
+
+def strike_dead(
+    world: "World", entity: int, killer: int | None, events: list[Event],
+) -> None:
+    """Take a creature that has no hit points left out of the world."""
+    health = world.get_component(entity, "Health")
+    events.append(CreatureDied(
+        entity=entity, killer=killer, max_hp=health.maximum))
+    events.append(MessageEvent(text=_msg(
+        "combat.slain", world, actor=killer, target=entity)))
+    _emit_henchman_died(world, entity, events)
+    world.destroy_entity(entity)
 
 
 def _announce_ground_items(

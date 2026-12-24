@@ -56,8 +56,10 @@ COPY . .
 # Rust via `puccinialin` and fails ("no default linker (cc)")
 # under the docker-build sandbox. Calling maturin against the
 # system toolchain skips that detour.
+# Built for speed, as `make rust-build` does; only the browser bundle
+# is built for size.
 RUN cd crates/nhc-render \
-    && maturin build --release --interpreter python3.14 \
+    && CARGO_PROFILE_RELEASE_OPT_LEVEL=3 maturin build --release --interpreter python3.14 \
         --out /wheels
 
 # Browser wasm bundle → crates/nhc-render-wasm/pkg/. `make

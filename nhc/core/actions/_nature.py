@@ -14,6 +14,7 @@ import random
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from nhc.core.actions import _fittings as fittings
 from nhc.core.actions import _household as household
 from nhc.core.actions._furniture import FINDS, rummage
 from nhc.core.actions._spot import (
@@ -169,6 +170,7 @@ WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "pray": pray, "runes": read_runes, "hive": rob_hive,
     "cold-fire": light_fire, "den": look_in_den, "portal": use_portal,
     **household.WORKS,
+    **fittings.WORKS,
     "fire": cook_or_warm_up,
 }
 
@@ -261,7 +263,8 @@ def fish(world: "World", level: Level, actor: int) -> list[Event]:
 # Common things that would be told of at every step.
 _UNTOLD = frozenset({"mushroom", "flowers", "bones", "logs", "stump",
                      "skull", "gravestone", "grave-cross", "rug",
-                     "round-rug", "cobweb"})
+                     "round-rug", "cobweb", "bench", "chair", "stool",
+                     "armchair", "sofa", "cushions"})
 
 
 def worth_a_look(world: "World", level: Level, actor: int) -> list[Event]:

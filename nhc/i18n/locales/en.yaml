@@ -1623,6 +1623,53 @@ epitaph:
   "10": "“He won the bet.”"
   "11": "“Two names, and one date for both.”"
 
+# ── Gear, doors and the fittings of a dungeon ──
+door:
+  silence: "You put an ear to the door. Not a sound on the other side."
+  unsure: "You put an ear to the door, but all you hear is your own heart."
+  dead: "Behind the door something drags itself about. Nothing breathes."
+  one: "You put an ear to the door. Something moves on the other side."
+  many: "You put an ear to the door. There are several of them in there."
+
+gear:
+  noise: "It rings out through the halls. Whoever is about will come to look."
+  no_room: "There is no room for it here."
+  no_flame: "You have nothing to light it with."
+  laid: "You lay it on the floor: {item}. Better step away now."
+  lit: "You pour it out and leave a wick alight across it: {item}. Better step away now."
+  stepped_over: "{entity} sees it in time: {trap}."
+  caught: "{entity} steps right into it: {trap}!"
+  hurt: "{entity} takes {damage} damage!"
+  nobody: "There is nobody within reach."
+  net_missed: "The net falls short: {target} slips aside."
+  netted: "The net falls over {target}, who thrashes about and cannot move!"
+  nothing_to_turn: "The symbol shines in your hand. There is nothing here to turn."
+  turned: "You raise the symbol, and the dead cannot bear to look at it."
+  not_turned: "You raise the symbol, but the dead keep coming."
+  horn: "The horn booms from wall to wall."
+  no_door: "There is no closed door beside you."
+  spiked: "You drive the stakes in under the door. It would have to be forced now."
+  pole_nothing: "You prod the floor around you with the pole. It seems safe."
+  pole_found: "The pole clicks against something: {traps}!"
+  bad_night: "Something wakes you. You are not alone!"
+  incense: "You light the incense. Its smoke clears your mind, and you feel blessed."
+  nothing_far: "There is nothing far enough to be worth it."
+
+fit:
+  coals_idle: "A brazier of red-hot coals. It would be a nasty thing to have tipped over one."
+  coals_tipped: "You kick the brazier over!"
+  coals_burn: "The coals burn {target} for {damage}!"
+  ore_no_pick: "A vein glitters in the rock. You would need a pick."
+  ore_hard: "You hack at the rock. Chips fly, but it holds."
+  ore_yields: "The rock gives way: {items}!"
+  niche_wakes: "A bony hand comes out of the niche. Its owner follows!"
+  circle_guards: "The lines light up under your feet, and something wraps itself about you like a cloak."
+  circle_calls: "The lines light up. Something answers!"
+  circle_sleeps: "You step into the circle. Whatever it was for, it is over."
+  sit: "You sit down and get your breath back. (+{hp} HP)"
+  sit_no: "This is no time to sit down."
+  pat: "You pat the {thing}. It seems to like you."
+
 # ── What wears off ──
 status_ends:
   hasted: "Everything goes back to its usual pace."

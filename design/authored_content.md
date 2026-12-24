@@ -522,7 +522,8 @@ painted in side view in the game have a second painter from above, chosen with t
   fountains drunk from. What little turns up by chance is in `nhc/core/actions/_furniture.py`.
 - The rest of a house is for use, by a bump or by searching beside it (`nhc/core/actions/_household.py`):
   beds to sleep in, fires to cook at, benches to hone a blade on, an alchemist's table, dummies, harps,
-  cages. What can be done again, once a day or while one has what it takes, says so in `READY`.
+  cages. Doors to listen at, coals to tip over and ore to dig are in `_fittings.py`, and what one can do
+  with the gear in the pack is in `_gear.py`. What can be done again, once a day or while one has what it takes, says so in `READY`.
 - An author can say more of a thing, and keep treasure in it:
 
   ```yaml

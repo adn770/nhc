@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 
 import nhc_render
 
+from nhc.core.actions._gear import gear_kind
 from nhc.dungeon.model import (
     CircleShape,
     HybridShape,
@@ -472,6 +473,22 @@ class _WebNarrativeLog:
         self._client.add_message(text)
 
 
+def item_types(world: "World", item: int) -> list[str]:
+    """What an item is, for the browser to know what can be done with it."""
+    types = []
+    if world.has_component(item, "Weapon"):
+        types.append("weapon")
+    armor = world.get_component(item, "Armor")
+    if armor:
+        types.append("armor" if armor.slot == "body" else armor.slot)
+    for component in ("Consumable", "Wand", "Ring", "Throwable"):
+        if world.has_component(item, component):
+            types.append(component.lower())
+    if gear_kind(world, item):
+        types.append("tool")
+    return types
+
+
 class WebClient(GameClient):
     """GameClient that communicates over a WebSocket connection.
 
@@ -666,26 +683,8 @@ class WebClient(GameClient):
                 total_used += slot_cost
 
                 d = world.get_component(item_id, "Description")
-                # Build type flags
-                types = []
-                if wpn:
-                    types.append("weapon")
-                if arm:
-                    slot_type = arm.slot  # "body", "shield", "helmet"
-                    types.append(
-                        "armor" if slot_type == "body" else slot_type
-                    )
-                cons = world.get_component(item_id, "Consumable")
-                if cons:
-                    types.append("consumable")
+                types = item_types(world, item_id)
                 wnd = world.get_component(item_id, "Wand")
-                if wnd:
-                    types.append("wand")
-                ring = world.get_component(item_id, "Ring")
-                if ring:
-                    types.append("ring")
-                if world.has_component(item_id, "Throwable"):
-                    types.append("throwable")
 
                 charges = None
                 if wnd:

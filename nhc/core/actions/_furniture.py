@@ -37,6 +37,13 @@ FINDS: dict[str, list[tuple]] = {
     "under": [("gold", 0.08, "1d6"), ("lockpicks", 0.02),
               ("gem_garnet", 0.01)],
     "web": [("twine", 0.05), ("gold", 0.05, "1d6"), ("ring_mending", 0.003)],
+    "leavings": [("bread", 0.10), ("cheese", 0.08), ("candles", 0.06),
+                 ("gold", 0.05, "1d6"), ("loaded_dice", 0.02)],
+    "cargo": [("sack", 0.08), ("rope", 0.08), ("nails", 0.06),
+              ("lamp_oil", 0.05), ("tent", 0.03), ("net", 0.04)],
+    "grim": [("manacles", 0.15), ("iron_tongs", 0.10), ("gold", 0.10, "2d6"),
+             ("ring_protection", 0.005)],
+    "logs-pile": [("club", 0.15), ("wooden_stakes", 0.10)],
     # What lies or grows outdoors (``_nature.py``).
     "berries": [("berries", 0.75)],
     "cairn": [("gold", 0.30, "2d6"), ("chalk", 0.10), ("rations", 0.10)],

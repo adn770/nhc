@@ -59,7 +59,7 @@ def _done(spot: Spot, what: str) -> None:
 
 # ── bed and board ────────────────────────────────────────────
 
-def _in_danger(spot: Spot) -> bool:
+def in_danger(spot: Spot) -> bool:
     from nhc.ai.behavior import PEACEFUL_BEHAVIORS
 
     here = spot.pos.level_id
@@ -75,7 +75,7 @@ def _in_danger(spot: Spot) -> bool:
 def sleep(spot: Spot) -> Outcome:
     if not _rested(spot, "sleep"):
         return [t("house.sleep_not_tired")], False
-    if _in_danger(spot):
+    if in_danger(spot):
         return [t("house.sleep_danger")], False
     player = spot.world.get_component(spot.actor, "Player")
     gained = spot.heal(roll_dice("1d8") + (player.level if player else 1))
@@ -186,7 +186,7 @@ def browse(spot: Spot) -> Outcome:
     return said, True
 
 
-def look_afar(spot: Spot) -> Outcome:
+def look_afar(spot: Spot, reach: int = 2) -> Outcome:
     from nhc.hexcrawl.coords import distance
 
     hw = spot.hex_world
@@ -194,7 +194,7 @@ def look_afar(spot: Spot) -> Outcome:
     if here is None:
         return [t("house.study_nothing")], True
     for at in hw.cells:
-        if distance(here, at) <= 2:
+        if distance(here, at) <= reach:
             hw.reveal(at)
     return [t("house.telescope")], True
 
@@ -253,7 +253,7 @@ WORKS: dict[str, Callable[[Spot], Outcome]] = {
 }
 # The others can always be done, until they are spent.
 READY: dict[str, Callable[[Spot], bool]] = {
-    "sleep": lambda s: _rested(s, "sleep") and not _in_danger(s),
+    "sleep": lambda s: _rested(s, "sleep") and not in_danger(s),
     "cook": lambda s: raw_food(s) is not None,
     "milk": lambda s: _rested(s, "milk"),
     "brew": lambda s: s.carried(BREWS) is not None,
@@ -266,11 +266,13 @@ READY: dict[str, Callable[[Spot], bool]] = {
 
 def is_ready(spot: Spot) -> bool:
     """Whether a thing would do something for the hero now."""
+    from nhc.core.actions._fittings import READY as FITTINGS
     from nhc.rendering.things import THINGS
 
     if spot.decor is not None and spot.decor.holds:
         return True
-    test = READY.get(THINGS[spot.thing].use)
+    use = THINGS[spot.thing].use
+    test = READY.get(use) or FITTINGS.get(use)
     return test is None or test(spot)
 
 

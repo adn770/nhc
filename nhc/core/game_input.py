@@ -95,7 +95,8 @@ def find_use_action(game: Game) -> Action | None:
     )
     if item_id is None:
         return None
-    return UseItemAction(actor=game.player_id, item=item_id)
+    return UseItemAction(
+        actor=game.player_id, item=item_id, hex_world=game.hex_world)
 
 
 def find_quaff_action(game: Game) -> Action | None:
@@ -107,7 +108,8 @@ def find_quaff_action(game: Game) -> Action | None:
     )
     if item_id is None:
         return None
-    return UseItemAction(actor=game.player_id, item=item_id)
+    return UseItemAction(
+        actor=game.player_id, item=item_id, hex_world=game.hex_world)
 
 
 def find_throw_action(game: Game) -> Action | None:
@@ -425,7 +427,8 @@ def resolve_item_action(game: Game, data: dict) -> Action | None:
         return None
 
     if action in ("quaff", "use"):
-        return UseItemAction(actor=game.player_id, item=item_id)
+        return UseItemAction(
+            actor=game.player_id, item=item_id, hex_world=game.hex_world)
 
     if action == "equip":
         return EquipAction(actor=game.player_id, item=item_id)
