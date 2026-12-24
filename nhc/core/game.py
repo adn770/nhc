@@ -47,6 +47,7 @@ from nhc.core.events import (
     ItemSold,
     ItemUsed,
     LeaveSiteRequested,
+    PortalStepped,
     LevelEntered,
     MessageEvent,
     PlayerDied,
@@ -3020,6 +3021,22 @@ class Game:
                         return f"leave_site.exit_{feat.value}"
         return "leave_site.exit"
 
+    def _on_portal_stepped(self, event: PortalStepped) -> None:
+        """Come out in the flower of another hex."""
+
+        there = HexCoord(event.q, event.r)
+        cell = (self.hex_world.get_cell(there)
+                if self.hex_world is not None else None)
+        if event.entity != self.player_id or cell is None:
+            return
+        self._exit_to_overland_sync()
+        self.hex_world.exit_flower()
+        self.hex_world.visit(there)
+        self.hex_player_position = there
+        if cell.flower is not None:
+            self.hex_world.enter_flower(
+                there, cell.flower.feature_cell or HexCoord(0, 0))
+
     def _on_leave_site_requested(self, event: LeaveSiteRequested) -> None:
         """Handle the :class:`LeaveSiteRequested` bus event.
 
@@ -4835,6 +4852,7 @@ class Game:
         """
         self.event_bus.subscribe(MessageEvent, self._on_message)
         self.event_bus.subscribe(FurnitureUsed, self._on_furniture_used)
+        self.event_bus.subscribe(PortalStepped, self._on_portal_stepped)
         self.event_bus.subscribe(GameWon, self._on_game_won)
         self.event_bus.subscribe(CreatureDied, self._on_creature_died)
         self.event_bus.subscribe(LevelEntered, self._on_level_entered)

@@ -6,6 +6,7 @@ import asyncio
 
 import pytest
 
+from nhc.core.actions import SearchAction
 from nhc.core.game import Game
 from nhc.dungeon.model import Terrain
 from nhc.entities.registry import EntityRegistry
@@ -170,3 +171,39 @@ def test_a_marked_place_lies_in_the_country_of_its_hex(game):
     wet = {x for x, _, t in level.iter_world()
            if t.terrain is Terrain.WATER}
     assert wet == set(range(level.width))
+
+
+def test_a_portal_shows_the_other_side_and_then_leads_there(game):
+    hw = game.hex_world
+    for cell in hw.cells.values():
+        if cell.feature is HexFeatureType.PORTAL:
+            cell.feature = HexFeatureType.NONE
+    macro, (sub, sc) = _bare(game)
+    there = next(c for c in hw.cells if c not in hw.revealed)
+    hw.cells[there].feature = HexFeatureType.PORTAL
+    hw.cells[macro].feature = sc.major_feature = HexFeatureType.PORTAL
+    assert _enter(game, macro, sub) == "entered"
+    pos = game.world.get_component(game.player_id, "Position")
+    pos.x, pos.y = game._active_site.heart
+
+    def search():
+        action = SearchAction(game.player_id, hex_world=hw)
+        for event in asyncio.run(action.execute(game.world, game.level)):
+            asyncio.run(game.event_bus.emit(event))
+
+    search()
+    assert there in hw.revealed and game.level is not None
+    search()
+    assert game.level is None
+    assert game.hex_player_position == hw.exploring_hex == there
+    assert there in hw.visited
+
+
+def test_a_portal_with_nowhere_to_go_only_hums(game):
+    from nhc.core.actions._nature import far_side
+    hw = game.hex_world
+    for cell in hw.cells.values():
+        cell.feature = HexFeatureType.NONE
+    macro, (sub, _) = _bare(game)
+    hw.enter_flower(macro, sub)
+    assert far_side(hw) is None

@@ -1684,6 +1684,8 @@ nature:
   fish_caught: "Una estrebada: treus un peix!"
   den_awake: "Alguna cosa es desperta a dins i surt!"
   den_empty: "Hi fiques el braç fins on goses. Qui hi viu, ara és fora."
+  portal_shows: "L'aire de dins l'arc s'aclareix i hi veus un altre lloc, molt lluny. Te'l marques al mapa. (torna a buscar per travessar-lo)"
+  portal_through: "Hi passes. Per un moment no trepitges res; després, el terra ja és un altre."
   portal_hum: "L'aire de dins l'arc brunz i et pessigolleja la pell, però ara no duu enlloc."
 
 direction:

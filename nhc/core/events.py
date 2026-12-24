@@ -76,6 +76,15 @@ class TerrainChanged(Event):
 
 
 @dataclass
+class PortalStepped(Event):
+    """Somebody stepped through a portal, to another hex of the map."""
+
+    entity: int = 0
+    q: int = 0
+    r: int = 0
+
+
+@dataclass
 class LeaveSiteRequested(Event):
     """Player stepped off the edge of a Site surface.
 

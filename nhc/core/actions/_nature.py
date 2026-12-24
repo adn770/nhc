@@ -12,11 +12,13 @@ from __future__ import annotations
 import math
 import random
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from nhc.core.actions._furniture import FINDS, furniture_name, rummage
-from nhc.core.events import Event, FurnitureUsed, MessageEvent
+from nhc.core.events import (
+    Event, FurnitureUsed, MessageEvent, PortalStepped,
+)
 from nhc.dungeon.model import Decor, Level, Terrain
 from nhc.entities.components import (
     BlocksMovement, LootTable, Position, StatusEffect,
@@ -29,6 +31,7 @@ from nhc.utils.rng import d20, get_rng, roll_dice
 
 if TYPE_CHECKING:
     from nhc.core.ecs import World
+    from nhc.hexcrawl.coords import HexCoord
     from nhc.hexcrawl.model import HexWorld
 
 BLESSED_TURNS = 60
@@ -69,6 +72,7 @@ WORDS = tuple(f"nature.{k}" for k in (
     "runes_place", "runes_worn", "hive_stung", "hive_smoked", "hive_calm",
     "fire_warm", "fire_lit", "fire_no_light", "fish_none", "fish_caught",
     "den_awake", "den_empty", "portal_hum",
+    "portal_shows", "portal_through",
 )) + tuple(f"direction.{d}" for d in DIRECTIONS)
 
 
@@ -84,6 +88,8 @@ class Spot:
     y: int
     decor: Decor | None = None
     hex_world: "HexWorld | None" = None
+    # What a work brings about besides what it says.
+    events: list[Event] = field(default_factory=list)
 
     @property
     def pos(self) -> Position:
@@ -232,14 +238,41 @@ def look_in_den(spot: Spot) -> Outcome:
     return (_found(spot, names) if names else [t("nature.den_empty")]), True
 
 
-def listen_to_portal(spot: Spot) -> Outcome:
-    """Until somebody finds how to open it."""
-    return [t("nature.portal_hum")], True
+def far_side(hw: "HexWorld | None") -> "HexCoord | None":
+    """Where the portal of the hex that is being explored leads: to
+    the next portal of the map, round and round, or else to some other
+    place of power."""
+    from nhc.hexcrawl.model import HexFeatureType as Kind
+
+    here = hw.exploring_hex if hw is not None else None
+    if here is None:
+        return None
+    for kinds in ((Kind.PORTAL,), (Kind.STONES, Kind.CRYSTALS, Kind.WONDER)):
+        places = sorted((c for c, cell in hw.cells.items()
+                         if cell.feature in kinds and c != here),
+                        key=lambda c: (c.q, c.r))
+        if places:
+            after = [c for c in places if (c.q, c.r) > (here.q, here.r)]
+            return (after or places)[0]
+    return None
+
+
+def use_portal(spot: Spot) -> Outcome:
+    """A first look shows where it leads; the next one goes there."""
+    there = far_side(spot.hex_world)
+    if there is None:
+        return [t("nature.portal_hum")], True
+    if there not in spot.hex_world.revealed:
+        spot.hex_world.reveal(there)
+        return [t("nature.portal_shows")], False
+    spot.events.append(PortalStepped(
+        entity=spot.actor, q=there.q, r=there.r))
+    return [t("nature.portal_through")], False
 
 
 WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "pray": pray, "runes": read_runes, "hive": rob_hive, "fire": warm_up,
-    "cold-fire": light_fire, "den": look_in_den, "portal": listen_to_portal,
+    "cold-fire": light_fire, "den": look_in_den, "portal": use_portal,
 }
 
 
@@ -290,6 +323,7 @@ def work(spot: Spot) -> list[Event]:
         said, spent = _found(spot, rummage(
             spot.world, spot.decor, use, spot.pos)), True
     events: list[Event] = [MessageEvent(text=line) for line in said]
+    events += spot.events
     if spent:
         x, y = spot.x, spot.y
         if spot.decor is not None:

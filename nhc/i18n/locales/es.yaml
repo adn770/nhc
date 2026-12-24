@@ -1615,6 +1615,8 @@ nature:
   fish_caught: "Un tirón: ¡sacas un pez!"
   den_awake: "¡Algo despierta dentro y sale!"
   den_empty: "Metes el brazo hasta donde te atreves. Quien vive aquí ha salido."
+  portal_shows: "El aire dentro del arco se aclara y ves otro lugar, muy lejos. Lo marcas en el mapa. (vuelve a buscar para cruzarlo)"
+  portal_through: "Lo cruzas. Por un momento no pisas nada; después, el suelo ya es otro."
   portal_hum: "El aire dentro del arco zumba y te eriza la piel, pero ahora no lleva a ninguna parte."
 
 direction:

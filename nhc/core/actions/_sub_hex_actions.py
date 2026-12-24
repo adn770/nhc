@@ -186,8 +186,11 @@ class ForageSubHexAction(Action):
             return [MessageEvent(text=t("hex.forage.nothing"))]
         name = (_stow(self.ecs_world, self.actor, self.rng.choice(table))
                 if self.ecs_world is not None else None)
-        msg = (t("hex.forage.found", item=name) if name
-               else t("hex.forage.full"))
+        if name:
+            msg = t("hex.forage.found", item=name)
+        else:   # it will still be there when there is room for it
+            sc.foraged_day = 0
+            msg = t("hex.forage.full")
         return [MessageEvent(text=msg)]
 
     async def execute(

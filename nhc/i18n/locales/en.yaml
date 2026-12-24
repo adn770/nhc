@@ -1541,6 +1541,8 @@ nature:
   fish_caught: "A tug on the line: you pull out a fish!"
   den_awake: "Something wakes inside and comes out!"
   den_empty: "You reach in as far as you dare. Whatever lives here is out."
+  portal_shows: "The air in the arch clears, and you see another place far away. Your map shows where. (search again to step through)"
+  portal_through: "You step through. The ground is gone for a moment, and then it is another ground."
   portal_hum: "The air in the arch hums and prickles your skin, but it leads nowhere now."
 
 direction:

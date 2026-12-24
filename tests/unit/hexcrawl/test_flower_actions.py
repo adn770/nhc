@@ -198,11 +198,12 @@ def test_forage_fills_the_pack_once_a_day() -> None:
 
 def test_forage_with_a_full_pack_says_so() -> None:
     hw, macro = _setup()
-    _bare_center(hw, macro)
+    sc = _bare_center(hw, macro)
     w, pid = _pack(slots=0)
     said = ForageSubHexAction(
         pid, hw, rng=_Lucky(1), ecs_world=w).execute_sync()
     assert "full" in said[0].text
+    assert not sc.foraged_day, "there is still some to come back for"
     assert not w.get_component(pid, "Inventory").slots
 
 
