@@ -69,6 +69,8 @@ FLOORS: dict[str, Callable[[int], Any]] = {
     "forest-floor": _earth(m.EARTH_FOREST_FLOOR),
     "marsh": _earth(m.EARTH_MARSH),
     "ash": _earth(m.EARTH_ASH),
+    # The rock of a cave, as a cave level has it (``walls: cave``)
+    "cave": lambda seed: m.material_cave(seed=0),
     # Cultivated
     "ploughed": _earth(m.EARTH_CROP_FIELD),
     "wheat": _earth(m.EARTH_WHEAT),
@@ -155,13 +157,14 @@ WEAR: dict[str, int] = {
 def wear_mask(room: Any) -> int:
     """Decorator bits of a room.
 
-    Left to itself a plain floor has the broken grid with its cracks
-    and scratches; a paved or boarded one draws its own joints, so it
-    keeps only the cracks and scratches, and metal has neither.
+    Left to itself a plain floor, or the rock of a cave, has the broken
+    grid with its cracks and scratches; a paved or boarded one draws its
+    own joints, so it keeps only the cracks and scratches, and metal has
+    neither.
     """
     wear = getattr(room, "wear", None)
     if wear is None:
-        plain = getattr(room, "floor", "") in ("", "plain")
+        plain = getattr(room, "floor", "") in ("", "plain", "cave")
         metal = not plain and FLOORS[room.floor](0).family == (
             MaterialFamily.Metal)
         wear = (("grid", "cracks", "scratches") if plain

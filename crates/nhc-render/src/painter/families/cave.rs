@@ -151,6 +151,12 @@ pub fn paint<P: Painter + ?Sized>(painter: &mut P, region_path: &PathOps, materi
     painter.fill_path(region_path, &paint, FillRule::Winding);
 }
 
+/// The base colour over the region as it is, without winding it.
+pub fn paint_flat<P: Painter + ?Sized>(painter: &mut P, region_path: &PathOps, material: &Material) {
+    let paint = Paint::solid(palette(material.style).base);
+    painter.fill_path(region_path, &paint, FillRule::Winding);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

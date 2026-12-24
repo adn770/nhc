@@ -338,7 +338,9 @@ do what they say. Angles are those of a compass: 0 is north and 90 is east.
 
 **Rooms** are laid in the order of the file, and each keeps off the ones before it, so that neighbours
 share a wall. Their names are numbers, which are written on the map, or words, for halls without one.
-The number goes where it covers nothing, or at `number: X:Y`. Rooms `outside` are in the rock.
+The number goes where it covers nothing, or at `number: X:Y`. Rooms `outside` are in the rock,
+and have the floor of a cave (`floor: cave`) with its broken grid, cracks and loose stones, as a
+cave level has; only there does anything lie about on a deck.
 
 **Ways** join two rooms, or one and what is `out`. They say the door (`iris`, `sliding`, `blast`,
 `force-field`, any other style, `secret`, or `open`),

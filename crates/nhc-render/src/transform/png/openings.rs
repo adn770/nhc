@@ -441,12 +441,53 @@ fn floor_color(fir: &FloorIR<'_>, region: &str) -> Color {
     PAPER
 }
 
+/// A cut of a room's wall: its two ends and the room's floor.
+type SharedCut = ((f32, f32), (f32, f32), Color);
+
+/// What shows through an opening of a wall without a floor of its own
+/// (a ship's hull): the floor of the room that has the same cut in its
+/// wall (a cave out in the rock), or else the paper.
+fn seen_through(a: (f32, f32), b: (f32, f32), shared: &[SharedCut]) -> Color {
+    let near = |p: (f32, f32), q: (f32, f32)| {
+        (p.0 - q.0).abs() < 0.5 && (p.1 - q.1).abs() < 0.5
+    };
+    shared
+        .iter()
+        .find(|(c, d, _)| {
+            (near(a, *c) && near(b, *d)) || (near(a, *d) && near(b, *c))
+        })
+        .map_or(PAPER, |(_, _, floor)| *floor)
+}
+
+/// The cuts of the walls of every room, with the room's floor.
+fn shared_cuts(fir: &FloorIR<'_>) -> Vec<SharedCut> {
+    let mut shared = Vec::new();
+    let Some(ops) = fir.ops() else { return shared };
+    for entry in ops.iter() {
+        let Some(op) = entry.op_as_stroke_op() else { continue };
+        let (Some(region), Some(cuts)) = (op.region_ref(), op.cuts()) else {
+            continue;
+        };
+        if region.is_empty() || cuts.is_empty() {
+            continue;
+        }
+        let floor = floor_color(fir, region);
+        for cut in cuts.iter() {
+            if let (Some(a), Some(b)) = (cut.start(), cut.end()) {
+                shared.push(((a.x(), a.y()), (b.x(), b.y()), floor));
+            }
+        }
+    }
+    shared
+}
+
 /// Run the pass over every wall of the floor.
 pub(crate) fn draw(
     fir: &FloorIR<'_>,
     painter: &mut dyn Painter,
 ) {
     let Some(ops) = fir.ops() else { return };
+    let shared = shared_cuts(fir);
     for entry in ops.iter() {
         if entry.op_type() != Op::StrokeOp {
             continue;
@@ -482,10 +523,13 @@ pub(crate) fn draw(
                 }
                 continue;
             }
-            draw_opening(
-                (a.x(), a.y()), (b.x(), b.y()), cut.style(), width,
-                floor, painter,
-            );
+            let (a, b) = ((a.x(), a.y()), (b.x(), b.y()));
+            let floor = if region.is_empty() {
+                seen_through(a, b, &shared)
+            } else {
+                floor
+            };
+            draw_opening(a, b, cut.style(), width, floor, painter);
         }
     }
 }
@@ -499,6 +543,18 @@ mod tests {
         let mut p = MockPainter::default();
         draw_opening((0.0, 0.0), (0.0, 32.0), style, 5.0, PAPER, &mut p);
         p.calls.len()
+    }
+
+    #[test]
+    fn a_way_into_the_rock_shows_the_floor_of_the_cave() {
+        // The hull has no floor of its own to show in its openings; one
+        // shared with a room beyond (a cave in the rock) shows that
+        // room's, whichever way round the cut was written.
+        let rock = Color { r: 0xF5, g: 0xEB, b: 0xD8, a: 1.0 };
+        let shared = [((10.0, 20.0), (40.0, 20.0), rock)];
+        assert_eq!(seen_through((40.0, 20.0), (10.0, 20.0), &shared), rock);
+        assert_eq!(seen_through((10.2, 20.0), (40.0, 19.9), &shared), rock);
+        assert_eq!(seen_through((10.0, 60.0), (40.0, 60.0), &shared), PAPER);
     }
 
     #[test]

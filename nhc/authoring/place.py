@@ -497,7 +497,6 @@ def _deck(r: _Reader, spec: LevelSpec, data: Map) -> None:
         r.wrong(said["hull"], "the plan starts at 0:0, and the hull goes "
                 "beyond it, to the north or the west")
     spec.deck = DeckSpec(hull)
-    spec.litter = "none"
     if "walls" in said:
         spec.deck.walls = r.one_of(said["walls"], WALLS, "wall") or "hull"
     if spec.deck.walls != "hull":

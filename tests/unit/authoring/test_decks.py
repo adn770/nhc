@@ -304,6 +304,38 @@ def test_a_hull_of_stone_is_a_house():
     assert len(draw_level(buried).svg) > len(drawn), "with rock about it"
 
 
+def test_a_room_in_the_rock_is_drawn_as_a_cave():
+    """Floor, broken grid, cracks and loose stones, as on a cave level;
+    the rooms in the hull keep their plates, with no stones on them."""
+    from nhc.rendering.emit.stamp import (
+        BIT_CRACKS, BIT_GRID_LINES, BIT_SCRATCHES)
+    from nhc.rendering.ir._fb.FixtureKind import FixtureKind
+    from nhc.rendering.ir._fb.FixtureOp import FixtureOpT
+    from nhc.rendering.ir._fb.FloorIR import FloorIRT
+    from nhc.rendering.ir._fb.MaterialFamily import MaterialFamily
+    from nhc.rendering.ir._fb.PaintOp import PaintOpT
+    from nhc.rendering.ir._fb.StampOp import StampOpT
+    from nhc.rendering.ir_emitter import build_floor_ir
+
+    level = build(SHIP).level
+    rock = next(r for r in level.rooms if r.id == "4")
+    assert rock.floor == "cave"
+    ops = [e.op for e in FloorIRT.InitFromPackedBuf(
+        bytes(build_floor_ir(level))).ops]
+    floors = {op.regionRef: op.material.family for op in ops
+              if isinstance(op, PaintOpT)}
+    assert floors[b"4"] == MaterialFamily.Cave
+    assert floors[b"1"] == MaterialFamily.Metal
+    wear = {op.regionRef: op.decoratorMask for op in ops
+            if isinstance(op, StampOpT)}
+    cave = BIT_GRID_LINES | BIT_CRACKS | BIT_SCRATCHES
+    assert wear[b"4"] & cave == cave
+    stones = [(a.x, a.y) for op in ops if isinstance(op, FixtureOpT)
+              and op.kind == FixtureKind.LooseStone for a in op.anchors]
+    assert stones, "loose stones lie in the cave"
+    assert set(stones) <= rock.floor_tiles(), "and nowhere in the ship"
+
+
 def test_windows_are_panes_along_the_wall_and_no_way_through():
     out = build(CHAPEL)
     panes = [c for c in out.level.hull.cuts if c[4] == "window"]

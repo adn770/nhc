@@ -313,7 +313,7 @@ def _floor_of_a_ship(
         said = spec.rooms.get(room.id, RoomSpec(room.id))
         rock = room.id in spec.deck.outside
         room.floor = said.floor or (
-            "plain" if rock else spec.floor or (
+            "cave" if rock else spec.floor or (
                 "deck-plate" if ship else "plain"))
         room.walls = said.walls or (
             "plain" if rock else spec.walls or (

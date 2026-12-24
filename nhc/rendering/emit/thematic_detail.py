@@ -92,6 +92,11 @@ def _candidates_with_wall_corners(level: Any) -> tuple[
     from nhc.rendering._ir_helpers import _is_floor
 
     candidates = _floor_detail_candidates(level)
+    if getattr(level, "hull", None) is not None:
+        # On a deck only its caves, the rooms out in the rock, have
+        # anything lying about.
+        rock = _cave_squares(level)
+        candidates = [c for c in candidates if (c[0], c[1]) in rock]
     thematic_payload: list[tuple[int, int, bool, int]] = []
     detail_payload: list[tuple[int, int, bool]] = []
     for x, y, is_cor in candidates:
@@ -107,6 +112,23 @@ def _candidates_with_wall_corners(level: Any) -> tuple[
         thematic_payload.append((x, y, is_cor, bits))
         detail_payload.append((x, y, is_cor))
     return thematic_payload, detail_payload
+
+
+def _cave_squares(level: Any) -> set[tuple[int, int]]:
+    """The squares of the rooms with the floor of a cave."""
+    return {square for room in level.rooms
+            if getattr(room, "floor", "") == "cave"
+            for square in room.floor_tiles()}
+
+
+def _theme(ctx: Any) -> str:
+    """The theme the litter goes by; that of a cave on a deck."""
+    if getattr(ctx.level, "hull", None) is not None:
+        return "cave"
+    theme = getattr(ctx, "theme", "") or "dungeon"
+    if isinstance(theme, bytes):
+        theme = theme.decode("utf-8")
+    return theme
 
 
 def _litter(level: Any) -> str:
@@ -144,9 +166,7 @@ def emit_thematic_details(builder: Any) -> list[OpEntryT]:
         return []
 
     seed = ctx.seed + 199
-    theme = getattr(ctx, "theme", "") or "dungeon"
-    if isinstance(theme, bytes):
-        theme = theme.decode("utf-8")
+    theme = _theme(ctx)
     macabre = bool(getattr(ctx, "macabre_detail", True))
 
     placements = thematic_detail_anchors(
@@ -197,9 +217,7 @@ def emit_loose_stones(builder: Any) -> list[OpEntryT]:
         return []
 
     seed = ctx.seed + 99
-    theme = getattr(ctx, "theme", "") or "dungeon"
-    if isinstance(theme, bytes):
-        theme = theme.decode("utf-8")
+    theme = _theme(ctx)
     macabre = bool(getattr(ctx, "macabre_detail", True))
 
     coords = floor_detail_loose_stone_anchors(

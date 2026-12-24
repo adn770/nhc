@@ -17,7 +17,8 @@ use flatbuffers::{ForwardsUOffset, Vector};
 
 use super::{material_from_fb, region_path::outline_to_path};
 use crate::ir::{PaintOp, Region};
-use crate::painter::material::paint_material;
+use crate::painter::families::cave;
+use crate::painter::material::{paint_material, Family};
 use crate::painter::Painter;
 
 pub fn draw<'a>(
@@ -45,7 +46,14 @@ pub fn draw<'a>(
         Some(m) => material_from_fb(m),
         None => return false,
     };
-    paint_material(painter, &path, &material);
+    // The rock of a cave winds about the squares of a cave level, under
+    // a wall that winds the same way; a room drawn by an outline of its
+    // own (a cave beside a ship's hull) keeps that outline.
+    if material.family == Family::Cave && region.shape_tag() != Some("cave") {
+        cave::paint_flat(painter, &path, &material);
+    } else {
+        paint_material(painter, &path, &material);
+    }
     true
 }
 
@@ -62,12 +70,19 @@ mod tests {
         RegionArgs, Vec2 as FbVec2,
     };
     use crate::painter::test_util::{MockPainter, PainterCall};
-    use crate::painter::SkiaPainter;
+    use crate::painter::{FillRule, PathOps, SkiaPainter};
     use tiny_skia::Pixmap;
 
     /// Assemble a tiny FloorIR with one Region and one PaintOp
     /// inside the v5 scaffold fields. Returns the buffer.
     fn build_floor_ir_with_v5_paint_op(family: MaterialFamily) -> Vec<u8> {
+        build_floor_ir_with_tagged_paint_op(family, "rect")
+    }
+
+    fn build_floor_ir_with_tagged_paint_op(
+        family: MaterialFamily,
+        shape_tag: &str,
+    ) -> Vec<u8> {
         let mut fbb = FlatBufferBuilder::new();
         let verts = fbb.create_vector(&[
             FbVec2::new(0.0, 0.0),
@@ -85,7 +100,7 @@ mod tests {
             },
         );
         let region_id = fbb.create_string("room.0");
-        let region_shape = fbb.create_string("rect");
+        let region_shape = fbb.create_string(shape_tag);
         let region = FbRegion::create(
             &mut fbb,
             &RegionArgs {
@@ -297,5 +312,42 @@ mod tests {
         // FB binding rename them.
         let _: Op = Op::NONE;
         let _: Option<OpEntry<'_>> = None;
+    }
+
+    /// The single fill a Cave-family PaintOp makes on a region of `tag`.
+    fn cave_fill(tag: &str) -> (PathOps, FillRule) {
+        let buf = build_floor_ir_with_tagged_paint_op(MaterialFamily::Cave, tag);
+        let fir = root_as_floor_ir(&buf).expect("parse");
+        let regions = fir.regions().expect("v5_regions");
+        let op = fir.ops().expect("v5_ops").get(0)
+            .op_as_paint_op().expect("v5 paint op");
+        let mut painter = MockPainter::default();
+        assert!(super::draw(op, regions, &mut painter));
+        match painter.calls.as_slice() {
+            [PainterCall::FillPath(path, _, rule)] => (path.clone(), *rule),
+            other => panic!("expected one FillPath, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn cave_floor_winds_only_over_the_squares_of_a_cave() {
+        // A cave level's region is a staircase of squares, which the
+        // painter softens into a winding floor under the winding wall.
+        let (path, _) = cave_fill("cave");
+        assert!(path.len() > 5, "the staircase is softened");
+    }
+
+    #[test]
+    fn cave_floor_fills_a_drawn_outline_as_it_is() {
+        // A room with an outline of its own (a cave beside a ship's
+        // hull) keeps it: a softened floor would spill past its wall.
+        let (path, rule) = cave_fill("polygon");
+        let (square, _) = outline_to_path(
+            &root_as_floor_ir(&build_floor_ir_with_tagged_paint_op(
+                MaterialFamily::Cave, "polygon"))
+                .unwrap().regions().unwrap().get(0).outline().unwrap(),
+        ).unwrap();
+        assert_eq!(path, square);
+        assert_eq!(rule, FillRule::Winding);
     }
 }
