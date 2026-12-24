@@ -1628,6 +1628,26 @@ direction:
   nw: "al noroeste"
 
 
+# ── What wears off ──
+status_ends:
+  hasted: "Todo vuelve a su ritmo de siempre."
+  blessed: "La bendición se desvanece."
+  honed: "Tu arma ya ha perdido el filo."
+  invisible: "Ya vuelven a verte."
+  protected: "La protección que te rodeaba se desvanece."
+  shielded: "El escudo de fuerza se desvanece."
+  resist_cold: "Vuelves a sentir el frío."
+  resist_fire: "Vuelves a sentir el calor."
+  levitating: "Desciendes hasta tocar el suelo."
+  flying: "Vuelves a pisar el suelo."
+  prot_missiles: "Las flechas pueden herirte de nuevo."
+  silenced: "Vuelves a oír tu voz."
+  infravision: "La oscuridad vuelve a cerrarse."
+  water_breathing: "Vuelves a necesitar aire."
+  confused: "Se te aclara la cabeza."
+  blinded: "Vuelves a ver."
+  webbed: "Te sueltas de la telaraña."
+
 leave_site:
   exit: "Sales del lugar."
   exit_town: "Sales del pueblo."

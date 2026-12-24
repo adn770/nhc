@@ -207,3 +207,31 @@ def test_a_portal_with_nowhere_to_go_only_hums(game):
     macro, (sub, _) = _bare(game)
     hw.enter_flower(macro, sub)
     assert far_side(hw) is None
+
+
+def test_what_is_searched_indoors_is_not_searched_outdoors(game):
+    """The floors of a house have their own record in that of the site."""
+    from nhc.core.events import FurnitureUsed
+    from nhc.sites._site import assemble_site
+    import random
+
+    macro, (sub, _) = _bare(game)
+    _enter(game, macro, sub)
+    outdoors = game.level
+    house = assemble_site("cottage", "h", random.Random(1))
+    floor = next(f for b in house.buildings for f in b.floors if f.decor)
+    thing = floor.decor[0]
+    game.level = floor
+    game._on_furniture_used(FurnitureUsed(x=thing.x, y=thing.y))
+    game.level = outdoors
+    game._on_furniture_used(FurnitureUsed(x=1, y=2))
+    record = game._site_cache_manager._entries[
+        game._active_site_cache_key()]["mutations"]
+    assert record["searched"] == [[1, 2]]
+    assert record["searched_indoors"] == [[floor.id, thing.x, thing.y]]
+
+    again = assemble_site("cottage", "h", random.Random(1))
+    game._apply_site_mutations_to_level(again.surface, record, site=again)
+    floors = {f.id: f for b in again.buildings for f in b.floors}
+    assert floors[floor.id].decor[0].used
+    assert (thing.x, thing.y) not in again.surface.spent

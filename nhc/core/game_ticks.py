@@ -51,6 +51,41 @@ def tick_poison(game: Game) -> None:
         game.world.remove_component(eid, "Poison")
 
 
+# Effects that last a number of turns, whoever has them. Paralysis and
+# sleep are counted where they take the turn away, and so are webs and
+# charms on creatures; mirror images are not turns.
+_LASTING = (
+    "hasted", "blessed", "honed", "invisible", "protected", "shielded",
+    "resist_cold", "resist_fire", "levitating", "flying", "prot_missiles",
+    "silenced", "infravision", "water_breathing", "confused", "blinded",
+)
+
+
+def tick_statuses(game: Game) -> None:
+    """Count down what lasts for a while; tell the player what ends."""
+    for eid, status in game.world.query("StatusEffect"):
+        hero = eid == game.player_id
+        for name in _LASTING + (("webbed",) if hero else ()):
+            left = getattr(status, name, 0)
+            if left <= 0:
+                continue
+            setattr(status, name, left - 1)
+            if left == 1 and hero and not (
+                    name == "hasted" and _hastened_by_ring(game)):
+                game.renderer.add_message(t(f"status_ends.{name}"))
+
+
+def _hastened_by_ring(game: Game) -> bool:
+    equip = game.world.get_component(game.player_id, "Equipment")
+    for slot in ("ring_left", "ring_right"):
+        worn = getattr(equip, slot, None)
+        ring = (game.world.get_component(worn, "Ring")
+                if worn is not None else None)
+        if ring is not None and ring.effect == "haste":
+            return True
+    return False
+
+
 def tick_regeneration(game: Game) -> None:
     """Troll-like regeneration: heal hp_per_turn if not fire-damaged."""
     for eid, regen, health in game.world.query("Regeneration", "Health"):

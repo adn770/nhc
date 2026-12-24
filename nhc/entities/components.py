@@ -358,6 +358,7 @@ class StatusEffect:
     sleeping: int = 0       # turns remaining (Sleep — broken by damage)
     hasted: int = 0         # turns remaining (double attacks)
     blessed: int = 0        # turns remaining (+1 attack/damage)
+    honed: int = 0          # turns remaining (+1 melee damage)
     invisible: int = 0      # turns remaining (breaks on attack)
     mirror_images: int = 0  # illusion copies remaining (each absorbs 1 hit)
     protected: int = 0      # turns remaining (+1 saves, -1 enemy attacks)

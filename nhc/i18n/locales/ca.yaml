@@ -1697,6 +1697,26 @@ direction:
   nw: "al nord-oest"
 
 
+# ── What wears off ──
+status_ends:
+  hasted: "Tot torna al ritme de sempre."
+  blessed: "La benedicció s'esvaeix."
+  honed: "La teva arma ja ha perdut el fil."
+  invisible: "Ja et tornen a veure."
+  protected: "La protecció que t'envoltava s'esvaeix."
+  shielded: "L'escut de força s'esvaeix."
+  resist_cold: "Tornes a sentir el fred."
+  resist_fire: "Tornes a sentir la calor."
+  levitating: "Baixes fins a tocar a terra."
+  flying: "Tornes a tocar de peus a terra."
+  prot_missiles: "Les fletxes et tornen a poder ferir."
+  silenced: "Et tornes a sentir la veu."
+  infravision: "La fosca es torna a tancar."
+  water_breathing: "Tornes a necessitar aire."
+  confused: "Se t'aclareix el cap."
+  blinded: "Hi tornes a veure."
+  webbed: "Et desenganxes de la teranyina."
+
 leave_site:
   exit: "Surts del lloc."
   exit_town: "Surts del poble."

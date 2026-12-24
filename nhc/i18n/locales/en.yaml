@@ -1554,6 +1554,26 @@ direction:
   nw: "northwest"
 
 
+# ── What wears off ──
+status_ends:
+  hasted: "Everything goes back to its usual pace."
+  blessed: "The blessing fades."
+  honed: "The edge of your weapon is dull again."
+  invisible: "You can be seen again."
+  protected: "The protection about you fades."
+  shielded: "The shield of force fades."
+  resist_cold: "You feel the cold again."
+  resist_fire: "You feel the heat again."
+  levitating: "You sink back to the ground."
+  flying: "Your feet are back on the ground."
+  prot_missiles: "Arrows can hurt you again."
+  silenced: "You can hear yourself again."
+  infravision: "The dark closes in again."
+  water_breathing: "You need air again."
+  confused: "Your head clears."
+  blinded: "You can see again."
+  webbed: "You pull free of the web."
+
 leave_site:
   exit: "You leave the site."
   exit_town: "You leave the town."

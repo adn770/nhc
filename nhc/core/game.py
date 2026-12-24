@@ -1261,7 +1261,7 @@ class Game:
                 cache_key,
             )
             self._apply_site_mutations_to_level(
-                self.level, persisted_mutations,
+                self.level, persisted_mutations, site=site,
             )
             self._site_cache_manager.store(
                 cache_key, self.level,
@@ -1373,7 +1373,7 @@ class Game:
                 cache_key,
             )
             self._apply_site_mutations_to_level(
-                self.level, persisted_mutations,
+                self.level, persisted_mutations, site=site,
             )
             self._site_cache_manager.store(
                 cache_key, self.level,
@@ -1632,12 +1632,20 @@ class Game:
             self.world.destroy_entity(eid)
 
     def _apply_site_mutations_to_level(
-        self, level, mutations: dict,
+        self, level, mutations: dict, site=None,
     ) -> None:
         """Replay persisted door / terrain mutations onto a freshly
         regenerated site level. Looted items and killed creatures
         are filtered inside the populator; this method only touches
-        map tiles."""
+        map tiles. What was searched on the other floors of ``site``
+        is replayed too."""
+        indoors = mutations.get("searched_indoors") or []
+        for building in site.buildings if site and indoors else ():
+            for floor in building.floors:
+                done = {(x, y) for at, x, y in indoors if at == floor.id}
+                floor.spent |= done
+                for decor in floor.decor if done else ():
+                    decor.used = decor.used or (decor.x, decor.y) in done
         searched = {tuple(at) for at in mutations.get("searched") or []}
         for decor in level.decor if searched else ():
             if (decor.x, decor.y) in searched:
@@ -1925,7 +1933,7 @@ class Game:
                 cache_key,
             )
             self._apply_site_mutations_to_level(
-                self.level, persisted_mutations,
+                self.level, persisted_mutations, site=site,
             )
             self._site_cache_manager.store(
                 cache_key, self.level,
@@ -2021,7 +2029,7 @@ class Game:
                 cache_key,
             )
             self._apply_site_mutations_to_level(
-                self.level, persisted_mutations,
+                self.level, persisted_mutations, site=site,
             )
             self._site_cache_manager.store(
                 cache_key, self.level,
@@ -2139,7 +2147,7 @@ class Game:
                 cache_key,
             )
             self._apply_site_mutations_to_level(
-                self.level, persisted_mutations,
+                self.level, persisted_mutations, site=site,
             )
             self._site_cache_manager.store(
                 cache_key, self.level,
@@ -3113,7 +3121,7 @@ class Game:
                 and self._active_site_macro is None):
             return
         pos = self.world.get_component(event.entity, "Position")
-        if pos is None:
+        if pos is None or not self._on_cached_floor():
             return
         self._append_site_mutation(
             "looted", [pos.x, pos.y],
@@ -3122,7 +3130,19 @@ class Game:
     def _on_furniture_used(self, event: FurnitureUsed) -> None:
         """Record what was searched, so that it stays empty when the
         site is built again."""
-        self._append_site_mutation("searched", [event.x, event.y])
+        if self._on_cached_floor():
+            self._append_site_mutation("searched", [event.x, event.y])
+        elif self.level is not None:
+            self._append_site_mutation(
+                "searched_indoors", [self.level.id, event.x, event.y])
+
+    def _on_cached_floor(self) -> bool:
+        """Whether one is on the floor that the site's record is about,
+        and not on another floor of one of its buildings."""
+        manager, key = self._site_cache_manager, self._active_site_cache_key()
+        entry = (manager._entries.get(key)
+                 if manager is not None and key is not None else None)
+        return entry is not None and entry["level"] is self.level
 
     def _on_site_creature_died(self, event: CreatureDied) -> None:
         """Record the id of a creature that died inside a site so the
@@ -4714,6 +4734,7 @@ class Game:
         game_ticks.tick_poison,
         game_ticks.tick_regeneration,
         game_ticks.tick_mummy_rot,
+        game_ticks.tick_statuses,   # before the rings renew theirs
         game_ticks.tick_rings,
         game_ticks.tick_doors,
         game_ticks.tick_traps,
