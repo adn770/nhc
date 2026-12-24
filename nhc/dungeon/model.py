@@ -1029,6 +1029,7 @@ class Level(FillsDefaults):
     settled: bool = False   # its solid things block
     # Squares whose centrepiece (or fishing) has given what it had.
     spent: set[tuple[int, int]] = field(default_factory=set)
+    told: set[str] = field(default_factory=set)     # kinds of thing met
     # Stairs of this level → the square they lead to on the next one.
     # Authored dungeons may have several between the same two levels;
     # empty leaves it to the first matching stairs found.

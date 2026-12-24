@@ -10,6 +10,7 @@ from nhc.core.actions._helpers import (
     _emit_henchman_died, _entity_name, _get_armor_magic, _msg,
     has_ring_effect,
 )
+from nhc.core.actions._household import HONED_DAMAGE
 from nhc.core.events import (
     CreatureAttacked,
     CreatureDied,
@@ -258,6 +259,11 @@ class MeleeAttackAction(Action):
         a_status = world.get_component(self.actor, "StatusEffect")
         if hit and a_status and a_status.blessed > 0:
             damage += 1
+        # So does a freshly honed weapon
+        if hit and a_status and a_status.honed > 0:
+            equip = world.get_component(self.actor, "Equipment")
+            if equip and equip.weapon is not None:
+                damage += HONED_DAMAGE
 
         # Sleeping targets are auto-hit and wake on damage
         t_status = world.get_component(self.target, "StatusEffect")

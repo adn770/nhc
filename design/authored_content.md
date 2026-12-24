@@ -520,6 +520,9 @@ painted in side view in the game have a second painter from above, chosen with t
   in random places too. None may cut anybody off: one that would close a passage stays scenery. A bump
   says what it is, or uses it, once: shelves, drawers, barrels and coffins are searched, and wells and
   fountains drunk from. What little turns up by chance is in `nhc/core/actions/_furniture.py`.
+- The rest of a house is for use, by a bump or by searching beside it (`nhc/core/actions/_household.py`):
+  beds to sleep in, fires to cook at, benches to hone a blade on, an alchemist's table, dummies, harps,
+  cages. What can be done again, once a day or while one has what it takes, says so in `READY`.
 - An author can say more of a thing, and keep treasure in it:
 
   ```yaml

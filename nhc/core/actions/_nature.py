@@ -3,30 +3,28 @@
 Furniture is used by walking into it; most of what lies in a field can
 be walked over, so it is worked by searching beside it. What a thing is
 good for is its ``use`` (``nhc/rendering/things.py``): a table of
-finds in ``_furniture.py``, or a function of :data:`WORKS` here. Each
-thing gives what it has once.
+finds in ``_furniture.py``, or a function of :data:`WORKS`, which are
+here and, for what stands in houses, in ``_household.py``. Most things
+give what they have once; the others say when they are not ready.
 """
 
 from __future__ import annotations
 
-import math
 import random
 from collections.abc import Callable
-from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from nhc.core.actions._furniture import FINDS, furniture_name, rummage
+from nhc.core.actions import _household as household
+from nhc.core.actions._furniture import FINDS, rummage
+from nhc.core.actions._spot import (
+    DIRECTIONS, Outcome, Spot, bearing, found, point_out,
+)
 from nhc.core.events import (
     Event, FurnitureUsed, MessageEvent, PortalStepped,
 )
-from nhc.dungeon.model import Decor, Level, Terrain
-from nhc.entities.components import (
-    BlocksMovement, LootTable, Position, StatusEffect,
-)
-from nhc.entities.registry import EntityRegistry
+from nhc.dungeon.model import Level, Terrain
 from nhc.i18n import t
 from nhc.rendering.things import FEATURE_THINGS, THINGS
-from nhc.rules.loot import generate_loot
 from nhc.utils.rng import d20, get_rng, roll_dice
 
 if TYPE_CHECKING:
@@ -36,7 +34,6 @@ if TYPE_CHECKING:
 
 BLESSED_TURNS = 60
 FAR = 6         # hexes that an old map in stone reaches
-DIRECTIONS = ("n", "ne", "se", "s", "sw", "nw")
 # What wakes in a den, by the faction of the place.
 DENIZENS: dict[str, tuple[str, ...]] = {
     "undead": ("ghoul", "zombie"),
@@ -76,96 +73,11 @@ WORDS = tuple(f"nature.{k}" for k in (
 )) + tuple(f"direction.{d}" for d in DIRECTIONS)
 
 
-@dataclass
-class Spot:
-    """A thing that can be worked, and who is working it."""
-
-    world: "World"
-    level: Level
-    actor: int
-    thing: str
-    x: int
-    y: int
-    decor: Decor | None = None
-    hex_world: "HexWorld | None" = None
-    # What a work brings about besides what it says.
-    events: list[Event] = field(default_factory=list)
-
-    @property
-    def pos(self) -> Position:
-        return self.world.get_component(self.actor, "Position")
-
-    @property
-    def name(self) -> str:
-        return furniture_name(self.decor or Decor(self.thing, 0, 0))
-
-    def carries(self, *items: str) -> bool:
-        inventory = self.world.get_component(self.actor, "Inventory")
-        for eid in inventory.slots if inventory else ():
-            known = self.world.get_component(eid, "RegistryId")
-            if known is not None and known.item_id in items:
-                return True
-        return False
-
-    def heal(self, amount: int) -> int:
-        health = self.world.get_component(self.actor, "Health")
-        if health is None:
-            return 0
-        gained = min(amount, health.maximum - health.current)
-        health.current += gained
-        return gained
-
-    def drop(self, table: list[tuple]) -> list[str]:
-        pos = self.pos
-        ids = generate_loot(self.world, LootTable(entries=table),
-                            pos.x, pos.y, pos.level_id)
-        return [self.world.get_component(e, "Description").name for e in ids]
-
-    def wake(self, creature: str) -> bool:
-        """A creature on a free square beside the hero."""
-        pos = self.pos
-        busy = {(p.x, p.y) for _, _, p in self.world.query(
-            "BlocksMovement", "Position") if p.level_id == pos.level_id}
-        for dx in (0, 1, -1):
-            for dy in (-1, 0, 1):
-                at = (pos.x + dx, pos.y + dy)
-                tile = self.level.tile_at(*at)
-                if at in busy | {(pos.x, pos.y)} or tile is None or (
-                        not tile.walkable):
-                    continue
-                parts = EntityRegistry.get_creature(creature)
-                parts["BlocksMovement"] = BlocksMovement()
-                parts["Position"] = Position(*at, pos.level_id)
-                self.world.create_entity(parts)
-                return True
-        return False
-
-
-# What a work says, and whether the thing is spent by it.
-Outcome = tuple[list[str], bool]
-
-
-def _found(spot: Spot, names: list[str]) -> list[str]:
-    name = spot.name
-    if not names:
-        return [t("explore.furniture_empty", thing=name)]
-    return [t("explore.furniture_found", thing=name[:1].upper() + name[1:],
-              items=", ".join(names))]
-
-
-def _wisdom(spot: Spot) -> int:
-    stats = spot.world.get_component(spot.actor, "Stats")
-    return stats.wisdom if stats else 0
-
-
 def pray(spot: Spot) -> Outcome:
-    faith = d20() + _wisdom(spot) + (
+    faith = d20() + spot.stat("wisdom") + (
         4 if spot.carries("holy_symbol") else 0)
     if faith >= 13:
-        status = spot.world.get_component(spot.actor, "StatusEffect")
-        if status is None:
-            status = StatusEffect()
-            spot.world.add_component(spot.actor, "StatusEffect", status)
+        status = spot.status()
         status.blessed = max(status.blessed, BLESSED_TURNS)
         return [t("nature.pray_blessed")], True
     if faith >= 7 and (gained := spot.heal(roll_dice("1d4"))):
@@ -175,41 +87,18 @@ def pray(spot: Spot) -> Outcome:
 
 def read_runes(spot: Spot) -> Outcome:
     """Old stones point to other places."""
-    hw = spot.hex_world
-    if hw is None or d20() + _wisdom(spot) < 6:
+    place = (point_out(spot.hex_world, FAR)
+             if d20() + spot.stat("wisdom") >= 6 else None)
+    if place is None:
         return [t("nature.runes_worn")], True
-    here = hw.exploring_hex
-    if here is None:
-        return [t("nature.runes_worn")], True
-    from nhc.hexcrawl.coords import distance
-    from nhc.hexcrawl.model import HexFeatureType
-
-    unknown = sorted(
-        (distance(here, c), c.q, c.r, c) for c, cell in hw.cells.items()
-        if cell.feature is not HexFeatureType.NONE
-        and c not in hw.revealed and distance(here, c) <= FAR)
-    if not unknown:
-        return [t("nature.runes_worn")], True
-    there = unknown[0][-1]
-    hw.reveal(there)
-    kind = hw.cells[there].feature.value
-    return [t("nature.runes_place", place=t(f"hex.feature.{kind}").lower(),
-              direction=t(f"direction.{bearing(here, there)}"))], True
-
-
-def bearing(here, there) -> str:
-    """Which of the six ways of the map leads from one hex to another."""
-    dq, dr = there.q - here.q, there.r - here.r
-    angle = math.degrees(math.atan2(1.5 * dq, -math.sqrt(3) * (dr + dq / 2)))
-    return DIRECTIONS[round(angle / 60) % 6]
+    return [t("nature.runes_place", **place)], True
 
 
 def rob_hive(spot: Spot) -> Outcome:
-    honey = _found(spot, spot.drop([("honeycomb", 1.0)]))
+    honey = found(spot, spot.drop([("honeycomb", 1.0)]))
     if spot.carries("torch", "incense"):
         return [t("nature.hive_smoked")] + honey, True
-    stats = spot.world.get_component(spot.actor, "Stats")
-    if d20() + (stats.dexterity if stats else 0) >= 12:
+    if d20() + spot.stat("dexterity") >= 12:
         return [t("nature.hive_calm")] + honey, True
     health = spot.world.get_component(spot.actor, "Health")
     if health is not None:
@@ -219,6 +108,12 @@ def rob_hive(spot: Spot) -> Outcome:
 
 def warm_up(spot: Spot) -> Outcome:
     return [t("nature.fire_warm", hp=spot.heal(roll_dice("1d4+1")))], True
+
+
+def cook_or_warm_up(spot: Spot) -> Outcome:
+    if household.raw_food(spot) is not None:
+        return household.cook(spot)
+    return warm_up(spot)
 
 
 def light_fire(spot: Spot) -> Outcome:
@@ -235,7 +130,7 @@ def look_in_den(spot: Spot) -> Outcome:
             return [t("nature.den_awake")], True
     names = spot.drop([("gold", 0.5, "3d6"), ("gem_garnet", 0.10),
                        ("dagger", 0.10)])
-    return (_found(spot, names) if names else [t("nature.den_empty")]), True
+    return (found(spot, names) if names else [t("nature.den_empty")]), True
 
 
 def far_side(hw: "HexWorld | None") -> "HexCoord | None":
@@ -271,8 +166,10 @@ def use_portal(spot: Spot) -> Outcome:
 
 
 WORKS: dict[str, Callable[[Spot], Outcome]] = {
-    "pray": pray, "runes": read_runes, "hive": rob_hive, "fire": warm_up,
+    "pray": pray, "runes": read_runes, "hive": rob_hive,
     "cold-fire": light_fire, "den": look_in_den, "portal": use_portal,
+    **household.WORKS,
+    "fire": cook_or_warm_up,
 }
 
 
@@ -296,7 +193,8 @@ def spot_at(world: "World", level: Level, actor: int, x: int, y: int,
 
 def within_reach(world: "World", level: Level, actor: int,
                  hex_world: "HexWorld | None" = None) -> Spot | None:
-    """The nearest thing that can still be worked."""
+    """The nearest thing that can still be worked, and is ready."""
+    waiting = None
     from nhc.dungeon.edges import edge_blocks_movement
 
     pos = world.get_component(actor, "Position")
@@ -309,9 +207,12 @@ def within_reach(world: "World", level: Level, actor: int,
                 edge_blocks_movement(level, (pos.x, pos.y), at)):
             continue
         spot = spot_at(world, level, actor, *at, hex_world)
-        if spot is not None:
+        if spot is None:
+            continue
+        if household.is_ready(spot):
             return spot
-    return None
+        waiting = waiting or spot
+    return waiting
 
 
 def work(spot: Spot) -> list[Event]:
@@ -320,7 +221,7 @@ def work(spot: Spot) -> list[Event]:
     if use in WORKS and not (spot.decor and spot.decor.holds):
         said, spent = WORKS[use](spot)
     else:
-        said, spent = _found(spot, rummage(
+        said, spent = found(spot, rummage(
             spot.world, spot.decor, use, spot.pos)), True
     events: list[Event] = [MessageEvent(text=line) for line in said]
     events += spot.events
@@ -348,7 +249,7 @@ def fish(world: "World", level: Level, actor: int) -> list[Event]:
             spot = Spot(world, level, actor, "boat", *at)
             if not spot.carries("fishing_rod"):
                 return []
-            if d20() + _wisdom(spot) < 13:
+            if d20() + spot.stat("wisdom") < 13:
                 return [MessageEvent(text=t("nature.fish_none"))]
             spot.drop([("fish", 1.0)])
             level.spent.add(at)
@@ -359,16 +260,20 @@ def fish(world: "World", level: Level, actor: int) -> list[Event]:
 
 # Common things that would be told of at every step.
 _UNTOLD = frozenset({"mushroom", "flowers", "bones", "logs", "stump",
-                     "skull"})
+                     "skull", "gravestone", "grave-cross", "rug",
+                     "round-rug", "cobweb"})
 
 
 def worth_a_look(world: "World", level: Level, actor: int) -> list[Event]:
-    """Tell of what one has just stepped on."""
+    """Tell of what one has just stepped on, once for each kind."""
     pos = world.get_component(actor, "Position")
     spot = spot_at(world, level, actor, pos.x, pos.y)
     if spot is None or (spot.thing in _UNTOLD and spot.decor is not None
                         and not spot.decor.holds):
         return []
+    if spot.thing in level.told or not household.is_ready(spot):
+        return []
+    level.told.add(spot.thing)
     return [MessageEvent(text=t("nature.worth_a_look", thing=spot.name))]
 
 

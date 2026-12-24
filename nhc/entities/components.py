@@ -142,6 +142,8 @@ class Player:
     level: int = 1
     xp_to_next: int = 1000
     gold: int = 0
+    # The last day of what can be done once a day (``_household.py``).
+    done_on: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass

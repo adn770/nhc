@@ -76,7 +76,8 @@ def _on_ground(world, x=3, y=3) -> list[str]:
 
 def test_every_use_is_one_or_the_other():
     uses = {th.use for th in THINGS.values()} - {"", "drink"}
-    assert uses == set(FINDS) | set(nature.WORKS)
+    # The shelves are read, and that work has a table of its own.
+    assert uses == (set(FINDS) - {"books"}) | set(nature.WORKS)
     for use in FINDS:
         for item, *_ in FINDS[use]:
             assert EntityRegistry.get_item(item)

@@ -31,6 +31,12 @@ FINDS: dict[str, list[tuple]] = {
     "grave": [("gold", 0.20, "2d6")],
     "jars": [("lamp_oil", 0.05), ("potion_healing", 0.02)],
     "valuables": [("gold", 0.25, "2d6"), ("candles", 0.08)],
+    "arms": [("arrows", 0.08), ("club", 0.06), ("dagger", 0.04),
+             ("spear", 0.03)],
+    "armour": [("helmet", 0.05), ("shield", 0.04), ("gambeson", 0.03)],
+    "under": [("gold", 0.08, "1d6"), ("lockpicks", 0.02),
+              ("gem_garnet", 0.01)],
+    "web": [("twine", 0.05), ("gold", 0.05, "1d6"), ("ring_mending", 0.003)],
     # What lies or grows outdoors (``_nature.py``).
     "berries": [("berries", 0.75)],
     "cairn": [("gold", 0.30, "2d6"), ("chalk", 0.10), ("rations", 0.10)],
@@ -93,9 +99,9 @@ class FurnitureAction(Action):
                 events += work(Spot(
                     world, level, self.actor, decor.thing, decor.x, decor.y,
                     decor, self.hex_world))
-                return events
-            found += rummage(world, decor, use, pos)
-            if not found:
+            else:
+                found += rummage(world, decor, use, pos)
+            if not found and (use not in WORKS or decor.holds):
                 events.append(MessageEvent(
                     text=t("explore.furniture_empty", thing=name)))
         if found:
