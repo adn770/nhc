@@ -128,12 +128,22 @@ pub(crate) fn palette(style: u8) -> EarthPalette {
     }
 }
 
+/// Earth sub-pattern: a trail, an earth road drawn as a path.
+/// (Sub-pattern 1 is crops running up the map.)
+pub(crate) const TRAIL: u8 = 2;
+/// The width of a trail's broken edges.
+const TRAIL_EDGE: f32 = 1.1;
+
 pub fn paint<P: Painter + ?Sized>(painter: &mut P, region_path: &PathOps, material: &Material) {
     let tones = palette(material.style);
     // A wide wash: printed in ink it stays paper, under its texture.
     painter.set_broad(true);
     fill_region(painter, region_path, tones.base);
     painter.set_broad(false);
+    if material.sub_pattern == TRAIL {
+        trail(painter, region_path, material, &tones);
+        return;
+    }
     if material.style == 1 || material.style >= STYLES {
         return;
     }
@@ -145,6 +155,33 @@ pub fn paint<P: Painter + ?Sized>(painter: &mut P, region_path: &PathOps, materi
 }
 
 const TILE: f32 = 32.0;
+
+/// A trodden path: grit and pebbles on it, and its edges drawn in short
+/// strokes with gaps between, as a hand draws a path.
+fn trail<P: Painter + ?Sized>(
+    painter: &mut P, region: &PathOps, material: &Material, tones: &EarthPalette,
+) {
+    let mut texture = Texture::new(&Material { sub_pattern: 0, ..*material });
+    texture.outlined = true;
+    painter.push_clip(region, FillRule::EvenOdd);
+    texture.lay(region, TRODDEN);
+    let edges = texture.broken(region);
+    texture.flush(painter, tones);
+    painter.pop_clip();
+    let stroke = Stroke {
+        width: TRAIL_EDGE,
+        line_cap: LineCap::Round,
+        line_join: LineJoin::Round,
+    };
+    painter.stroke_path(&edges, &Paint::solid(tones.shadow), &stroke);
+}
+
+/// Sides of a trail longer than this, along an axis, were cut by the
+/// edge of the map; a drawn edge never runs so straight.
+const CUT: f32 = 4.0;
+
+/// The texture of a trail, among the grounds' (``tile`` draws it).
+const TRODDEN: u8 = 200;
 
 /// Marks gathered tone by tone, so that a field is a few draws.
 struct Texture {
@@ -205,6 +242,76 @@ impl Texture {
             if i == 0 { path.move_to(p) } else { path.line_to(p) };
         }
         self.dots[tone].close();
+    }
+
+    /// The outline of ``region`` in dashes: the gaps and the dashes
+    /// vary along it, by the seed.
+    fn broken(&self, region: &PathOps) -> PathOps {
+        let mut rings: Vec<Vec<Vec2>> = Vec::new();
+        let mut ring: Vec<Vec2> = Vec::new();
+        for op in &region.ops {
+            match *op {
+                PathOp::MoveTo(p) => {
+                    if ring.len() > 1 {
+                        rings.push(std::mem::take(&mut ring));
+                    }
+                    ring.clear();
+                    ring.push(p);
+                }
+                PathOp::LineTo(p) | PathOp::QuadTo(_, p) | PathOp::CubicTo(_, _, p) => {
+                    ring.push(p);
+                }
+                PathOp::Close => {
+                    if let Some(&first) = ring.first() {
+                        ring.push(first);
+                    }
+                    if ring.len() > 1 {
+                        rings.push(std::mem::take(&mut ring));
+                    }
+                    ring.clear();
+                }
+            }
+        }
+        if ring.len() > 1 {
+            rings.push(ring);
+        }
+        let mut out = PathOps::new();
+        for (r, ring) in rings.iter().enumerate() {
+            let mut k = 0i32;
+            let length = |t: &Self, k: i32, drawing: bool| if drawing {
+                5.0 + 10.0 * t.roll(k, r as i32, 7)
+            } else {
+                1.5 + 3.5 * t.roll(k, r as i32, 8)
+            };
+            let mut drawing = true;
+            let mut left = length(self, k, drawing);
+            out.move_to(ring[0]);
+            for pair in ring.windows(2) {
+                let (a, b) = (pair[0], pair[1]);
+                let seg = ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt();
+                // A long side along an axis is where the edge of the map
+                // cut the trail: the trail goes on, and has no edge there.
+                if seg > CUT && (a.x == b.x || a.y == b.y) {
+                    out.move_to(b);
+                    continue;
+                }
+                let mut done = 0.0;
+                while seg - done > left {
+                    done += left;
+                    let t = done / seg;
+                    let p = Vec2::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+                    if drawing { out.line_to(p) } else { out.move_to(p) };
+                    drawing = !drawing;
+                    k += 1;
+                    left = length(self, k, drawing);
+                }
+                left -= seg - done;
+                if drawing {
+                    out.line_to(b);
+                }
+            }
+        }
+        out
     }
 
     /// Three blades from a foot.
@@ -373,6 +480,19 @@ impl Texture {
                     (u, v), (u + 5.0, v - 2.5), (u + 12.0, v - 3.0), (u + 18.0, v - 0.5),
                 ]);
             },
+            // Grit, and now and then a pebble.
+            TRODDEN => {
+                for j in 0..7 {
+                    let at = spot(self, j);
+                    let size = 0.5 + 0.4 * r(self, j + 20);
+                    self.blob(0, tx, ty, at, (size, size));
+                }
+                if r(self, 9) < 0.45 {
+                    let at = spot(self, 10);
+                    let size = 1.4 + 1.0 * r(self, 11);
+                    self.blob(1, tx, ty, at, (size, size * 0.75));
+                }
+            }
             5 | 6 => for j in 0..6 {
                 let at = spot(self, j);
                 let size = 1.1 + 1.3 * r(self, j + 20);
@@ -475,5 +595,72 @@ mod tests {
                 other => panic!("style {style}: expected FillPath, got {other:?}"),
             }
         }
+    }
+
+    /// A trail as it comes: no side runs along an axis.
+    fn band() -> PathOps {
+        let mut p = PathOps::new();
+        p.move_to(Vec2::new(0.0, 1.0))
+            .line_to(Vec2::new(64.0, 4.0))
+            .line_to(Vec2::new(128.0, 0.0))
+            .line_to(Vec2::new(126.0, 32.0))
+            .line_to(Vec2::new(64.0, 28.0))
+            .line_to(Vec2::new(3.0, 31.0))
+            .close();
+        p
+    }
+
+    fn edges(calls: &[PainterCall]) -> Vec<PathOps> {
+        calls.iter().filter_map(|c| match c {
+            PainterCall::StrokePath(path, paint, stroke)
+                if paint.color == DIRT.shadow && stroke.width >= TRAIL_EDGE =>
+            {
+                Some(path.clone())
+            }
+            _ => None,
+        }).collect()
+    }
+
+    #[test]
+    fn a_trail_has_broken_edges_and_a_trodden_texture() {
+        let mut p = MockPainter::default();
+        paint(&mut p, &band(), &Material::new(Family::Earth, 0, TRAIL, 0, 5));
+        let edges = edges(&p.calls);
+        assert_eq!(edges.len(), 1, "the edges in one stroke");
+        let dashes = edges[0].ops.iter()
+            .filter(|op| matches!(op, PathOp::MoveTo(_))).count();
+        assert!(dashes >= 12, "broken into dashes: {dashes}");
+        let dots = p.calls.iter().filter(|c| matches!(
+            c, PainterCall::FillPath(_, paint, _) if paint.color != DIRT.base
+        )).count();
+        assert!(dots >= 1, "trodden earth");
+        assert_eq!(p.clip_depth, 0);
+    }
+
+    #[test]
+    fn a_trail_goes_by_its_seed() {
+        let mut a = MockPainter::default();
+        let mut b = MockPainter::default();
+        paint(&mut a, &band(), &Material::new(Family::Earth, 0, TRAIL, 0, 5));
+        paint(&mut b, &band(), &Material::new(Family::Earth, 0, TRAIL, 0, 6));
+        assert_ne!(edges(&a.calls), edges(&b.calls));
+    }
+
+    #[test]
+    fn a_patch_of_dirt_has_no_edges() {
+        let mut p = MockPainter::default();
+        paint(&mut p, &band(), &Material::new(Family::Earth, 0, 0, 0, 5));
+        assert!(edges(&p.calls).is_empty());
+    }
+
+    #[test]
+    fn a_trail_cut_by_the_edge_of_the_map_has_no_edge_there() {
+        // A long side along an axis is where the map cut it.
+        let mut p = MockPainter::default();
+        paint(&mut p, &one_tile_path(), &Material::new(Family::Earth, 0, TRAIL, 0, 5));
+        let edges = edges(&p.calls);
+        assert!(edges[0].ops.iter().all(|op| !matches!(
+            op, PathOp::LineTo(_)
+        )), "a square is all straight sides: nothing to draw");
     }
 }

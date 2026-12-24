@@ -73,8 +73,9 @@ def test_roofs_are_buildings():
 def test_the_ground_of_a_village():
     level = build(VILLAGE).level
     kinds = [(t.terrain, t.surface_type) for _, _, t in level.iter_world()]
-    assert kinds.count((Terrain.FLOOR, SurfaceType.STREET)) == 8
-    assert kinds.count((Terrain.WATER, SurfaceType.NONE)) == 9
+    # The road and the pond at the rim go on to the edge of the map.
+    assert kinds.count((Terrain.FLOOR, SurfaceType.STREET)) == 8 + MARGIN
+    assert kinds.count((Terrain.WATER, SurfaceType.NONE)) == 9 + 2 * MARGIN
     assert kinds.count((Terrain.GRASS, SurfaceType.FIELD)) > 100
     trees = [(x, y) for x, y, t in level.iter_world()
              if t.feature == "tree"]

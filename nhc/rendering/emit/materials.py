@@ -140,6 +140,13 @@ METAL_RADIAL = 9
 METAL_MEMBRANE = 10
 
 
+# Sub-patterns of the outdoors. A trail is an Earth road drawn as a path,
+# with broken edges and a trodden texture; open water has a shoreline and
+# ripples. (Earth sub-pattern 1 is crops running up the map.)
+EARTH_TRAIL = 2
+LIQUID_SHORE = 1
+
+
 def _make_material(
     family: int, style: int, sub_pattern: int, tone: int, seed: int
 ) -> MaterialT:

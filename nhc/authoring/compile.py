@@ -18,7 +18,7 @@ from shapely.geometry import Point
 from nhc.authoring.bestiary import find_creature
 from nhc.authoring.deck import build_deck
 from nhc.authoring.indoors import build_indoors, parse_stairs
-from nhc.authoring.outdoors import build_outdoors, scenery
+from nhc.authoring.outdoors import beyond_the_rim, build_outdoors, scenery
 from nhc.authoring.place import (
     TELEPORTERS, DoorSpec, LevelSpec, MarkSpec, Place, RoomSpec, ThingSpec,
     Words,
@@ -205,7 +205,12 @@ def _build_site(
     for mark, squares in plan.marks.items():
         said = spec.marks[mark]
         if said.ground:
+            first = len(level.patches)
             _lay_ground(level, said, squares)
+            for patch in level.patches[first:]:
+                if patch.soft:
+                    patch.squares |= beyond_the_rim(
+                        patch.squares, plan, MARGIN)
             continue
         if said.terrain:
             problems.append(Problem(

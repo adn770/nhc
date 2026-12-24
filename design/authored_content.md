@@ -372,7 +372,14 @@ things: [{thing: teleporter on 10:7, tag: A}]
 
 The same text plan, with the sky over it: `=` is roof, `#` road, `~` water, and all else open ground.
 A patch of roof is a building, of any outline, and the number on it is the building's; a number on
-open ground labels a spot.
+open ground labels a spot, and one in a pond is part of the pond.
+
+The plan is drawn by squares, the place is not. A road of earth (`dirt`, `mud`, `gravel`...) is a
+trail: one path winding through its squares, corners and staircases smoothed, a square wide or as
+wide as the road, with broken edges and grit on it, running up to the houses it reaches. A paved
+road keeps to its squares, as a street. Ponds and rivers have wandering shores drawn in a line, with
+ripples; wild ground flows into the ground about it and into other wild ground. A road, water or
+wild ground at the rim of the plan goes on to the edge of the map. The edges wander by the seed.
 
 ```yaml
 place: poble

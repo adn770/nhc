@@ -35,6 +35,7 @@ from nhc.rendering._ir_helpers import (
     CELL, PADDING, mask_secret_doors_as_walls,
 )
 from nhc.rendering.ir._fb.FloorIR import FloorIRT
+from nhc.rendering.ir._fb.MaterialFamily import MaterialFamily
 from nhc.rendering.ir._fb.CornerStyle import CornerStyle
 from nhc.rendering.ir._fb.CutStyle import CutStyle
 from nhc.rendering.ir._fb.OpEntry import OpEntryT
@@ -1004,6 +1005,19 @@ def _cave_pools(ctx: Any, terrain: Any) -> list[Any]:
     return pools
 
 
+def _authored_outdoors(builder: FloorIRBuilder) -> bool:
+    """Whether this is the surface of an authored outdoor plan."""
+    site = getattr(builder, "site", None)
+    return (getattr(site, "kind", "") == "authored"
+            and builder.ctx.level is getattr(site, "surface", None))
+
+
+def _street_family(level: Any) -> int | None:
+    material = getattr(getattr(level, "metadata", None),
+                       "street_material", None)
+    return material[0] if material else None
+
+
 def emit_regions(builder: FloorIRBuilder) -> None:
     """Register polygon regions ops reference by id.
 
@@ -1113,6 +1127,12 @@ def emit_regions(builder: FloorIRBuilder) -> None:
         _collect_terrain_systems, _terrain_cluster_coords,
         _terrain_cluster_geom,
     )
+    from shapely.geometry import box
+
+    from nhc.rendering.organic import flowing, squares_reaching_out, trail
+    authored = _authored_outdoors(builder)
+    size = (ctx.level.width, ctx.level.height)
+    bounds = (0.0, 0.0, size[0] * CELL, size[1] * CELL)
     for terrain_kind, region_prefix in (
         (Terrain.WATER, "water"),
         (Terrain.LAVA, "lava"),
@@ -1122,6 +1142,13 @@ def emit_regions(builder: FloorIRBuilder) -> None:
         systems = _collect_terrain_systems(
             ctx.level, terrain_kind, exclude=cave_tiles,
         )
+        if authored and terrain_kind is Terrain.GRASS:
+            # The ground of an authored map lies under all of it: the
+            # flowing edges of its paths and ponds show it, not paper.
+            builder.add_region(
+                id="grass.0", polygon=_shapely_to_polygon(box(*bounds)),
+                shape_tag="grass")
+            continue
         # Pools inside a cavern: rounded shores, cut by its wall.
         if cave_tiles and terrain_kind is not Terrain.GRASS:
             pools = _cave_pools(ctx, terrain_kind)
@@ -1135,6 +1162,20 @@ def emit_regions(builder: FloorIRBuilder) -> None:
             coords = _terrain_cluster_coords(cluster)
             if not coords or len(coords) < 4:
                 continue
+            # The ponds and rivers of an authored map have wandering
+            # shores, and run on off the paper.
+            if region_prefix == "water" and authored:
+                shore = flowing(
+                    squares_reaching_out(cluster, *size), ctx.seed + 17 * i,
+                    simplify=CELL, side=CELL * 2.5, amplitude=CELL * 0.12,
+                    bounds=bounds)
+                if not shore.is_empty:
+                    builder.add_region(
+                        id=f"{region_prefix}.{i}",
+                        polygon=_shapely_to_polygon(shore),
+                        shape_tag=region_prefix,
+                    )
+                    continue
             # Ponds in the open have shores, not corners; in a room
             # they keep to its squares.
             if (region_prefix == "water" and len(cluster) > 3
@@ -1155,12 +1196,26 @@ def emit_regions(builder: FloorIRBuilder) -> None:
 
     # Patches of other ground, ``ground.<patch>.<part>``.
     from nhc.rendering._floor_layers import _collect_predicate_components
-    for i, patch in enumerate(getattr(ctx.level, "patches", None) or []):
+    patches = getattr(ctx.level, "patches", None) or []
+    for i, patch in enumerate(patches):
         parts = _collect_predicate_components(
             ctx.level, lambda lv, x, y: (x, y) in patch.squares)
+        # Wild ground drawn later goes over this; this reaches a little
+        # under it, so that no gap opens where its edge flows back.
+        under = {s for later in patches[i + 1:] if later.soft
+                 for s in later.squares}
         for j, cluster in enumerate(parts):
             geom = _terrain_cluster_geom(cluster)
-            if patch.soft and len(cluster) > 3:
+            if (patch.soft and len(cluster) > 3 and authored
+                    and patch.kind not in ("dirt", "gravel")):
+                reach = squares_reaching_out(cluster, *size)
+                if under:
+                    reach = reach.union(reach.buffer(CELL * 0.6).intersection(
+                        squares_reaching_out(under, *size)))
+                soft = flowing(reach, ctx.seed + 31 * i + j, bounds=bounds)
+                if not soft.is_empty:
+                    geom = soft
+            elif patch.soft and len(cluster) > 3:
                 # A track is too narrow to be smoothed like a pond: it
                 # would close up towards its ends.
                 soft = (_blunted(geom) if patch.kind in ("dirt", "gravel")
@@ -1200,6 +1255,19 @@ def emit_regions(builder: FloorIRBuilder) -> None:
     from nhc.rendering._floor_layers import (
         _collect_predicate_components, _terrain_cluster_geom,
     )
+    # Earth roads are trails: one winding path through their squares.
+    trails = authored and _street_family(ctx.level) == MaterialFamily.Earth
+    if trails:
+        roads = {(x, y) for y in range(size[1]) for x in range(size[0])
+                 if (x, y) not in cave_tiles
+                 and _is_cobble_tile(ctx.level, x, y)}
+        houses = {(x, y) for y in range(size[1]) for x in range(size[0])
+                  if ctx.level.tile_at(x, y).terrain is Terrain.WALL}
+        path = trail(roads, ctx.seed, *size, into=houses)
+        if not path.is_empty:
+            builder.add_region(
+                id="paved.0", polygon=_shapely_to_polygon(path),
+                shape_tag="paved")
     for predicate, region_prefix in (
         (_is_cobble_tile, "paved"),
         (_is_brick_tile, "brick"),
@@ -1207,6 +1275,8 @@ def emit_regions(builder: FloorIRBuilder) -> None:
         (_is_opus_romano_tile, "opus_romano"),
         (_is_pavement_tile, "pavement"),
     ):
+        if trails and region_prefix == "paved":
+            continue
         components = _collect_predicate_components(
             ctx.level, predicate, exclude=cave_tiles,
         )

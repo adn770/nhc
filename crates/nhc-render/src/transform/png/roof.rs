@@ -586,19 +586,25 @@ fn draw_gable_sides(
         // Horizontal ridge — shadow top half, sunlit bottom half.
         fill_quad(painter, px, py, pw, ph / 2.0, &shadow_fill);
         fill_quad(painter, px, py + ph / 2.0, pw, ph / 2.0, &sunlit_fill);
-        let mut path = PathOps::new();
-        path.move_to(Vec2::new(px, py + ph / 2.0));
-        path.line_to(Vec2::new(px + pw, py + ph / 2.0));
-        painter.stroke_path(&path, &ridge_paint, &stroke);
     } else {
         // Vertical ridge — shadow left half, sunlit right half.
         fill_quad(painter, px, py, pw / 2.0, ph, &shadow_fill);
         fill_quad(painter, px + pw / 2.0, py, pw / 2.0, ph, &sunlit_fill);
-        let mut path = PathOps::new();
+    }
+    painter.stroke_path(&ridge_path(px, py, pw, ph, horizontal), &ridge_paint, &stroke);
+}
+
+/// The ridge of a gable: along the middle of its long side.
+fn ridge_path(px: f32, py: f32, pw: f32, ph: f32, horizontal: bool) -> PathOps {
+    let mut path = PathOps::new();
+    if horizontal {
+        path.move_to(Vec2::new(px, py + ph / 2.0));
+        path.line_to(Vec2::new(px + pw, py + ph / 2.0));
+    } else {
         path.move_to(Vec2::new(px + pw / 2.0, py));
         path.line_to(Vec2::new(px + pw / 2.0, py + ph));
-        painter.stroke_path(&path, &ridge_paint, &stroke);
     }
+    path
 }
 
 /// `Mode::Simple` — flat single-tint fill matching the design
@@ -1166,10 +1172,18 @@ pub(super) fn draw_roof_polygon(
     // Every other style still tiles the bbox in screen axis.
     if is_textured(sub_pattern) {
         match mode {
-            Mode::Gable => paint_gable_pattern(
-                sub_pattern, min_x, min_y, pw, ph, pw >= ph,
-                &sunlit, &shadow, seed, painter,
-            ),
+            Mode::Gable => {
+                paint_gable_pattern(
+                    sub_pattern, min_x, min_y, pw, ph, pw >= ph,
+                    &sunlit, &shadow, seed, painter,
+                );
+                // The texture covered the ridge: it goes back on top,
+                // or a small roof would read as a flat box.
+                painter.stroke_path(
+                    &ridge_path(min_x, min_y, pw, ph, pw >= ph),
+                    &rgb_paint((0, 0, 0), 1.0), &ridge_stroke(),
+                );
+            }
             // Pyramid fans the pattern from the polygon centroid
             // — an interior point, so the facet triangles
             // partition the whole footprint and every facet is
@@ -1277,6 +1291,32 @@ mod tests {
         let s = shingle_stroke();
         assert_eq!(s.width, SHINGLE_STROKE_WIDTH);
         assert_eq!(s.line_cap, LineCap::Butt);
+    }
+
+    #[test]
+    fn a_textured_gable_still_shows_its_ridge() {
+        use crate::painter::test_util::{MockPainter, PainterCall};
+        let polygon = [(0.0, 0.0), (96.0, 0.0), (96.0, 64.0), (0.0, 64.0)];
+        let mut mock = MockPainter::default();
+        draw_roof_polygon(
+            &mut mock, &polygon, RoofStyle::Gable, RoofTilePattern::Thatch,
+            "#8A7A5A", 7, None,
+        );
+        let last = mock.calls.iter().rev().find_map(|c| match c {
+            PainterCall::StrokePath(path, paint, stroke) => {
+                Some((path.clone(), paint.color, stroke.width))
+            }
+            _ => None,
+        });
+        let (path, color, width) = last.expect("a stroke");
+        assert_eq!((color.r, color.g, color.b), (0, 0, 0));
+        assert!(width >= RIDGE_WIDTH, "the ridge, over the straw");
+        let ys: Vec<f32> = path.ops.iter().filter_map(|op| match op {
+            crate::painter::PathOp::MoveTo(p)
+            | crate::painter::PathOp::LineTo(p) => Some(p.y),
+            _ => None,
+        }).collect();
+        assert!(ys.iter().all(|y| (y - 32.0).abs() < 1e-3), "{ys:?}");
     }
 
     #[test]

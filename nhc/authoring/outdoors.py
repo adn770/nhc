@@ -100,8 +100,11 @@ def parse_outdoor_plan(
         beside = get((x0 - 1, y)) == ROOF and get((x1 + 1, y)) == ROOF
         above = all(get((x, y - 1)) == ROOF or get((x, y + 1)) == ROOF
                     for x, _ in at)
+        # In a pond when water is on both sides of it.
+        wet = get((x0 - 1, y)) == WATER and get((x1 + 1, y)) == WATER
         for s in at:
-            plan.squares[s] = ROOF if beside or above else OPEN_GROUND
+            plan.squares[s] = (ROOF if beside or above
+                               else WATER if wet else OPEN_GROUND)
     for patch in patches(
             {s for s, c in plan.squares.items() if c == ROOF}):
         inside = [(n, at) for n, at in numbers if at[0] in patch]
@@ -120,7 +123,7 @@ def parse_outdoor_plan(
                 f"unnumbered-{len(plan.rooms) + 1}", patch, first,
                 numbered=False))
     for number, at in numbers:
-        if plan.squares[at[0]] == OPEN_GROUND:
+        if plan.squares[at[0]] in (OPEN_GROUND, WATER):
             plan.spots.append(PlanRoom(
                 number, set(at), ((at[0][0] + at[-1][0]) / 2, at[0][1]),
                 number=frozenset(at)))
@@ -170,13 +173,18 @@ def build_outdoors(
         level.set_tile(x, y, Tile(
             Terrain.FLOOR if paved else Terrain.GRASS,
             surface_type=paved or SurfaceType.FIELD))
-    for (px, py), mark in plan.squares.items():
-        x, y = px + margin, py + margin
-        if mark in (PASSAGE, ENTRANCE):
-            level.set_tile(x, y, Tile(
-                Terrain.FLOOR, surface_type=SurfaceType.STREET))
-        elif mark == WATER:
-            level.set_tile(x, y, Tile(Terrain.WATER))
+    marked = {mark: {s for s, c in plan.squares.items() if c == mark}
+              for mark in (PASSAGE, ENTRANCE, WATER)}
+    for mark, squares in marked.items():
+        squares = {(x + margin, y + margin) for x, y in squares}
+        if mark != ENTRANCE:
+            squares |= beyond_the_rim(squares, plan, margin)
+        for x, y in squares:
+            if mark == WATER:
+                level.set_tile(x, y, Tile(Terrain.WATER))
+            else:
+                level.set_tile(x, y, Tile(
+                    Terrain.FLOOR, surface_type=SurfaceType.STREET))
     buildings: list[Building] = []
     for planned in plan.rooms:
         squares = {(x + margin, y + margin) for x, y in planned.squares}
@@ -198,6 +206,28 @@ def build_outdoors(
     return Site(
         id=level.id, kind="authored", buildings=buildings, surface=level,
         enclosure=walls[0] if walls else None, inner_walls=walls[1:])
+
+
+def beyond_the_rim(
+    squares: set[Square], plan: Plan, margin: int,
+) -> set[Square]:
+    """What carries ``squares`` (of the level) on to the edge of the map.
+
+    A road, a river or a snowfield at the rim of the plan does not stop
+    there: it goes straight on through the margin, and fills the corner
+    of the map beyond a corner of the plan.
+    """
+    x0, y0 = margin, margin
+    x1, y1 = margin + plan.width - 1, margin + plan.height - 1
+    out: set[Square] = set()
+    for x, y in squares:
+        xs = (range(0, x0) if x == x0 else
+              range(x1 + 1, x1 + 1 + margin) if x == x1 else ())
+        ys = (range(0, y0) if y == y0 else
+              range(y1 + 1, y1 + 1 + margin) if y == y1 else ())
+        out |= {(i, y) for i in xs} | {(x, j) for j in ys}
+        out |= {(i, j) for i in xs for j in ys}
+    return out
 
 
 def _around(said, plan: OutdoorPlan, margin: int) -> Enclosure:

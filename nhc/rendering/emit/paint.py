@@ -28,7 +28,9 @@ from nhc.rendering.ir._fb.OpEntry import OpEntryT
 from nhc.rendering.ir._fb.PaintOp import PaintOpT
 from nhc.rendering.emit.materials import (
     EARTH_GRASS,
+    EARTH_TRAIL,
     LIQUID_LAVA,
+    LIQUID_SHORE,
     LIQUID_WATER,
     SPECIAL_CHASM,
     STONE_ASHLAR,
@@ -202,11 +204,13 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
         result.append(_wrap(_make_paint_op(
             region_ref=f"building.{i}",
             material=FLOORS["crazy-paving"](ctx.seed + i))))
+    from nhc.rendering.ir_emitter import _authored_outdoors
+    authored = _authored_outdoors(builder)
     for rid in terrain_region_ids["water"]:
-        result.append(_wrap(_make_paint_op(
-            region_ref=rid,
-            material=material_liquid(style=LIQUID_WATER, seed=0),
-        )))
+        water = material_liquid(style=LIQUID_WATER, seed=0)
+        if authored:
+            water.subPattern = LIQUID_SHORE
+        result.append(_wrap(_make_paint_op(region_ref=rid, material=water)))
     for rid in terrain_region_ids["lava"]:
         result.append(_wrap(_make_paint_op(
             region_ref=rid,
@@ -287,9 +291,15 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
                 if override is not None:
                     family, op_style, op_sub = override
                     if family == MaterialFamily.Earth:
+                        earth = material_earth(style=op_style, seed=deco_seed)
+                        if authored:
+                            earth.subPattern = EARTH_TRAIL
+                        # A trail goes into the water, not over it.
                         result.append(_wrap(_make_paint_op(
-                            region_ref=rid, material=material_earth(
-                                style=op_style, seed=deco_seed))))
+                            region_ref=rid, material=earth,
+                            subtract_region_refs=(
+                                terrain_region_ids["water"] if authored
+                                else []))))
                         continue
                 else:
                     op_style = style
