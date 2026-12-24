@@ -48,12 +48,14 @@ ir-bindings:
 	cp -r $(FBS_BUILD)/ts/nhc $(TS_OUT)/
 	@echo "==> ir-bindings done. Generated files are tracked; commit them."
 
+# The workspace builds for size, for the browser's sake. Here speed is
+# what matters: a map is drawn seven times faster with opt-level 3.
 .PHONY: rust-build
 rust-build:
 	@command -v cargo >/dev/null || \
 		{ echo "cargo not found — see CONTRIBUTING.md"; exit 1; }
 	@echo "==> Building nhc-render PyO3 wheel + installing editable"
-	$(PYTHON) -m pip install -e $(RUST_CRATE)
+	CARGO_PROFILE_RELEASE_OPT_LEVEL=3 $(PYTHON) -m pip install -e $(RUST_CRATE)
 
 .PHONY: rust-test
 rust-test:
