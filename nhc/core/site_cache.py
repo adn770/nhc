@@ -96,6 +96,11 @@ class SiteCacheManager:
     def has(self, key: SiteKey) -> bool:
         return key in self._entries
 
+    def remembers(self, key: SiteKey) -> bool:
+        """Whether a visit is cached or on record. Reads no record:
+        :meth:`load_mutations` takes it off the disk."""
+        return self.has(key) or self._path_for(key).exists()
+
     def get(self, key: SiteKey) -> Any | None:
         """Return the cached level (promoting to MRU) or ``None``."""
         entry = self._entries.get(key)

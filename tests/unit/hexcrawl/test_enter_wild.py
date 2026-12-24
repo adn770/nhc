@@ -123,3 +123,31 @@ def test_what_was_searched_or_dug_stays_so(game):
     assert (4, 4) in level.spent
     assert level.tile_at(2, 2).buried == []
     assert level.tile_at(2, 2).terrain is Terrain.GRASS
+
+
+def test_a_walked_place_is_known_and_its_record_kept(game):
+    macro, (sub, _) = _bare(game)
+    assert not game.has_walked_sub_hex(macro, sub)
+    _enter(game, macro, sub)
+    game._exit_to_overland_sync()
+    assert game.has_walked_sub_hex(macro, sub)
+    # Out of memory, its record is on disk; asking must not eat it.
+    manager = game._site_cache_manager
+    key = ("sub", macro.q, macro.r, sub.q, sub.r, 1)
+    path = manager._path_for(key)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{}")
+    manager._entries.clear()
+    game._site_cache.clear()
+    assert game.has_walked_sub_hex(macro, sub)
+    assert path.exists()
+
+
+def test_what_was_searched_and_foraged_is_saved(game):
+    from nhc.core.save import _deserialize_hex_world, _serialize_hex_world
+
+    macro, (sub, sc) = _bare(game)
+    sc.searched, sc.foraged_day = True, 4
+    back = _deserialize_hex_world(_serialize_hex_world(game.hex_world))
+    again = back.get_cell(macro).flower.cells[sub]
+    assert (again.searched, again.foraged_day) == (True, 4)

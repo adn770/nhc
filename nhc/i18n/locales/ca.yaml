@@ -3131,7 +3131,22 @@ hex:
     deadlands: "A cada pas aixeques cendra."
     river: "Baixes fins a la vora del riu."
     lake: "Baixes fins a la riba del llac."
+  search:
+    nothing: "Escorcolles la zona i no hi trobes res de particular."
+    again: "Aquí ja no hi ha res més per trobar."
+    place: "Hi trobes aquest lloc: {place}."
+    hidden: "Lluny del camí topes amb un lloc que no surt a cap mapa: {place}!"
+    lost: "Algú va perdre alguna cosa aquí. Te la quedes: {item}."
+  forage:
+    found: "Voltes una estona buscant menjar i trobes {item}."
+    nothing: "Poca cosa: no trobes res per menjar."
+    again: "Avui ja has recollit tot el que hi havia aquí."
+    full: "Trobes menjar, però no et cap a la motxilla."
   msg:
+    rested: "Descanses i recuperes {hp} PV."
+    begin_exploring: "Comences a explorar."
+    nothing_to_explore: "Aquí no hi ha res per explorar."
+    new_day: "Descanses. Clareja el dia {day}."
     enter_feature: "Entres a {feature}."
     leave_area: "Surts del lloc."
     return_overland: "Tornes a les terres."

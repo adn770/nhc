@@ -314,10 +314,10 @@ class HexSession:
                     edge = game.hex_world.last_entry_edge.get(coord)
                     entry_sub = entry_sub_hex_for_edge(edge)
                 game.hex_world.enter_flower(coord, entry_sub)
-                self.renderer.add_message("You begin exploring.")
+                self.renderer.add_message(t("hex.msg.begin_exploring"))
                 return "moved"
             self.renderer.add_message(
-                "There is nothing to explore here.",
+                t("hex.msg.nothing_to_explore"),
             )
             return "ignored"
         if intent == "hex_rest":
@@ -337,7 +337,7 @@ class HexSession:
                 hunger.current = hunger.maximum
                 hunger.prev_state = "satiated"
             self.renderer.add_message(
-                f"You rest. Day {game.hex_world.day} dawns.",
+                t("hex.msg.new_day", day=game.hex_world.day),
             )
             return "rest"
         # Unknown intents silently ignored so a stray keyboard event
@@ -419,11 +419,13 @@ class HexSession:
             )
             action = SearchSubHexAction(
                 actor=self.player_id, hex_world=game.hex_world,
+                ecs_world=self.world,
+                trodden=game.has_walked_sub_hex(
+                    game.hex_world.exploring_hex,
+                    game.hex_world.exploring_sub_hex),
             )
             if not action.validate_sync():
-                self.renderer.add_message(
-                    "Nothing more to find here.",
-                )
+                self.renderer.add_message(t("hex.search.again"))
                 return "ignored"
             events = action.execute_sync()
             for ev in events:
@@ -437,6 +439,7 @@ class HexSession:
             )
             action = ForageSubHexAction(
                 actor=self.player_id, hex_world=game.hex_world,
+                ecs_world=self.world,
             )
             if not action.validate_sync():
                 return "ignored"

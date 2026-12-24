@@ -2850,7 +2850,22 @@ hex:
     deadlands: "A cada paso levantas ceniza."
     river: "Bajas hasta la ribera del río."
     lake: "Bajas hasta la orilla del lago."
+  search:
+    nothing: "Registras la zona y no encuentras nada de particular."
+    again: "Aquí ya no hay nada más que encontrar."
+    place: "Encuentras este lugar: {place}."
+    hidden: "Lejos del camino das con un lugar que no está en ningún mapa: {place}."
+    lost: "Alguien perdió algo aquí. Te lo quedas: {item}."
+  forage:
+    found: "Das una vuelta buscando comida y encuentras {item}."
+    nothing: "Poca cosa: no encuentras nada que comer."
+    again: "Hoy ya has recogido todo lo que había aquí."
+    full: "Encuentras comida, pero no te cabe en la mochila."
   msg:
+    rested: "Descansas y recuperas {hp} PV."
+    begin_exploring: "Empiezas a explorar."
+    nothing_to_explore: "Aquí no hay nada que explorar."
+    new_day: "Descansas. Amanece el día {day}."
     enter_feature: "Entras en {feature}."
     leave_area: "Sales del lugar."
     return_overland: "Vuelves a las tierras."

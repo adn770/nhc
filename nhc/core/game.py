@@ -1408,6 +1408,14 @@ class Game:
         self._notify_floor_change(depth)
         return True
 
+    def has_walked_sub_hex(self, macro: "HexCoord", sub: "HexCoord") -> bool:
+        """Whether the place on a sub-hex has been entered before."""
+        self._ensure_site_cache_manager()
+        key = ("sub", macro.q, macro.r, sub.q, sub.r, 1)
+        manager = self._site_cache_manager
+        return key in self._site_cache or key in self._floor_cache or (
+            manager is not None and manager.remembers(key))
+
     async def _enter_wild(
         self, macro: "HexCoord", sub: "HexCoord", biome,
     ) -> bool:

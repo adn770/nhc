@@ -621,6 +621,31 @@ def _place_minors(
         placed += 1
 
 
+# What can lie in a land without the map showing it.
+_EASILY_MISSED = frozenset({
+    MinorFeatureType.CAIRN, MinorFeatureType.HOLLOW_LOG,
+    MinorFeatureType.MUSHROOM_RING, MinorFeatureType.HERB_PATCH,
+    MinorFeatureType.BONE_PILE, MinorFeatureType.STANDING_STONE,
+    MinorFeatureType.SHRINE, MinorFeatureType.CAMPSITE,
+})
+
+
+def uncover_minor(cell: SubHexCell, rng: random.Random) -> bool:
+    """Bring to light a small place of the land on a bare sub-hex."""
+    from nhc.hexcrawl.tiles import assign_tile_slot
+
+    pool = [m for m in _MINOR_POOLS.get(cell.biome, [])
+            if m in _EASILY_MISSED]
+    if not pool:
+        return False
+    cell.minor_feature = rng.choice(pool)
+    cell.tile_slot = assign_tile_slot(
+        cell.biome.value, cell.major_feature.value, cell.coord.q,
+        cell.coord.r, cell.has_river or cell.has_road,
+        minor_feature=cell.minor_feature.value)
+    return True
+
+
 def _place_lair(
     cells: dict[HexCoord, SubHexCell],
     feature_cell: HexCoord | None,

@@ -205,6 +205,7 @@ class SubHexCell:
     move_cost_hours: float = 1.0
     encounter_modifier: float = 1.0
     searched: bool = False
+    foraged_day: int = 0    # the last day that somebody foraged here
     tile_slot: int = 0
     # Present only on the flower's feature_cell sub-hex: a copy of
     # the macro's DungeonRef so the sub-hex entry dispatcher can

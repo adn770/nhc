@@ -2779,7 +2779,22 @@ hex:
     deadlands: "Ash rises at every step you take."
     river: "You go down to the river bank."
     lake: "You go down to the lake shore."
+  search:
+    nothing: "You search the area and find nothing out of the ordinary."
+    again: "Nothing more to find here."
+    place: "You find this place: {place}."
+    hidden: "Off the path you come upon something that is on no map: {place}!"
+    lost: "Somebody lost something here. You keep it: {item}."
+  forage:
+    found: "You forage about and find {item}."
+    nothing: "Slim pickings: you find nothing to eat."
+    again: "You have already picked this place clean today."
+    full: "You find something to eat, but your pack is full."
   msg:
+    rested: "You rest and recover {hp} HP."
+    begin_exploring: "You begin exploring."
+    nothing_to_explore: "There is nothing to explore here."
+    new_day: "You rest. Day {day} dawns."
     enter_feature: "You enter the {feature}."
     leave_area: "You leave the area."
     return_overland: "You return to the overland."

@@ -447,6 +447,10 @@ def _serialize_flower(flower: HexFlower) -> dict[str, Any]:
             "em": sc.encounter_modifier,
             "ts": sc.tile_slot,
         }
+        if sc.searched:
+            entry["sd"] = True
+        if sc.foraged_day:
+            entry["fd"] = sc.foraged_day
         if sc.dungeon is not None:
             entry["dungeon"] = _serialize_dungeon_ref(sc.dungeon)
         sub_cells.append(entry)
@@ -496,6 +500,8 @@ def _deserialize_flower(
             move_cost_hours=float(sc_data.get("mc", 1.0)),
             encounter_modifier=float(sc_data.get("em", 1.0)),
             tile_slot=int(sc_data.get("ts", 0)),
+            searched=bool(sc_data.get("sd", False)),
+            foraged_day=int(sc_data.get("fd", 0)),
             dungeon=dungeon,
         )
     edges = [
