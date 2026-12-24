@@ -145,30 +145,16 @@ def _cellular_automata(
         for _ in range(height)
     ]
 
-    # Iterate
+    # Iterate. Cells are counted by columns of three, itself included,
+    # so that five in the square of nine turn a cell on either way.
     for _ in range(iterations):
         new_grid = [[False] * width for _ in range(height)]
         for y in range(1, height - 1):
-            for x in range(1, width - 1):
-                count = _count_neighbors(grid, x, y)
-                if grid[y][x]:
-                    new_grid[y][x] = count >= 4
-                else:
-                    new_grid[y][x] = count >= 5
+            columns = [a + b + c for a, b, c in zip(
+                grid[y - 1], grid[y], grid[y + 1])]
+            new_grid[y][1:-1] = [
+                a + b + c >= 5 for a, b, c in zip(
+                    columns, columns[1:], columns[2:])]
         grid = new_grid
 
     return grid
-
-
-def _count_neighbors(grid: list[list[bool]], x: int, y: int) -> int:
-    """Count ON neighbors in a 3×3 area (excluding center)."""
-    count = 0
-    for dy in range(-1, 2):
-        for dx in range(-1, 2):
-            if dx == 0 and dy == 0:
-                continue
-            ny, nx = y + dy, x + dx
-            if 0 <= ny < len(grid) and 0 <= nx < len(grid[0]):
-                if grid[ny][nx]:
-                    count += 1
-    return count

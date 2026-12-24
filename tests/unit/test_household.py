@@ -329,3 +329,22 @@ def test_what_an_author_put_on_a_shelf_is_what_one_finds():
     room = Room("bookshelf")
     room.level.decor[0].holds = (("rope", ""),)
     assert len(room.bump()) == 1 and room.lying() == ["rope"]
+
+
+def test_practice_can_make_one_level_up():
+    room = Room("training-dummy")
+    player = room.of("Player")
+    player.xp = player.xp_to_next - 1
+    said = room.bump()
+    assert player.level == 2 and len(said) >= 2
+
+
+def test_a_level_saved_before_a_field_existed_still_plays():
+    import pickle
+
+    room = Room("bed")
+    for name in ("told", "spent"):
+        del room.level.__dict__[name]
+    room.level = pickle.loads(pickle.dumps(room.level))
+    assert room.level.told == set() and room.level.spent == set()
+    room.do(MoveAction(room.hero, 0, 1))

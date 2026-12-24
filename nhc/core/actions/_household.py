@@ -13,6 +13,7 @@ from collections.abc import Callable
 from nhc.core.actions._furniture import rummage
 from nhc.core.actions._spot import Outcome, Spot, found, point_out
 from nhc.i18n import t
+from nhc.rules.advancement import check_level_up
 from nhc.utils.rng import d20, get_rng, roll_dice
 
 # What is better cooked, and what each thing brews.
@@ -156,7 +157,8 @@ def train(spot: Spot) -> Outcome:
     xp = LESSON * player.level
     player.xp += xp
     _done(spot, "train")
-    return [t("house.train_done", xp=xp)], False
+    return [t("house.train_done", xp=xp),
+            *check_level_up(spot.world, spot.actor)], False
 
 
 # ── far places ───────────────────────────────────────────────
