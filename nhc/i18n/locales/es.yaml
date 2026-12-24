@@ -1597,6 +1597,35 @@ encounter:
   arena_cleared: "Has despejado el campo. Regresas a la superficie."
 
 
+# ── What one can do outdoors ──
+nature:
+  worth_a_look: "Merece una mirada de cerca: {thing}. (buscar)"
+  pray_blessed: "Te arrodillas y rezas. Un calor te reconforta: tienes la bendición."
+  pray_healed: "Te arrodillas y rezas, y tus males se alivian. (+{hp} PV)"
+  pray_silence: "Te arrodillas y rezas. Solo responde el viento."
+  runes_place: "Descifras los viejos grabados: {direction} está este lugar: {place}. Lo marcas en el mapa."
+  runes_worn: "Hay grabados, pero están demasiado gastados para leerlos."
+  hive_stung: "¡Las abejas salen en tropel y te pican!"
+  hive_smoked: "Haces humo para aturdir a las abejas antes de meter la mano."
+  hive_calm: "Metes la mano despacio y las abejas te dejan hacer."
+  fire_warm: "Te sientas junto al fuego y entras en calor. (+{hp} PV)"
+  fire_lit: "Reavivas la hoguera y descansas a su lado. (+{hp} PV)"
+  fire_no_light: "Ceniza fría. Si tuvieras con qué encenderla, aún ardería."
+  fish_none: "Lanzas el anzuelo. No pica nada."
+  fish_caught: "Un tirón: ¡sacas un pez!"
+  den_awake: "¡Algo despierta dentro y sale!"
+  den_empty: "Metes el brazo hasta donde te atreves. Quien vive aquí ha salido."
+  portal_hum: "El aire dentro del arco zumba y te eriza la piel, pero ahora no lleva a ninguna parte."
+
+direction:
+  n: "al norte"
+  ne: "al noreste"
+  se: "al sureste"
+  s: "al sur"
+  sw: "al suroeste"
+  nw: "al noroeste"
+
+
 leave_site:
   exit: "Sales del lugar."
   exit_town: "Sales del pueblo."
@@ -2037,6 +2066,26 @@ items:
     name: "Carne Seca"
     short: "una tira de carne seca"
     long: "Curada con sal y dura, pero saciante."
+  berries:
+    name: "Bayas"
+    gender: "f"
+    short: "unas bayas silvestres"
+    long: "Frutos del bosque maduros y algo ácidos."
+  honeycomb:
+    name: "Panal"
+    gender: "m"
+    short: "un panal que gotea"
+    long: "Miel silvestre, aún en la cera. Bien vale algún picotazo."
+  fish:
+    name: "Pescado"
+    gender: "m"
+    short: "un pescado fresco"
+    long: "Hace un momento aún nadaba."
+  healing_herbs:
+    name: "Hierbas Curativas"
+    gender: "f"
+    short: "un manojo de hierbas curativas"
+    long: "Milenrama y llantén. Masticadas y puestas en la herida, la cierran."
   apple:
     name: "Manzana"
     short: "una manzana fresca"

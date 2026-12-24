@@ -229,6 +229,8 @@ class MoveAction(Action):
         # Announce items on ground (player only)
         if world.has_component(self.actor, "Player"):
             events += _announce_ground_items(world, nx, ny, self.actor)
+            from nhc.core.actions._nature import worth_a_look
+            events += worth_a_look(world, level, self.actor)
 
         # Player retreat cue: if the step strictly increased the
         # minimum distance to any visible hostile, narrate that
@@ -547,7 +549,8 @@ class BumpAction(Action):
             if not (level.interior_edges and edge_blocks_movement(
                     level, (pos.x, pos.y), (nx, ny))):
                 from nhc.core.actions._furniture import FurnitureAction
-                return FurnitureAction(actor=self.actor, x=nx, y=ny)
+                return FurnitureAction(actor=self.actor, x=nx, y=ny,
+                                       hex_world=self.hex_world)
 
         # Otherwise: move (handles doors internally)
         return MoveAction(actor=self.actor, dx=self.dx, dy=self.dy,

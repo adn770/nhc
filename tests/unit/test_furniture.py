@@ -7,7 +7,7 @@ import random
 
 import pytest
 
-from nhc.core.actions import BumpAction
+from nhc.core.actions import BumpAction, SearchAction
 from nhc.core.actions._furniture import FINDS
 from nhc.core.actions._interaction import describe_tile
 from nhc.core.ecs import World
@@ -189,13 +189,14 @@ def test_an_empty_drawer_says_so(monkeypatch):
     assert "Nothing of use" in _bump(world, level, hero, 1, 0)[1][0]
 
 
-def test_every_use_has_something_to_find():
-    uses = {t.use for t in THINGS.values()} - {"", "drink"}
-    assert uses == set(FINDS)
-    for use in uses:
-        for item, *_ in FINDS[use]:
-            assert EntityRegistry.get_item(item)
-    assert all(t.solid for t in THINGS.values() if t.use)
+def test_what_one_cannot_bump_into_is_reached_by_searching():
+    """(``test_nature.py`` has the rest.)"""
+    level = _room()
+    level.decor = [Decor("sack", 3, 3, holds=(("rope", ""),))]
+    world, hero = _play(level, 2, 3)
+    events = asyncio.run(SearchAction(hero).execute(world, level))
+    assert any("rope" in e.text for e in events
+               if isinstance(e, MessageEvent))
 
 
 def test_a_well_is_drunk_from_once():

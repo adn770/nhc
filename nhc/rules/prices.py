@@ -240,6 +240,10 @@ ITEM_PRICES: dict[str, int] = {
     "apple":               1,
     "dried_meat":          3,
     "mushroom":            1,
+    "berries":             1,
+    "honeycomb":           3,
+    "fish":                2,
+    "healing_herbs":       8,
     "healing_bandage":     25,
     # --- Gold (not sold in shops, but needed for completeness) ---
     "gold":                1,

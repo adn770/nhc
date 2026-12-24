@@ -1523,6 +1523,35 @@ encounter:
   arena_cleared: "You've cleared the field. You head back to the overland."
 
 
+# ── What one can do outdoors ──
+nature:
+  worth_a_look: "Worth a closer look: {thing}. (search)"
+  pray_blessed: "You kneel and pray. A warmth settles on you: you are blessed."
+  pray_healed: "You kneel and pray, and your pains ease. (+{hp} HP)"
+  pray_silence: "You kneel and pray. Only the wind answers."
+  runes_place: "You make out the old carvings: to the {direction} there is a {place}. You mark it on your map."
+  runes_worn: "There are carvings here, too worn to be read."
+  hive_stung: "The bees pour out and sting you!"
+  hive_smoked: "You smoke the bees out before you put your hand in."
+  hive_calm: "You reach in slowly, and the bees let you."
+  fire_warm: "You sit by the fire and warm up. (+{hp} HP)"
+  fire_lit: "You get the old fire going and rest beside it. (+{hp} HP)"
+  fire_no_light: "Cold ashes. With something to light it, it would still burn."
+  fish_none: "You cast your line. Nothing bites."
+  fish_caught: "A tug on the line: you pull out a fish!"
+  den_awake: "Something wakes inside and comes out!"
+  den_empty: "You reach in as far as you dare. Whatever lives here is out."
+  portal_hum: "The air in the arch hums and prickles your skin, but it leads nowhere now."
+
+direction:
+  n: "north"
+  ne: "northeast"
+  se: "southeast"
+  s: "south"
+  sw: "southwest"
+  nw: "northwest"
+
+
 leave_site:
   exit: "You leave the site."
   exit_town: "You leave the town."
@@ -1962,6 +1991,22 @@ items:
     name: "Dried Meat"
     short: "a strip of dried meat"
     long: "Salt-cured and tough, but filling."
+  berries:
+    name: "Berries"
+    short: "a handful of berries"
+    long: "Wild berries, ripe and a little sour."
+  honeycomb:
+    name: "Honeycomb"
+    short: "a dripping honeycomb"
+    long: "Wild honey, still in the wax. Worth a sting or two."
+  fish:
+    name: "Fish"
+    short: "a fresh fish"
+    long: "It was swimming a moment ago."
+  healing_herbs:
+    name: "Healing Herbs"
+    short: "a bunch of healing herbs"
+    long: "Yarrow and plantain. Chewed and laid on a wound, they close it."
   apple:
     name: "Apple"
     short: "a fresh apple"

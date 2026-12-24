@@ -389,7 +389,7 @@ def find_dig_action(
         tool = game.world.get_component(equip.weapon, "DiggingTool")
         on_floor = (
             tile_here is not None
-            and tile_here.terrain == Terrain.FLOOR
+            and tile_here.terrain in (Terrain.FLOOR, Terrain.GRASS)
         )
         if on_floor and tool is not None and tool.can_dig_floor:
             return DigFloorAction(actor=game.player_id)

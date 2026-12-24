@@ -663,6 +663,17 @@ def landing(c: Country) -> None:
     c.put("basket", x - 1, y + 1)
 
 
+def brambles(c: Country) -> None:
+    """Bushes with berries on them."""
+    at = c.spot(1)
+    if at is None:
+        return
+    for near in sorted(c.blob(at, 2.6)):
+        if c.rng.random() < 0.55:
+            c.put("bush", *near, jitter=0.2, size=1.3, holds=(
+                (("berries", ""),) if c.rng.random() < 0.4 else ()))
+
+
 mushrooms = patch_of("mushroom", 8)
 herbs = patch_of("flowers", 9)
 
@@ -683,11 +694,11 @@ LANDFORMS_OF: dict[Biome, tuple[Callable[[Country], None], ...]] = {
 }
 
 FINDS_OF: dict[Biome, tuple[Callable[[Country], None], ...]] = {
-    Biome.GREENLANDS: (cold_camp, wild_bees, herbs, lone_grave, broken_cart,
+    Biome.GREENLANDS: (brambles, cold_camp, wild_bees, herbs, lone_grave, broken_cart,
                        sheepfold, old_stones),
-    Biome.FOREST: (cold_camp, wild_bees, mushrooms, herbs, woodcutters,
+    Biome.FOREST: (brambles, cold_camp, wild_bees, mushrooms, herbs, woodcutters,
                    old_stones, pit_trap, lost_traveller, fallen_shrine),
-    Biome.HILLS: (sheepfold, cold_camp, old_stones, lone_grave, herbs,
+    Biome.HILLS: (brambles, sheepfold, cold_camp, old_stones, lone_grave, herbs,
                   lost_traveller, big_nest),
     Biome.MOUNTAIN: (big_nest, lost_traveller, old_stones, cold_camp,
                      fallen_shrine),

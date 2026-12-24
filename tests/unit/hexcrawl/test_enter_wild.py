@@ -110,3 +110,16 @@ def test_coming_back_finds_the_same_place(game):
     game._exit_to_overland_sync()
     _enter(game, macro, sub)
     assert game.level is first
+
+
+def test_what_was_searched_or_dug_stays_so(game):
+    """A site that is built again gives nothing twice."""
+    macro, (sub, _) = _bare(game)
+    _enter(game, macro, sub)
+    level = game.level
+    level.tile_at(2, 2).buried = ["rope"]
+    game._apply_site_mutations_to_level(level, {
+        "searched": [[4, 4]], "terrain": {"2,2": "unearthed"}})
+    assert (4, 4) in level.spent
+    assert level.tile_at(2, 2).buried == []
+    assert level.tile_at(2, 2).terrain is Terrain.GRASS

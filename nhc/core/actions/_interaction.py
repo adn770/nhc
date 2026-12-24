@@ -405,7 +405,7 @@ class DigFloorAction(Action):
         if not pos:
             return False
         tile = level.tile_at(pos.x, pos.y)
-        if not tile or tile.terrain != Terrain.FLOOR:
+        if not tile or tile.terrain not in (Terrain.FLOOR, Terrain.GRASS):
             return False
         # Require a DiggingTool equipped as weapon that is capable of
         # digging downward.  Picks and mattocks are wall tools; only
@@ -427,7 +427,9 @@ class DigFloorAction(Action):
         str_bonus = max(0, stats.strength) if stats else 0
 
         # Determine if a hole opens
-        if tile.dug_floor:
+        if level.metadata.prerevealed:
+            hole = False    # there is only more earth under a field
+        elif tile.dug_floor:
             # Second dig on same tile → guaranteed fall
             hole = True
         else:
@@ -436,6 +438,7 @@ class DigFloorAction(Action):
             hole = roll <= 1 + str_bonus
 
         buried_ids = list(tile.buried)
+        events.append(TerrainChanged(x=pos.x, y=pos.y, kind="unearthed"))
         tile.buried = []
         tile.dug_floor = True
 
@@ -732,7 +735,13 @@ class SearchAction(Action):
     """Search adjacent tiles for hidden traps, secret doors, and buried items.
 
     Uses a WIS check: d20 + WIS bonus vs DC of each hidden feature.
+    With nothing hidden there, it works the nearest thing that can be:
+    picks mushrooms, robs a hive, prays at a shrine (``_nature.py``).
     """
+
+    def __init__(self, actor: int, hex_world: object = None) -> None:
+        super().__init__(actor)
+        self.hex_world = hex_world
 
     async def validate(self, world: "World", level: "Level") -> bool:
         return True
@@ -803,6 +812,15 @@ class SearchAction(Action):
                                 ),
                             ))
                             found += 1
+
+        if found == 0 and world.has_component(self.actor, "Player"):
+            from nhc.core.actions import _nature as nature
+            spot = nature.within_reach(
+                world, level, self.actor, self.hex_world)
+            did = (nature.work(spot) if spot is not None
+                   else nature.fish(world, level, self.actor))
+            if did:
+                return events + did
 
         if found == 0:
             events.append(MessageEvent(

@@ -1666,6 +1666,35 @@ encounter:
   arena_cleared: "Has netejat el camp. Tornes a la superfície."
 
 
+# ── What one can do outdoors ──
+nature:
+  worth_a_look: "Val la pena mirar-s'ho de prop: {thing}. (busca)"
+  pray_blessed: "T'agenolles i pregues. Una escalfor et reconforta: tens la benedicció."
+  pray_healed: "T'agenolles i pregues, i els mals s'alleugen. (+{hp} PV)"
+  pray_silence: "T'agenolles i pregues. Només et respon el vent."
+  runes_place: "Desxifres els vells gravats: {direction} hi ha aquest lloc: {place}. El marques al mapa."
+  runes_worn: "Hi ha gravats, però són massa gastats per llegir-los."
+  hive_stung: "Les abelles surten a eixams i et piquen!"
+  hive_smoked: "Fas fum per atordir les abelles abans de ficar-hi la mà."
+  hive_calm: "Hi fiques la mà a poc a poc i les abelles et deixen fer."
+  fire_warm: "T'asseus vora el foc i t'escalfes. (+{hp} PV)"
+  fire_lit: "Revifes la foguera i hi descanses a la vora. (+{hp} PV)"
+  fire_no_light: "Cendra freda. Si tinguessis amb què encendre-la, encara cremaria."
+  fish_none: "Llances l'ham. No pica res."
+  fish_caught: "Una estrebada: treus un peix!"
+  den_awake: "Alguna cosa es desperta a dins i surt!"
+  den_empty: "Hi fiques el braç fins on goses. Qui hi viu, ara és fora."
+  portal_hum: "L'aire de dins l'arc brunz i et pessigolleja la pell, però ara no duu enlloc."
+
+direction:
+  n: "al nord"
+  ne: "al nord-est"
+  se: "al sud-est"
+  s: "al sud"
+  sw: "al sud-oest"
+  nw: "al nord-oest"
+
+
 leave_site:
   exit: "Surts del lloc."
   exit_town: "Surts del poble."
@@ -2181,6 +2210,26 @@ items:
     gender: "f"
     short: "una tira de carn seca"
     long: "Curada amb sal i dura, però saciant."
+  berries:
+    name: "Baies"
+    gender: "f"
+    short: "unes baies silvestres"
+    long: "Fruits del bosc madurs i una mica àcids."
+  honeycomb:
+    name: "Bresca"
+    gender: "f"
+    short: "una bresca que regalima"
+    long: "Mel boscana, encara dins la cera. Bé val alguna picada."
+  fish:
+    name: "Peix"
+    gender: "m"
+    short: "un peix fresc"
+    long: "Fa un moment encara nedava."
+  healing_herbs:
+    name: "Herbes Remeieres"
+    gender: "f"
+    short: "un pom d'herbes remeieres"
+    long: "Milfulles i plantatge. Mastegades i posades a la ferida, la tanquen."
   apple:
     name: "Poma"
     gender: "f"

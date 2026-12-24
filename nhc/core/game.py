@@ -1596,6 +1596,7 @@ class Game:
         for decor in level.decor if searched else ():
             if (decor.x, decor.y) in searched:
                 decor.used = True
+        level.spent |= searched
 
         doors = mutations.get("doors") or {}
         for coord_str, state in doors.items():
@@ -1614,7 +1615,7 @@ class Game:
 
         terrain = mutations.get("terrain") or {}
         for coord_str, kind in terrain.items():
-            if kind != "dug":
+            if kind not in ("dug", "unearthed"):
                 continue
             try:
                 x_str, y_str = coord_str.split(",", 1)
@@ -1623,6 +1624,9 @@ class Game:
                 continue
             tile = level.tile_at(x, y)
             if tile is None:
+                continue
+            if kind == "unearthed":
+                tile.buried, tile.dug_floor = [], True
                 continue
             tile.terrain = Terrain.FLOOR
             tile.feature = None
@@ -4529,7 +4533,8 @@ class Game:
             return game_input.find_close_door_action(self)
 
         if intent == "search":
-            return SearchAction(actor=self.player_id)
+            return SearchAction(actor=self.player_id,
+                                hex_world=self.hex_world)
 
         if intent == "dig":
             return game_input.find_dig_action(self, data)
