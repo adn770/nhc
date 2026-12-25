@@ -8,6 +8,7 @@ noted at the top of the file.
 
 from __future__ import annotations
 
+import re
 import string
 from collections import Counter
 
@@ -162,6 +163,7 @@ def _things(level: Level, notes: list[str],
         while letters.get(key) in near and key in letters:
             key += " "              # a letter of its own, not to merge
         if key not in letters and len(letters) == len(_LETTERS):
+            notes.append(f"a {decor.thing} was left out: no letter left")
             continue
         letter = letters.setdefault(key, _LETTERS[len(letters) % len(_LETTERS)])
         marks.update(dict.fromkeys(cells, letter))
@@ -177,11 +179,26 @@ def _things(level: Level, notes: list[str],
         if what == f"{{thing: {decor.thing}}}":
             what = decor.thing
         if what not in letters:
-            if len(letters) == len(_LETTERS):
-                continue
-            letters[what] = _LETTERS[len(letters)]
+            if len(letters) < len(_LETTERS):
+                letters[what] = _LETTERS[len(letters)]
+            else:
+                # The same thing, though it faces another way.
+                alike = re.compile(rf"({{thing: )?{decor.thing}(?![\w-])")
+                what = next((w for w in letters if alike.match(w)
+                             and "join" not in w), "")
+        # Two things on a square: the second goes beside it.
+        at = next((
+            (decor.x + dx, decor.y + dy)
+            for dx, dy in ((0, 0), *SIDES.values())
+            if (decor.x + dx, decor.y + dy) not in marks
+            and (dx == dy == 0 or _bare(level, decor.x + dx, decor.y + dy))),
+            None)
+        if not what or at is None:
+            notes.append(f"a {decor.thing} was left out: "
+                         + ("no square for it" if what else "no letter left"))
+            continue
         moved += bool(decor.dx or decor.dy)
-        marks.setdefault((decor.x, decor.y), letters[what])
+        marks[at] = letters[what]
     if moved:
         notes.append(f"{moved} things stood between two squares and now "
                      "stand on one")

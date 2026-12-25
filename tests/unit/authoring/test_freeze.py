@@ -74,6 +74,27 @@ def test_who_lives_there_is_kept():
         d.thing for d in rolled.decor}
 
 
+def test_what_is_left_out_is_said():
+    for seed in range(1, 10):
+        rolled = _roll("dungeon", seed)
+        text = freeze(rolled, "r")
+        again = compile_level(parse_place(text)).level
+        lost = {d.thing for d in rolled.decor} - {d.thing for d in again.decor}
+        for thing in lost:
+            assert f"a {thing} " in text, (seed, thing)
+
+
+def test_two_things_on_a_square_are_both_kept():
+    rolled = _roll("dungeon", 2)
+    (x, y), _ = Counter(
+        (d.x, d.y) for d in rolled.decor
+        if d.long == d.deep == 1).most_common(1)[0]
+    both = {d.thing for d in rolled.decor if (d.x, d.y) == (x, y)}
+    assert len(both) == 2
+    again = compile_level(parse_place(freeze(rolled, "r"))).level
+    assert both <= {d.thing for d in again.decor}
+
+
 def test_freezing_from_the_command_line(tmp_path, capsys):
     out = tmp_path / "crypt.yaml"
     assert main(["freeze", "crypt", "--seed", "9", "-o", str(out)]) == 0
