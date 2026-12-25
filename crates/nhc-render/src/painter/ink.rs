@@ -6,6 +6,10 @@
 //! or to a light grey, along a curve that keeps dark things dark.
 //! Greens are lightened first: a lawn printed at its own lightness
 //! would be a grey slab.
+//!
+//! [`InkPainter::soft`] does the same for what stands on a map in water
+//! colours: fills turn pale and lines turn to brown ink, so that trees,
+//! things and roofs belong with the washes they stand on.
 
 use super::{
     Color, FillRule, Paint, Painter, PainterFilter, PathOps, Rect,
@@ -15,14 +19,23 @@ use super::{
 pub struct InkPainter<'a> {
     inner: &'a mut dyn Painter,
     broad: bool,
+    soft: bool,
 }
 
 impl<'a> InkPainter<'a> {
     pub fn new(inner: &'a mut dyn Painter) -> Self {
-        Self { inner, broad: false }
+        Self { inner, broad: false, soft: false }
+    }
+
+    /// In water colours, and not in ink.
+    pub fn soft(inner: &'a mut dyn Painter) -> Self {
+        Self { inner, broad: false, soft: true }
     }
 
     fn fill(&self, c: Color) -> Color {
+        if self.soft {
+            return soft_fill(c);
+        }
         if self.broad {
             return grey(0.50 + lightness(c) * 1.05, c.a);
         }
@@ -30,6 +43,9 @@ impl<'a> InkPainter<'a> {
     }
 
     fn line(&self, c: Color) -> Color {
+        if self.soft {
+            return soft_stroke(c);
+        }
         if self.broad { grey(0.30 + lightness(c) * 0.4, c.a) }
         else { ink_stroke(c) }
     }
@@ -43,6 +59,42 @@ fn lightness(c: Color) -> f32 {
 fn grey(v: f32, a: f32) -> Color {
     let v = (v.clamp(0.0, 1.0) * 255.0).round() as u8;
     Color { r: v, g: v, b: v, a }
+}
+
+/// Raise the lightness of a colour, most in the middle: what is black or
+/// white stays so. Strong colours lose some of their strength.
+fn raised(c: Color, by: f32) -> Color {
+    let (h, s, l) = super::rgb_to_hsl(c.r, c.g, c.b);
+    // Stone would turn to chalk.
+    let by = by * (0.45 + 2.2 * s).min(1.0);
+    let l = l + by * l * (1.0 - l);
+    let s = if s > 0.4 { 0.4 + (s - 0.4) * 0.6 } else { s };
+    let h = h * 360.0;
+    let (h, s) = match h {
+        // Leaves turn to the yellow greens of the meadows,
+        _ if (75.0..165.0).contains(&h) => (75.0 + (h - 75.0) * 0.35, s * 1.05),
+        // and wood to ochre, away from pink.
+        _ if (15.0..38.0).contains(&h) => (h + (38.0 - h) * 0.45, s),
+        _ => (h, s),
+    };
+    let h = h / 360.0;
+    let (r, g, b) = super::hsl_to_rgb(h, s, l);
+    Color { r, g, b, a: c.a }
+}
+
+/// Fill colour → a wash of it.
+pub(crate) fn soft_fill(c: Color) -> Color {
+    raised(c, 0.75)
+}
+
+/// Stroke colour → the brown ink of the maps, with a little of its own.
+pub(crate) fn soft_stroke(c: Color) -> Color {
+    const INK: (f32, f32, f32) = (46.0, 38.0, 32.0);
+    let c = raised(c, 0.25);
+    // The darker it is, the more it is ink.
+    let own = (lightness(c) * 1.6).clamp(0.0, 1.0);
+    let to = |c: u8, ink: f32| (ink + (f32::from(c) - ink) * own).round() as u8;
+    Color { r: to(c.r, INK.0), g: to(c.g, INK.1), b: to(c.b, INK.2), a: c.a }
 }
 
 /// Fill colour → paper, light grey, or ink.
@@ -147,19 +199,20 @@ impl Painter for InkPainter<'_> {
         anchor_y: f32,
         builder: &mut dyn FnMut(&mut dyn Painter),
     ) {
-        let broad = self.broad;
+        let (broad, soft) = (self.broad, self.soft);
         self.inner.stamp_cached_sprite(
             key, bbox, anchor_x, anchor_y,
             &mut |p| {
                 let mut ink = InkPainter::new(p);
                 ink.broad = broad;
+                ink.soft = soft;
                 builder(&mut ink);
             },
         );
     }
     fn set_broad(&mut self, broad: bool) -> bool {
         self.broad = broad;
-        true
+        !self.soft
     }
     fn push_filter(&mut self, filter: PainterFilter) {
         self.inner.push_filter(filter);
@@ -196,6 +249,19 @@ mod tests {
         assert!(ink.fill(shade).r < 20);
         ink.set_broad(true);
         assert!(ink.fill(shade).r > 0x90);
+    }
+
+    #[test]
+    fn soft_tones_are_pale_but_keep_black_white_and_hue() {
+        let leaf = rgb(0x6B, 0x8A, 0x56);
+        let soft = soft_fill(leaf);
+        assert!(lightness(soft) > lightness(leaf) + 0.12);
+        assert!(soft.g > soft.r && soft.r > soft.b, "still green: {soft:?}");
+        assert!(soft_fill(rgb(0, 0, 0)).r < 6 && soft_fill(rgb(255, 255, 255)).r > 250);
+        let line = soft_stroke(rgb(0, 0, 0));
+        assert!(line.r > line.b && line.r < 0x40, "brown ink: {line:?}");
+        let mut mock = crate::painter::test_util::MockPainter::default();
+        assert!(!InkPainter::soft(&mut mock).set_broad(true), "it is no print");
     }
 
     #[test]

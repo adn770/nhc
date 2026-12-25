@@ -26,14 +26,19 @@ hexes with a letter.
 - **Washes** (`land.rs`, `LANDS`): a colour to each biome, spread to
   the sides of the hex. A side wanders, and is the same line for both
   its hexes, so that lands meet with no gap.
-- **Ground** (`texture.rs`, `TEXTURES`): fine marks over the wash, tone
-  upon tone: grass, sand ripples, dried mud, contours, still water. They
+- **Ground** (`texture.rs`, `TEXTURES`, drawn by `painter/ground.rs`,
+  which the site maps use too): fine marks over the wash, tone upon tone: grass, sand ripples, dried mud, contours, still water. They
   go by the whole map, so they run on from hex to hex of one land, and
   they come and go. Each kind is one path to a land, however large the
   map is.
 - **Coasts** follow those sides, joined and smoothed. A way crosses a
   side at its middle point, so a river meets the sea at the shore.
   Lines run beside a coast in the water, paler towards the land.
+  The pen lifts now and then, so no coast or bank is one even line.
+- **Waves** (`painter/water.rs`) are worked out, not picked from a list:
+  curling breakers, crests, scales, short strokes, swell and whirls,
+  each a little different. They keep off the land. The rivers and pools
+  of the site maps have the same.
 - **Ways** are joined from hex to hex into one curve. The overland map
   keeps one bend to the hex; the flower keeps them all.
 - **Rivers** (`rivers.rs`) are shapes with two banks. They rise thin,

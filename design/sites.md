@@ -332,6 +332,24 @@ are plain in a contact sheet and in no test. `scripts/site_sheet.py` does it:
 .venv/bin/python scripts/site_sheet.py landmarks --seeds 2
 ```
 
+## Colours of the maps
+
+Site maps are painted like the hex maps, so that a place looks a part of
+its land:
+
+- A **ground** (`families/earth.rs`, `WASHES`) is a wash with blots of
+  water colour, the marks of its land (`painter/ground.rs`) and a darker
+  edge where the paint dried.
+- **Open water** (`families/liquid.rs`) has shallows, broken banks and
+  the waves of `painter/water.rs`.
+- **Everything that stands on them** goes through `InkPainter::soft`
+  (`painter/ink.rs`): lighter, less vivid, with brown ink. Colours in
+  `props.rs` and the roofs stay as they are written; the tones are set
+  in that one place.
+
+Maps printed in ink have none of this: grounds keep their plain texture
+on paper.
+
 ## Open country
 
 Every sub-hex can be walked. One with nothing on it is a `wild` site (`nhc/sites/wild.py`): no walls

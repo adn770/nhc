@@ -21,11 +21,13 @@
 
 pub mod canvas;
 pub mod families;
+pub mod ground;
 pub mod ink;
 pub mod material;
 pub mod raster_ctx;
 pub mod skia;
 pub mod svg;
+pub mod water;
 
 #[cfg(test)]
 pub(crate) mod test_util;

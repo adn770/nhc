@@ -494,3 +494,22 @@ fn barrows_stand_all_about_a_field_of_them() {
     assert!(map.signs_of((0, 0)).iter().any(|(s, n)| *s == Sign::Mound && *n > 3));
     assert!(map.signs_of((1, 0)).iter().all(|(s, _)| *s != Sign::Mound));
 }
+
+#[test]
+fn the_banks_of_a_river_stop_where_another_runs_in() {
+    let s = sheet(&format!(
+        "{LONG}way river 0 1 0 - 2>3\nhex 1 0 hills\n\
+         way river 1 0 - 4 0>1\nway river 0 1 1 - 1>2\n\
+         way river 0 0 1 - 1>2"
+    ));
+    let map = Map::new(&s);
+    let rivers = map.rivers();
+    let banks = map.bank_lines(&rivers);
+    assert!(!banks.is_empty());
+    for p in banks.iter().flatten() {
+        for r in &rivers {
+            let deep = r.line.iter().zip(&r.wide).any(|(q, w)| far(*q, *p) < w * 0.4);
+            assert!(!deep, "a bank in the water at {p:?}");
+        }
+    }
+}

@@ -16,8 +16,9 @@ use tiny_skia::{Color, Pixmap, Transform};
 
 use crate::ir::{
     floor_ir_buffer_has_identifier, root_as_floor_ir, FloorIR, Material,
-    MaterialFamily, Op, Region,
+    MaterialFamily, Op, OpEntry, Region,
 };
+use crate::painter::ink::InkPainter;
 use crate::painter::material::{Family, Material as PodMaterial};
 use crate::painter::{Painter, SkiaPainter};
 
@@ -222,6 +223,7 @@ pub(crate) fn dispatch_ops(
         Some(o) => o,
         None => return,
     };
+    let ink = painter.set_broad(false);
     for entry in ops.iter() {
         let op_type = entry.op_type();
         if let Some(filter) = layer_filter {
@@ -234,6 +236,14 @@ pub(crate) fn dispatch_ops(
                 continue;
             }
         }
+        // What stands on the washes of a map is toned to go with them.
+        let mut soft;
+        let painter: &mut dyn Painter = if ink || !toned(&entry) {
+            &mut *painter
+        } else {
+            soft = InkPainter::soft(&mut *painter);
+            &mut soft
+        };
         match op_type {
             Op::PaintOp => {
                 if let Some(op) = entry.op_as_paint_op() {
@@ -284,6 +294,21 @@ pub(crate) fn dispatch_ops(
     }
 }
 
+/// Whether an op is drawn in softer tones than its own: all but the
+/// grounds and the waters, which have theirs, and the shadows.
+fn toned(entry: &OpEntry<'_>) -> bool {
+    match entry.op_type() {
+        Op::ShadowOp | Op::HatchOp => false,
+        Op::PaintOp => entry
+            .op_as_paint_op()
+            .and_then(|op| op.material())
+            .is_some_and(|m| {
+                !matches!(m.family(), MaterialFamily::Earth | MaterialFamily::Liquid)
+            }),
+        _ => true,
+    }
+}
+
 /// The paper: parchment in the game, white for ink.
 pub(crate) fn background(options: RenderOptions) -> (u8, u8, u8) {
     if options.ink { (0xFF, 0xFF, 0xFF) } else { (BG_R, BG_G, BG_B) }
@@ -299,7 +324,7 @@ pub(crate) fn render_ops(
     painter: &mut dyn Painter,
 ) {
     if options.ink {
-        let mut ink = crate::painter::ink::InkPainter::new(painter);
+        let mut ink = InkPainter::new(painter);
         dispatch_ops(fir, layer_filter, skip_filter, &mut ink);
         draw_extras(fir, layer_filter, options, &mut ink);
     } else {

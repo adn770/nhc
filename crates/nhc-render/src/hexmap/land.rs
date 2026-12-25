@@ -2,39 +2,17 @@
 //! stand on it. A sign is drawn about its foot, for hexes of 40 units
 //! from the centre to a corner, and made `k` times as large.
 
+use crate::painter::water;
 use crate::painter::{
     Color, FillRule, LineCap, LineJoin, Paint, Painter, PathOps, Stroke, Vec2,
 };
-use crate::rng::SplitMix64;
+pub use crate::painter::ground::Dice;
 
 use super::looks::{self, Look, Part};
 use super::marks;
 
 pub const INK: Color = Color::rgb(0x2e, 0x26, 0x20);
 pub const FAINT: Color = Color::rgb(0x7a, 0x6d, 0x5e);
-
-/// Chance, the same for the same seed on every machine.
-pub struct Dice(SplitMix64);
-
-impl Dice {
-    pub fn new(seed: u64, about: &[i32]) -> Dice {
-        let mut state = seed;
-        for &a in about {
-            let mixed = state ^ (a as i64 as u64).wrapping_mul(0x9e37_79b9);
-            state = SplitMix64::from_seed(mixed).next_u64();
-        }
-        Dice(SplitMix64::from_seed(state))
-    }
-
-    /// From 0 to 1.
-    pub fn unit(&mut self) -> f32 {
-        (self.0.next_u64() >> 40) as f32 / (1u64 << 24) as f32
-    }
-
-    pub fn between(&mut self, a: f32, b: f32) -> f32 {
-        a + (b - a) * self.unit()
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sign {
@@ -201,11 +179,15 @@ impl Pen<'_> {
                 self.ink(&p, 0.5, FAINT);
             }
             Wave => {
+                let pick = if dice.unit() < 0.4 { usual } else { dice.unit() };
+                let k = dice.between(0.9, 1.3);
                 let mut p = PathOps::new();
-                p.move_to(self.at((-7., 0.)));
-                p.quad_to(self.at((-3.5, -3.)), self.at((0., 0.)));
-                p.quad_to(self.at((3.5, 3.)), self.at((7., 0.)));
-                self.ink(&p, 0.7, Color::rgb(0x4f, 0x7f, 0x95));
+                for line in water::wave(water::kind(pick), dice) {
+                    let line: Vec<Vec2> =
+                        line.iter().map(|q| self.at((q.x * k, q.y * k))).collect();
+                    water::trace(&mut p, &line);
+                }
+                self.ink(&p, 0.75, water::WAVE);
             }
             Dots => {
                 for _ in 0..4 {

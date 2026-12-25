@@ -17,6 +17,8 @@ pub mod texture;
 use std::collections::BTreeMap;
 
 use crate::painter::canvas::{Canvas2DCtx, CanvasPainter};
+use crate::painter::ground::{self, blots};
+use crate::painter::water::{self, Hand, Near};
 use crate::painter::{
     Color, FillRule, Paint, Painter, PathOps, Rect, SkiaPainter, Transform, Vec2,
 };
@@ -155,6 +157,12 @@ fn dashes(line: &[Vec2], on: f32, off: f32) -> PathOps {
     }
     path
 }
+
+/// How far out the lines along a coast are, and how pale the water is
+/// within them.
+const SHORE: &[(f32, f32)] = &[(35.0, 0.12), (23.0, 0.28), (12.5, 0.48)];
+/// A coast breaks off now and then, but never for long.
+const COAST: Hand = Hand { on: (10.0, 46.0), off: (1.5, 4.5), gaps: 0.45 };
 
 /// Where land is tilled near these, and how many fields they have.
 const TILLERS: &[(&str, usize)] = &[
@@ -389,9 +397,12 @@ impl<'a> Map<'a> {
             );
         }
         let k = self.signs;
-        for shore in &coasts {
-            p.stroke_path(&traced(shore), &Paint::solid(INK), &stroke(1.7 * k));
+        let mut lines = [PathOps::new(), PathOps::new()];
+        for (n, shore) in coasts.iter().enumerate() {
+            let mut dice = Dice::new(sheet.seed, &[15, n as i32]);
+            water::broken(&mut lines, shore, &COAST, k, &mut dice);
         }
+        water::ink(p, &lines, INK, (1.1 * k, 1.8 * k));
         let (rivers, roads) = (self.rivers(), self.ways(false));
         self.draw_rivers(p, &rivers);
         let rivers: Vec<Line> = rivers.into_iter().map(|r| r.line).collect();
@@ -527,19 +538,33 @@ impl<'a> Map<'a> {
     }
 
     /// The colours of the land, and the coasts between them.
+    /// The sides between water and land, joined.
+    fn coasts(&self) -> Vec<Line> {
+        let mut coasts = Vec::new();
+        for &at in self.sheet.hexes.keys() {
+            for side in 0..3 {
+                let next = (at.0 + SIDES[side].0, at.1 + SIDES[side].1);
+                if let (Some(a), Some(b)) = (self.water(at), self.water(next)) {
+                    if a != b {
+                        coasts.push(self.side(at, side));
+                    }
+                }
+            }
+        }
+        let step = self.sheet.size * 0.06;
+        joined(coasts).iter().map(|l| smooth(l, step)).collect()
+    }
+
     fn washes(&self, p: &mut dyn Painter) -> Vec<Line> {
         let sheet = self.sheet;
         let k = sheet.size / 40.0;
-        let mut coasts = Vec::new();
         let mut borders = Vec::new();
         for (&at, _) in &sheet.hexes {
             for side in 0..3 {
                 let next = (at.0 + SIDES[side].0, at.1 + SIDES[side].1);
                 match (self.land(at), self.land(next)) {
                     (Some(a), Some(b)) if a.id != b.id => {
-                        if a.id == "water" || b.id == "water" {
-                            coasts.push(self.side(at, side));
-                        } else {
+                        if a.id != "water" && b.id != "water" {
                             borders.push(self.side(at, side));
                         }
                     }
@@ -547,9 +572,7 @@ impl<'a> Map<'a> {
                 }
             }
         }
-        let step = sheet.size * 0.06;
-        let coasts: Vec<Line> =
-            joined(coasts).iter().map(|l| smooth(l, step)).collect();
+        let coasts = self.coasts();
         for water in [true, false] {
             for &at in sheet.hexes.keys() {
                 if self.water(at) != Some(water) {
@@ -571,7 +594,8 @@ impl<'a> Map<'a> {
                 }
                 if !coasts.is_empty() {
                     p.push_clip(&sea, FillRule::Winding);
-                    texture::shores(p, &coasts, by_id("water").wash, k);
+                    water::shallows(
+                        p, &coasts, Some(by_id("water").wash), SHORE, k, sheet.seed);
                     p.pop_clip();
                 }
             }
@@ -580,17 +604,7 @@ impl<'a> Map<'a> {
         for &at in sheet.hexes.keys() {
             let c = self.centre(at);
             let mut dice = Dice::new(sheet.seed, &[4, at.0, at.1]);
-            for tone in [Color::rgb(0xff, 0xff, 0xff), Color::rgb(0x60, 0x50, 0x30)] {
-                let r = sheet.size * dice.between(0.6, 0.9);
-                let x = c.x + sheet.size * dice.between(-0.4, 0.4);
-                let y = c.y + sheet.size * dice.between(-0.4, 0.4);
-                // One over another, so that no edge shows.
-                for n in 1..=6 {
-                    let r = r * n as f32 / 6.0;
-                    let paint = Paint::solid(tone.with_alpha(0.013));
-                    p.fill_ellipse(x, y, r * 1.2, r, &paint);
-                }
-            }
+            blots(p, c, sheet.size, &mut dice);
         }
         for border in joined(borders) {
             let path = traced(&border);
@@ -640,6 +654,10 @@ impl<'a> Map<'a> {
                 clear.entry(at).or_default().push((field.at, 9.0 * k));
             }
         }
+        let coasts = Near::new(
+            self.coasts().iter().flat_map(|l| water::even(l, 3.0 * k)),
+            14.0 * k,
+        );
         let mut standing: Vec<(Vec2, Sign, &Land, f32, i32)> = Vec::new();
         for &at in self.sheet.hexes.keys() {
             let land = self.land(at).unwrap();
@@ -692,7 +710,10 @@ impl<'a> Map<'a> {
                 let tall =
                     matches!(sign, Sign::Mountain | Sign::IcePeak | Sign::Mesa);
                 let top = Vec2::new(at.x, at.y - if tall { 13.0 } else { 4.0 } * k);
-                if placed.iter().any(|p| far(*p, at) < land.apart * k)
+                // Waves do not run up on the land.
+                let ashore = sign == Sign::Wave && coasts.within(at, 13.0 * k);
+                if ashore
+                    || placed.iter().any(|p| far(*p, at) < land.apart * k)
                     || near
                         .iter()
                         .any(|(p, by)| far(*p, body) < *by || far(*p, top) < *by)

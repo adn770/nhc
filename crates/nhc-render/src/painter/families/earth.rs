@@ -1,13 +1,15 @@
 //! `Family::Earth` painter — outdoor / surface-site substrate.
 //!
 //! Phase 2.5 of `plans/nhc_pure_ir_v5_migration_plan.md`. Per-style
-//! palette holds (base, highlight, shadow) triples. Grass is a flat
-//! fill, as the lawn under everything else; every other ground has a
-//! texture drawn tile by tile with the shadow and highlight tones:
-//! furrows and crops for tilled land, ripples, pebbles, tufts for the
-//! wild. Crops grow in rows, along the tile's x axis or, with
+//! palette holds (base, highlight, shadow) triples. A ground is a wash
+//! of water colour with the marks of `painter::ground` on it, the same
+//! that the lands have on the hex maps. Tilled land, gravel and dirt have
+//! besides a texture drawn tile by tile with the shadow and highlight
+//! tones: furrows, crops, pebbles. Printed in ink, every ground has only
+//! such a texture, on paper, and grass has none. Crops grow in rows, along the tile's x axis or, with
 //! `sub_pattern` 1, its y axis.
 
+use crate::painter::ground::{self, blots, coat, Coat, Dice, Grain::*, Net, Weave};
 use crate::painter::material::{fill_region, Material};
 use crate::painter::{
     Color, FillRule, LineCap, LineJoin, Paint, Painter, PathOp, PathOps,
@@ -134,10 +136,149 @@ pub(crate) const TRAIL: u8 = 2;
 /// The width of a trail's broken edges.
 const TRAIL_EDGE: f32 = 1.1;
 
+/// The soft tones of a ground that is washed with colour, those of the
+/// hex maps; `palette` has what is printed in ink, and walls of earth.
+const WASHES: [EarthPalette; STYLES as usize] = [
+    pal([0xDC, 0xC2, 0x98], [0xEE, 0xDD, 0xBC], [0xA8, 0x86, 0x5E]), // dirt
+    pal([0xD3, 0xDC, 0xA8], [0xE6, 0xEA, 0xC8], [0x8F, 0xA3, 0x62]), // grass
+    pal([0xF3, 0xE1, 0xAB], [0xFB, 0xF1, 0xCF], [0xC6, 0xA0, 0x5C]), // sand
+    pal([0xB9, 0xA2, 0x86], [0xCC, 0xBA, 0xA2], [0x82, 0x6A, 0x50]), // mud
+    pal([0xE2, 0xED, 0xF1], [0xFF, 0xFF, 0xFF], [0xA9, 0xC2, 0xD0]), // snow
+    pal([0xD3, 0xCA, 0xB8], [0xEA, 0xE4, 0xD6], [0x9C, 0x90, 0x7E]), // gravel
+    pal([0xCB, 0xB4, 0x92], [0xE2, 0xD0, 0xB4], [0x94, 0x78, 0x58]), // cobbled dirt
+    pal([0xC9, 0xAE, 0x86], [0xD8, 0xCC, 0x98], [0x9A, 0x7C, 0x58]), // ploughed
+    pal([0xEE, 0xD9, 0x96], [0xF8, 0xEA, 0xBC], [0xBE, 0x9A, 0x54]), // wheat
+    pal([0xCE, 0xB4, 0x8E], [0xA8, 0xC0, 0x7A], [0x90, 0x76, 0x56]), // vegetables
+    pal([0xE0, 0xCB, 0xA2], [0x9A, 0xB6, 0x72], [0x8E, 0x76, 0x54]), // vineyard
+    pal([0xEB, 0xDC, 0xAE], [0xF6, 0xEC, 0xCC], [0xBC, 0xA2, 0x6C]), // stubble
+    pal([0xC8, 0xD8, 0x98], [0xFB, 0xF4, 0xD8], [0x7B, 0x94, 0x4E]), // meadow
+    pal([0xBD, 0xD3, 0xB8], [0x9F, 0xC6, 0xCD], [0x77, 0x98, 0x6D]), // marsh
+    pal([0xD2, 0xCC, 0xA2], [0xBC, 0x9A, 0xB4], [0x92, 0x92, 0x5E]), // heath
+    pal([0xBC, 0xC6, 0x94], [0xCE, 0xA8, 0x72], [0x7E, 0x8C, 0x58]), // forest floor
+    pal([0xBD, 0xB1, 0xA8], [0xD2, 0xC8, 0xC0], [0x7E, 0x70, 0x68]), // ash
+    pal([0xE4, 0xCF, 0xA4], [0xF0, 0xE2, 0xC2], [0xA8, 0x86, 0x54]), // dry grass
+];
+
+const GRASS_COATS: &[Coat] = &[
+    coat(Stains, (0x8f, 0xae, 0x62, 0.17), 0.0, 17.0, 0.5),
+    coat(Blades, (0x7b, 0x94, 0x4e, 0.7), 0.4, 5.6, 0.45),
+    coat(Dots, (0xfb, 0xf4, 0xd8, 0.95), 1.0, 7.5, 0.12),
+];
+const BARE_COATS: &[Coat] = &[coat(Stains, (0x8a, 0x68, 0x44, 0.12), 0.0, 13.0, 0.5)];
+
+/// The texture of a ground, tone upon tone: that of its land on the hex
+/// maps (`hexmap::texture`), as it is seen from near.
+fn coats(style: u8) -> &'static [Coat] {
+    match style {
+        1 => GRASS_COATS,
+        2 => const { &[
+            coat(Stains, (0xdc, 0xb4, 0x62, 0.16), 0.0, 18.0, 0.5),
+            coat(Flow(0.12), (0xc6, 0x9c, 0x4e, 0.55), 0.4, 4.4, 0.5),
+            coat(Dots, (0xc6, 0x9c, 0x4e, 0.6), 0.5, 5.0, 0.2),
+        ] },
+        3 => const { &[
+            coat(Stains, (0x5e, 0x46, 0x30, 0.16), 0.0, 11.0, 0.6),
+            coat(Level, (0x82, 0x6a, 0x50, 0.6), 0.45, 5.2, 0.4),
+        ] },
+        4 => const { &[
+            coat(Stains, (0x9c, 0xc0, 0xd4, 0.18), 0.0, 17.0, 0.5),
+            coat(Flow(-0.35), (0x8f, 0xb2, 0xc6, 0.55), 0.4, 6.0, 0.3),
+            coat(Glints, (0xff, 0xff, 0xff, 1.0), 0.5, 9.0, 0.35),
+        ] },
+        12 => const { &[
+            coat(Stains, (0x8f, 0xae, 0x52, 0.2), 0.0, 12.0, 0.55),
+            coat(Blades, (0x7b, 0x94, 0x4e, 0.8), 0.45, 4.2, 0.7),
+            coat(Dots, (0xfd, 0xf6, 0xda, 1.0), 1.3, 5.0, 0.35),
+        ] },
+        13 => const { &[
+            coat(Stains, (0x72, 0xa9, 0xb4, 0.24), 0.0, 12.0, 0.5),
+            coat(Level, (0x6d, 0x9f, 0x9f, 0.7), 0.45, 5.0, 0.5),
+            coat(Blades, (0x77, 0x98, 0x6d, 0.75), 0.45, 5.6, 0.45),
+        ] },
+        14 => const { &[
+            coat(Stains, (0x9a, 0x93, 0x4b, 0.15), 0.0, 15.0, 0.5),
+            coat(Blades, (0x92, 0x92, 0x4d, 0.65), 0.4, 5.6, 0.45),
+            coat(Dots, (0xb0, 0x88, 0xa8, 0.8), 1.2, 4.6, 0.3),
+        ] },
+        15 => const { &[
+            coat(Stains, (0x5d, 0x85, 0x49, 0.18), 0.0, 13.0, 0.6),
+            coat(Leaves, (0x75, 0x88, 0x4c, 0.7), 0.45, 5.6, 0.55),
+            coat(Dots, (0xb8, 0x84, 0x4c, 0.7), 1.0, 6.0, 0.35),
+        ] },
+        16 => const { &[
+            coat(Stains, (0x5e, 0x4c, 0x48, 0.13), 0.0, 14.0, 0.55),
+            coat(Cracks, (0x71, 0x60, 0x59, 0.6), 0.45, 7.5, 0.45),
+            coat(Dots, (0x5e, 0x50, 0x4a, 0.6), 0.6, 5.0, 0.35),
+        ] },
+        17 => const { &[
+            coat(Stains, (0xb5, 0x8d, 0x55, 0.15), 0.0, 16.0, 0.5),
+            coat(Cracks, (0xa8, 0x81, 0x50, 0.5), 0.4, 6.4, 0.3),
+            coat(Blades, (0xa8, 0x86, 0x54, 0.75), 0.4, 6.0, 0.4),
+        ] },
+        _ => BARE_COATS,
+    }
+}
+
+/// How large the marks are drawn: a square is thirty-two across.
+pub(crate) const MARK: f32 = 2.3;
+/// How far apart the uneven spots of a wash are.
+const BLOT: f32 = 150.0;
+
+/// A ground in water colours: a wash that is not even, its texture, and
+/// an edge where the colour dried darker.
+fn wash<P: Painter + ?Sized>(painter: &mut P, region: &PathOps, material: &Material) {
+    let Some((x0, y0, x1, y1)) = ground::bounds(region) else { return };
+    let (style, tones) = (material.style, WASHES[material.style as usize]);
+    fill_region(painter, region, tones.base);
+    painter.push_clip(region, FillRule::EvenOdd);
+    // The base again under the marks: an SVG draws what is clipped apart
+    // from the rest, and faint washes lose their tones on nothing.
+    fill_region(painter, region, tones.base);
+    let span = |a: f32, b: f32, mesh: f32| (a / mesh).floor() as i32..(b / mesh).ceil() as i32;
+    // The same net for all the grounds of a plan: no seed of its own.
+    let net = Net { seed: 7, k: MARK, origin: Vec2::default() };
+    for (n, coat) in coats(style).iter().enumerate() {
+        let mut weave = Weave::new(net, coat, n as i32);
+        let mesh = weave.step() * MARK;
+        for j in span(y0, y1, mesh) {
+            for i in span(x0, x1, mesh) {
+                weave.cell((i, j), &|_| true);
+            }
+        }
+        weave.marks.draw(painter, coat, MARK);
+    }
+    // Rows, pebbles and furrows, that no hex map shows.
+    if matches!(style, 0 | 5..=11) {
+        let mut texture = Texture::new(material);
+        texture.lay(region, style);
+        texture.flush(painter, &tones);
+    }
+    for j in span(y0, y1, BLOT) {
+        for i in span(x0, x1, BLOT) {
+            let at = Vec2::new((i as f32 + 0.5) * BLOT, (j as f32 + 0.5) * BLOT);
+            blots(painter, at, BLOT * 0.8, &mut Dice::new(7, &[4, i, j]));
+        }
+    }
+    let edge = super::liquid::uncut(region);
+    for (wide, alpha) in [(9.0, 0.10), (3.0, 0.20)] {
+        let paint = Paint::solid(tones.shadow.with_alpha(alpha));
+        painter.stroke_path(&edge, &paint, &ground::round(wide));
+    }
+    painter.pop_clip();
+}
+
 pub fn paint<P: Painter + ?Sized>(painter: &mut P, region_path: &PathOps, material: &Material) {
-    let tones = palette(material.style);
     // A wide wash: printed in ink it stays paper, under its texture.
-    painter.set_broad(true);
+    let ink = painter.set_broad(true);
+    if !ink && material.style < STYLES {
+        painter.set_broad(false);
+        wash(painter, region_path, material);
+        if material.sub_pattern == TRAIL {
+            trail(painter, region_path, material, &WASHES[material.style as usize]);
+        }
+        return;
+    }
+    let tones = palette(material.style);
     fill_region(painter, region_path, tones.base);
     painter.set_broad(false);
     if material.sub_pattern == TRAIL {
@@ -572,28 +713,30 @@ mod tests {
     }
 
     #[test]
-    fn paint_fills_with_the_per_style_base_colour() {
-        let path = one_tile_path();
-        for (style, expected) in [
-            (0u8, DIRT.base),
-            (1, GRASS.base),
-            (2, SAND.base),
-            (3, MUD.base),
-            (4, SNOW.base),
-            (5, GRAVEL.base),
-            (6, COBBLE_DIRT.base),
-            (7, CROP_FIELD.base),
-        ] {
+    fn every_ground_is_a_wash_under_its_texture() {
+        let mut seen = Vec::new();
+        for style in 0..STYLES {
+            let mut p = MockPainter::default();
+            paint(&mut p, &one_tile_path(), &Material::new(Family::Earth, style, 0, 0, 0));
+            let PainterCall::FillPath(_, paint, _) = &p.calls[0] else {
+                panic!("style {style}: {:?}", p.calls[0]);
+            };
+            assert_eq!(paint.color, WASHES[style as usize].base, "style {style}");
+            assert!(!seen.contains(&format!("{:?}", paint.color)), "{style}");
+            seen.push(format!("{:?}", paint.color));
+            assert!(p.calls.len() > 3, "style {style} is not flat");
+            assert_eq!(p.clip_depth, 0);
+        }
+    }
+
+    #[test]
+    fn ink_prints_the_grounds_on_paper() {
+        use crate::painter::ink::InkPainter;
+        for style in 0..STYLES {
             let mut p = MockPainter::default();
             let m = Material::new(Family::Earth, style, 0, 0, 0);
-            paint(&mut p, &path, &m);
+            paint(&mut InkPainter::new(&mut p), &one_tile_path(), &m);
             assert_eq!(p.calls.len() == 1, style == 1, "only grass is flat");
-            match &p.calls[0] {
-                PainterCall::FillPath(_, paint, _) => {
-                    assert_eq!(paint.color, expected, "style {style}");
-                }
-                other => panic!("style {style}: expected FillPath, got {other:?}"),
-            }
         }
     }
 
@@ -613,7 +756,7 @@ mod tests {
     fn edges(calls: &[PainterCall]) -> Vec<PathOps> {
         calls.iter().filter_map(|c| match c {
             PainterCall::StrokePath(path, paint, stroke)
-                if paint.color == DIRT.shadow && stroke.width >= TRAIL_EDGE =>
+                if paint.color == WASHES[0].shadow && stroke.width == TRAIL_EDGE =>
             {
                 Some(path.clone())
             }
@@ -631,7 +774,7 @@ mod tests {
             .filter(|op| matches!(op, PathOp::MoveTo(_))).count();
         assert!(dashes >= 12, "broken into dashes: {dashes}");
         let dots = p.calls.iter().filter(|c| matches!(
-            c, PainterCall::FillPath(_, paint, _) if paint.color != DIRT.base
+            c, PainterCall::FillPath(_, paint, _) if paint.color != WASHES[0].base
         )).count();
         assert!(dots >= 1, "trodden earth");
         assert_eq!(p.clip_depth, 0);

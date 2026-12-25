@@ -5,6 +5,7 @@
 //! same river as the overland map.
 
 use std::collections::BTreeMap;
+use std::f32::consts::TAU;
 
 use super::land::{stroke, Dice};
 use super::sheet::{Kind, Way};
@@ -12,6 +13,10 @@ use super::*;
 
 const WATER: Color = Color::rgb(0x8f, 0xbd, 0xd2);
 const BANK: Color = Color::rgb(0x3d, 0x62, 0x78);
+/// The rim of the water, under the lines of the banks.
+const SHALLOW: Color = Color::rgb(0x78, 0xa6, 0xba);
+/// The lines of the banks break off and go on.
+const BANKS: Hand = Hand { on: (5.0, 24.0), off: (1.5, 6.0), gaps: 0.6 };
 /// Where a river does not reach any water, but dries up.
 const DRY: &[&str] = &["drylands", "sandlands", "deadlands"];
 
@@ -430,7 +435,7 @@ impl Map<'_> {
 
     pub(super) fn draw_rivers(&self, p: &mut dyn Painter, rivers: &[River]) {
         let (k, size) = (self.ways_scale(), self.sheet.size);
-        for (color, more) in [(BANK, 1.5 * k), (WATER, 0.0)] {
+        for (color, more) in [(SHALLOW, 1.4 * k), (WATER, 0.0)] {
             let paint = Paint::solid(color);
             for r in rivers {
                 let (mut line, mut wide) = (r.line.clone(), r.wide.clone());
@@ -459,7 +464,9 @@ impl Map<'_> {
                 }
                 let last = r.line[r.line.len() - 1];
                 if r.end == End::Pool {
-                    p.fill_path(&self.pool(r, more), &paint, FillRule::Winding);
+                    let mut path = traced(&self.pool(r, more));
+                    path.close();
+                    p.fill_path(&path, &paint, FillRule::Winding);
                 }
                 if r.end == End::Dry && more == 0.0 {
                     // Its last water, in the sand.
@@ -475,6 +482,7 @@ impl Map<'_> {
                 }
             }
         }
+        self.draw_banks(p, rivers);
         if self.sheet.kind == Kind::Flower {
             for r in rivers {
                 self.current(p, r);
@@ -482,8 +490,59 @@ impl Map<'_> {
         }
     }
 
+    /// The lines of the banks, but where they would cross water.
+    pub(super) fn bank_lines(&self, rivers: &[River]) -> Vec<Line> {
+        let k = self.ways_scale();
+        let pools: Vec<Option<Line>> = rivers
+            .iter()
+            .map(|r| (r.end == End::Pool).then(|| self.pool(r, 1.2 * k)))
+            .collect();
+        let wet = |p: Vec2, own: usize, pool: bool| {
+            rivers.iter().enumerate().any(|(n, r)| {
+                (n != own || pool)
+                    && r.line.iter().zip(&r.wide).any(|(q, w)| far(*q, p) < w / 2.0 + 0.3 * k)
+            }) || (!pool
+                && pools.iter().flatten().any(|ring| ground::inside(ring, p)))
+        };
+        let mut out: Vec<Line> = Vec::new();
+        let mut keep = |line: Line, own: usize, pool: bool| {
+            for part in line.split(|p| wet(*p, own, pool)) {
+                if part.len() > 2 {
+                    out.push(part.to_vec());
+                }
+            }
+        };
+        for (n, r) in rivers.iter().enumerate() {
+            let last = r.line.len() - 1;
+            for side in [-0.5, 0.5] {
+                let bank = (0..=last)
+                    .map(|i| {
+                        let d = unit(r.line[i.saturating_sub(1)], r.line[(i + 1).min(last)]);
+                        let by = side * (r.wide[i] + 1.2 * k);
+                        Vec2::new(r.line[i].x + d.y * by, r.line[i].y - d.x * by)
+                    })
+                    .collect();
+                keep(bank, n, false);
+            }
+            if let Some(ring) = &pools[n] {
+                keep(ring.clone(), n, true);
+            }
+        }
+        out
+    }
+
+    fn draw_banks(&self, p: &mut dyn Painter, rivers: &[River]) {
+        let k = self.ways_scale();
+        let mut lines = [PathOps::new(), PathOps::new()];
+        for (n, bank) in self.bank_lines(rivers).iter().enumerate() {
+            let mut dice = Dice::new(self.sheet.seed, &[16, n as i32]);
+            water::broken(&mut lines, bank, &BANKS, k, &mut dice);
+        }
+        water::ink(p, &lines, BANK, (0.55 * k, 1.05 * k));
+    }
+
     /// The still water a river ends in.
-    fn pool(&self, r: &River, more: f32) -> PathOps {
+    fn pool(&self, r: &River, more: f32) -> Line {
         let end = *r.line.last().unwrap();
         let mut dice = Dice::new(self.sheet.seed, &[13, end.x as i32, end.y as i32]);
         let large = (self.sheet.size * 0.19).max(r.wide.last().unwrap() * 1.2);
@@ -501,9 +560,7 @@ impl Map<'_> {
         let mut ring = smooth(&ring, step);
         ring.truncate(ring.len() - last);
         ring.drain(..first);
-        let mut path = traced(&ring);
-        path.close();
-        path
+        ring
     }
 
     /// Short strokes along the water, where it is seen from near.
@@ -518,13 +575,26 @@ impl Map<'_> {
             let long = 3 + (dice.unit() * 4.0) as usize;
             let by = dice.between(-0.27, 0.27);
             if r.wide[i] > 4.0 * k {
-                let stretch: Line = (i..i + long)
+                let mut stretch: Line = (i..i + long)
                     .map(|j| {
                         let d = unit(r.line[j - 1], r.line[j + 1]);
                         let by = by * r.wide[j];
                         Vec2::new(r.line[j].x + d.y * by, r.line[j].y - d.x * by)
                     })
                     .collect();
+                // Some of it turns back in an eddy.
+                if r.wide[i] > 7.0 * k && dice.unit() < 0.35 {
+                    let end = stretch[stretch.len() - 1];
+                    let d = unit(stretch[stretch.len() - 2], end);
+                    let turn = if by < 0.0 { 1.0 } else { -1.0 };
+                    let round = 0.14 * r.wide[i];
+                    // From the left of a ring, and in.
+                    let snail = water::spiral((0.0, 1.0), 1.0, -TAU / 4.0, 1.4, 1.0);
+                    stretch.extend(snail.iter().map(|q| {
+                        let (a, b) = (q.x * round, q.y * round * turn);
+                        Vec2::new(end.x + d.x * a - d.y * b, end.y + d.y * a + d.x * b)
+                    }));
+                }
                 p.stroke_path(
                     &traced(&stretch),
                     &Paint::solid(BANK.with_alpha(0.45)),

@@ -6,11 +6,12 @@
 //! StampOp decorator bits (Phase 2.9), painted as static texture on
 //! top of the substrate. v5 has no animations.
 
+use crate::painter::ground::{bounds, inside, round, Dice};
 use crate::painter::material::{fill_region, Material};
-use crate::painter::{
-    Color, FillRule, LineCap, LineJoin, Paint, Painter, PathOp, PathOps, Stroke,
-    Vec2,
-};
+use crate::painter::water::{self, Hand, Line, Near};
+use crate::painter::{Color, FillRule, Paint, Painter, PathOp, PathOps, Vec2};
+
+use super::earth::MARK;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct LiquidPalette {
@@ -85,86 +86,100 @@ pub(crate) fn palette(style: u8) -> LiquidPalette {
     }
 }
 
-/// Liquid sub-pattern: open water, with a shoreline and ripples.
+/// Liquid sub-pattern: open water, with a shoreline and waves.
 pub(crate) const SHORE: u8 = 1;
-const SHORE_WIDTH: f32 = 1.4;
-const RIPPLE_WIDTH: f32 = 0.7;
-const RIPPLE_CELL: f32 = 40.0;
+/// Open water in water colours, as on the hex maps.
+const WASH: Color = Color::rgb(0xA8, 0xCB, 0xD9);
+/// The ink of a shore.
+const BANK: Color = Color::rgb(0x3D, 0x62, 0x78);
+/// How far out the lines along a shore are, and how pale the water is
+/// within them; in marks, like those of the ground.
+const SHALLOWS: &[(f32, f32)] = &[(15.0, 0.22), (7.0, 0.45)];
+/// A shore breaks off and goes on.
+const HAND: Hand = Hand { on: (6.0, 34.0), off: (1.5, 6.0), gaps: 0.6 };
+/// How far apart the waves are, and how large.
+const WAVES: f32 = 64.0;
+const WAVE_SIZE: (f32, f32) = (1.7, 2.6);
 
 pub fn paint<P: Painter + ?Sized>(painter: &mut P, region_path: &PathOps, material: &Material) {
     let tones = palette(material.style);
-    fill_region(painter, region_path, tones.base);
     if material.sub_pattern == SHORE && material.style == 0 {
-        shore(painter, region_path, material.seed, &tones);
+        open_water(painter, region_path, material.seed);
+    } else {
+        fill_region(painter, region_path, tones.base);
     }
 }
 
-/// A number in 0..1 that depends on the cell and nothing else.
-fn roll(seed: u64, cx: i32, cy: i32, salt: u32) -> f32 {
-    let mut h = seed
-        ^ (cx as u32 as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
-        ^ (cy as u32 as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9)
-        ^ u64::from(salt).wrapping_mul(0x94D0_49BB_1331_11EB);
-    h = (h ^ (h >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    h = (h ^ (h >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    ((h ^ (h >> 31)) >> 40) as f32 / (1u64 << 24) as f32
-}
-
-/// Ripples here and there on the water, then a line along its edge.
-fn shore<P: Painter + ?Sized>(
-    painter: &mut P, region: &PathOps, seed: u64, tones: &LiquidPalette,
-) {
-    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-    for op in &region.ops {
-        let p = match *op {
-            PathOp::MoveTo(p) | PathOp::LineTo(p) => p,
-            PathOp::QuadTo(_, p) | PathOp::CubicTo(_, _, p) => p,
-            PathOp::Close => continue,
-        };
-        x0 = x0.min(p.x);
-        y0 = y0.min(p.y);
-        x1 = x1.max(p.x);
-        y1 = y1.max(p.y);
-    }
-    if x0 > x1 {
-        return;
-    }
-    let stroke = |width: f32| Stroke {
-        width,
-        line_cap: LineCap::Round,
-        line_join: LineJoin::Round,
-    };
-    let mut ripples = PathOps::new();
-    for cy in (y0 / RIPPLE_CELL).floor() as i32..(y1 / RIPPLE_CELL).ceil() as i32 {
-        for cx in (x0 / RIPPLE_CELL).floor() as i32..(x1 / RIPPLE_CELL).ceil() as i32 {
-            if roll(seed, cx, cy, 0) > 0.55 {
-                continue;
+/// The lines of a path, one for each time the pen is put down.
+fn lines(path: &PathOps) -> Vec<Line> {
+    let mut out: Vec<Line> = Vec::new();
+    for op in &path.ops {
+        match *op {
+            PathOp::MoveTo(p) => out.push(vec![p]),
+            PathOp::LineTo(p) | PathOp::QuadTo(_, p) | PathOp::CubicTo(_, _, p) => {
+                if let Some(line) = out.last_mut() {
+                    line.push(p);
+                }
             }
-            // A low wave or two, lying with the wind.
-            let x = (cx as f32 + 0.15 + 0.7 * roll(seed, cx, cy, 1)) * RIPPLE_CELL;
-            let y = (cy as f32 + 0.15 + 0.7 * roll(seed, cx, cy, 2)) * RIPPLE_CELL;
-            let long = 9.0 + 7.0 * roll(seed, cx, cy, 3);
-            let waves = 1 + usize::from(roll(seed, cx, cy, 4) < 0.5);
-            for w in 0..waves {
-                let (wx, wy) = (x + 3.0 * w as f32, y + 3.2 * w as f32);
-                let n = 6;
-                for i in 0..=n {
-                    let t = i as f32 / n as f32;
-                    let p = Vec2::new(
-                        wx + long * t,
-                        wy - 1.6 * (t * std::f32::consts::TAU).sin(),
-                    );
-                    if i == 0 { ripples.move_to(p) } else { ripples.line_to(p) };
+            PathOp::Close => {
+                if let Some(line) = out.last_mut() {
+                    line.push(line[0]);
                 }
             }
         }
     }
-    if !ripples.ops.is_empty() {
-        painter.push_clip(region, FillRule::EvenOdd);
-        painter.stroke_path(&ripples, &Paint::solid(tones.shadow), &stroke(RIPPLE_WIDTH));
-        painter.pop_clip();
+    out.retain(|l| l.len() > 1);
+    out
+}
+
+fn open_water<P: Painter + ?Sized>(painter: &mut P, region: &PathOps, seed: u64) {
+    let Some((x0, y0, x1, y1)) = bounds(region) else { return };
+    // Printed in ink the water is one flat grey.
+    let ink = painter.set_broad(false);
+    fill_region(painter, region, WASH);
+    let (rings, shores) = (lines(region), lines(&uncut(region)));
+    painter.push_clip(region, FillRule::EvenOdd);
+    let wash = (!ink).then_some(WASH);
+    water::shallows(painter, &shores, wash, SHALLOWS, MARK, seed);
+    let near = Near::new(shores.iter().flat_map(|l| water::even(l, 6.0)), WAVES / 2.0);
+    let wet = |p: Vec2| {
+        rings.iter().filter(|r| inside(r, p)).count() % 2 == 1 && !near.within(p, 7.0)
+    };
+    let mut waves = PathOps::new();
+    let span = |a: f32, b: f32| (a / WAVES).floor() as i32..(b / WAVES).ceil() as i32;
+    for j in span(y0, y1) {
+        for i in span(x0, x1) {
+            let mut dice = Dice::new(seed, &[70, i, j]);
+            if dice.unit() > 0.8 {
+                continue;
+            }
+            let kind = water::kind(dice.unit());
+            // It is moved about, and made smaller, till it has room.
+            for tries in 0..6 {
+                let k = dice.between(WAVE_SIZE.0, WAVE_SIZE.1) * (1.0 - 0.09 * tries as f32);
+                let x = (i as f32 + dice.between(0.1, 0.9)) * WAVES;
+                let y = (j as f32 + dice.between(0.1, 0.9)) * WAVES;
+                let drawn: Vec<Line> = water::wave(kind, &mut dice)
+                    .iter()
+                    .map(|l| l.iter().map(|q| Vec2::new(x + q.x * k, y + q.y * k)).collect())
+                    .collect();
+                if drawn.iter().flatten().all(|p| wet(*p)) {
+                    drawn.iter().for_each(|l| water::trace(&mut waves, l));
+                    break;
+                }
+            }
+        }
     }
-    painter.stroke_path(&uncut(region), &Paint::solid(tones.shadow), &stroke(SHORE_WIDTH));
+    if !waves.is_empty() {
+        painter.stroke_path(&waves, &Paint::solid(water::WAVE), &round(1.2));
+    }
+    painter.pop_clip();
+    let mut banks = [PathOps::new(), PathOps::new()];
+    for (n, shore) in shores.iter().enumerate() {
+        let mut dice = Dice::new(seed, &[71, n as i32]);
+        water::broken(&mut banks, shore, &HAND, MARK, &mut dice);
+    }
+    water::ink(painter, &banks, BANK, (1.1, 2.0));
 }
 
 /// Sides longer than this, along an axis, were cut by the edge of the
@@ -173,7 +188,7 @@ const CUT: f32 = 4.0;
 
 /// The outline of ``region`` as open lines, with no line where the edge
 /// of the map cut it: the water goes on beyond.
-fn uncut(region: &PathOps) -> PathOps {
+pub(super) fn uncut(region: &PathOps) -> PathOps {
     let mut out = PathOps::new();
     let mut first: Option<Vec2> = None;
     let mut last: Option<Vec2> = None;
@@ -313,41 +328,38 @@ mod tests {
             .close();
         let mut p = MockPainter::default();
         paint(&mut p, &river, &Material::new(Family::Liquid, 0, SHORE, 0, 3));
-        let shore = p.calls.iter().rev().find_map(|c| match c {
-            PainterCall::StrokePath(sp, _, _) => Some(sp.clone()),
-            _ => None,
-        }).unwrap();
-        let mut after_cut = false;
-        for op in &shore.ops {
-            match op {
-                PathOp::MoveTo(v) if v.x == 80.0 && v.y == 0.0 => after_cut = true,
-                PathOp::LineTo(v) if v.y == 0.0 && v.x == 80.0 => {
-                    panic!("a shore along the edge of the map")
+        let along_edge = |p: &Vec2| p.y == 0.0 && p.x > 41.0 && p.x < 79.0;
+        for c in &p.calls {
+            if let PainterCall::StrokePath(sp, _, _) = c {
+                for op in &sp.ops {
+                    if let PathOp::LineTo(v) = op {
+                        assert!(!along_edge(v), "a shore along the edge of the map");
+                    }
                 }
-                _ => {}
             }
         }
-        assert!(after_cut);
+        let open = lines(&uncut(&river));
+        assert!(open.iter().all(|l| l.windows(2).all(|w| w[0].y + w[1].y > 0.0)));
     }
 
     #[test]
-    fn open_water_has_a_shoreline_and_ripples() {
-        let path = pond();
+    fn open_water_has_a_broken_shore_and_waves() {
         let mut p = MockPainter::default();
-        paint(&mut p, &path, &Material::new(Family::Liquid, 0, SHORE, 0, 3));
-        let strokes: Vec<_> = p.calls.iter().filter_map(|c| match c {
-            PainterCall::StrokePath(sp, paint, stroke) => {
-                Some((sp.clone(), paint.color, stroke.width))
-            }
-            _ => None,
-        }).collect();
-        let shore = strokes.last().expect("a shoreline");
-        assert_eq!(shore.0, uncut(&path), "drawn along the water's edge");
-        let sides = shore.0.ops.iter()
-            .filter(|op| matches!(op, PathOp::LineTo(_))).count();
-        assert_eq!(sides, 4, "all the way round");
-        assert_eq!(shore.1, WATER.shadow);
-        assert!(strokes.len() >= 2, "and ripples on the water");
+        paint(&mut p, &pond(), &Material::new(Family::Liquid, 0, SHORE, 0, 3));
+        let strokes = |color: Color| -> Vec<PathOps> {
+            p.calls
+                .iter()
+                .filter_map(|c| match c {
+                    PainterCall::StrokePath(sp, paint, _) if paint.color == color => {
+                        Some(sp.clone())
+                    }
+                    _ => None,
+                })
+                .collect()
+        };
+        let pieces = |ps: &[PathOps]| ps.iter().map(|p| lines(p).len()).sum::<usize>();
+        assert!(pieces(&strokes(BANK)) > 4, "the shore is in pieces");
+        assert!(pieces(&strokes(water::WAVE)) > 1, "and waves on the water");
         assert_eq!(p.clip_depth, 0);
     }
 
