@@ -13,7 +13,11 @@ from __future__ import annotations
 import random
 from dataclasses import replace
 
+from shapely.geometry import box
+from shapely.ops import unary_union
+
 from nhc.dungeon.generators.cellular import CaveShape
+from nhc.dungeon.inlays import parse_inlay, parse_runs
 from nhc.dungeon.model import Decor, Level, Room, SurfaceType, Terrain
 from nhc.dungeon.placing import (
     SIDES, Floor, PlacingError, Square, covered, parse_phrase, place, spread,
@@ -143,6 +147,35 @@ HOUSE_STYLES: dict[str, tuple[str, ...]] = {
     "castle": ("flagstone", "opus-spicatum", "pinwheel", "setts"),
     "abyss": ("black-glass", "crazy-paving"),
 }
+# Patterns laid into a floor, and the lines about them: ``d`` is as wide
+# as the room allows, ``m`` and ``s`` less, ``w`` and ``h`` go with it.
+PATTERNS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "disc": ("circle {d:.2f} {at}", ("groove along circle {d:.2f} {at}",)),
+    "star": ("star 8 {d:.2f} {m:.2f} {at}",
+             ("groove along star 8 {d:.2f} {m:.2f} {at}",)),
+    "flower": ("flower 6 {d:.2f} {at}",
+               ("groove along flower 6 {d:.2f} {at}",)),
+    "cross": ("cross {d:.2f} {s:.2f} {at}",
+              ("groove along cross {d:.2f} {s:.2f} {at}",)),
+    "runes": ("circle {m:.2f} {at}", ("runes 0.6 along circle {m:.2f} {at}",)),
+    "braid": ("circle {m:.2f} {at}", ("braid 0.5 along circle {m:.2f} {at}",)),
+    "frame": ("rect {w}x{h} {at} hollow 0.5",
+              ("groove along rect {w}x{h} {at} hollow 0.5",)),
+}
+MEDALLIONS: dict[str, tuple[str, ...]] = {
+    "temple": ("star", "disc", "cross", "frame"),
+    "shrine": ("star", "flower", "runes", "disc"),
+    "chapel": ("cross", "flower", "frame"),
+    "crypt": ("frame",),
+    "treasury": ("frame",), "hall": ("frame",),     # (about a rug)
+    "bathhouse": ("frame", "flower", "disc"),
+    "fountain-room": ("star", "flower", "braid"),
+    "armory": ("frame", "braid"),
+}
+INLAID = ("mosaic", "opus-romano", "ashlar", "opus-reticulatum",
+          "pinwheel")
+INLAID_SHARE = 0.6      # of those rooms, where they are paved
+LEAST_MEDALLION = 3     # squares across
 PAVED_SHARE = 0.75      # of the rooms of a kind that has a floor
 HOUSE_SHARE = 0.25      # of those of no kind
 COMMON_SHARE = 0.4      # of those rooms that are not bare
@@ -246,6 +279,35 @@ def _pave(room: Room, kind: str | None, theme: str, seed: object) -> None:
             HOUSE_STYLES[theme])
 
 
+def inlay_room(level: Level, room: Room, kind: str, seed: object) -> bool:
+    """Lay a pattern into the middle of a room, if there is space."""
+    luck = random.Random(f"{seed}:inlay:{room.id}")
+    w, h = room.rect.width, room.rect.height
+    across = min(w, h) - 2
+    if across < LEAST_MEDALLION:
+        return False
+    at = f"at {room.rect.x + w / 2:g}:{room.rect.y + h / 2:g}"
+    # Off the walls, and off any pool
+    inside = unary_union([
+        box(x, y, x + 1, y + 1) for x, y in room.floor_tiles()
+        if level.tile_at(x, y).terrain is Terrain.FLOOR]).buffer(-0.6)
+    names = luck.sample(MEDALLIONS[kind], len(MEDALLIONS[kind]))
+    floors = [f for f in INLAID if f != room.floor]
+    for name in names:
+        # (a room of another shape than its frame may not hold them all)
+        words, lines = PATTERNS[name]
+        size = {"d": across, "m": across * 0.6, "s": across * 0.36,
+                "w": w - 2, "h": h - 2, "at": at}
+        inlay = parse_inlay(luck.choice(floors), [words.format(**size)])
+        if not inside.covers(inlay.polygon):
+            continue
+        level.inlays.append(inlay)
+        for line in lines:
+            level.runs += parse_runs(line.format(**size))
+        return True
+    return False
+
+
 def furnish_level(level: Level, seed: object) -> None:
     """Furnish every room whose tags name a furnishing, and some of
     those that are nothing in particular."""
@@ -262,6 +324,10 @@ def furnish_level(level: Level, seed: object) -> None:
             bag = bag or luck.sample(common, len(common))
             kind = bag.pop()
         _pave(room, kind, theme, seed)
+        if kind in MEDALLIONS and room.floor and (
+                "special" not in room.tags) and random.Random(
+                    f"{seed}:inlaid:{room.id}").random() < INLAID_SHARE:
+            inlay_room(level, room, kind, seed)
         if kind is not None:
             furnish_room(
                 level, room, kind, random.Random(f"{seed}:{room.id}"))

@@ -627,10 +627,10 @@ impl ::flatbuffers::SimpleToVerifyInSlice for MaterialFamily {}
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MIN_WALL_TREATMENT: u8 = 0;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-pub const ENUM_MAX_WALL_TREATMENT: u8 = 18;
+pub const ENUM_MAX_WALL_TREATMENT: u8 = 24;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_WALL_TREATMENT: [WallTreatment; 19] = [
+pub const ENUM_VALUES_WALL_TREATMENT: [WallTreatment; 25] = [
   WallTreatment::PlainStroke,
   WallTreatment::Masonry,
   WallTreatment::Partition,
@@ -650,6 +650,12 @@ pub const ENUM_VALUES_WALL_TREATMENT: [WallTreatment; 19] = [
   WallTreatment::Duct,
   WallTreatment::Stripe,
   WallTreatment::Track,
+  WallTreatment::Chain,
+  WallTreatment::Root,
+  WallTreatment::Fissure,
+  WallTreatment::Groove,
+  WallTreatment::Braid,
+  WallTreatment::Runes,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -676,9 +682,15 @@ impl WallTreatment {
   pub const Duct: Self = Self(16);
   pub const Stripe: Self = Self(17);
   pub const Track: Self = Self(18);
+  pub const Chain: Self = Self(19);
+  pub const Root: Self = Self(20);
+  pub const Fissure: Self = Self(21);
+  pub const Groove: Self = Self(22);
+  pub const Braid: Self = Self(23);
+  pub const Runes: Self = Self(24);
 
   pub const ENUM_MIN: u8 = 0;
-  pub const ENUM_MAX: u8 = 18;
+  pub const ENUM_MAX: u8 = 24;
   pub const ENUM_VALUES: &'static [Self] = &[
     Self::PlainStroke,
     Self::Masonry,
@@ -699,6 +711,12 @@ impl WallTreatment {
     Self::Duct,
     Self::Stripe,
     Self::Track,
+    Self::Chain,
+    Self::Root,
+    Self::Fissure,
+    Self::Groove,
+    Self::Braid,
+    Self::Runes,
   ];
   /// Returns the variant's name or "" if unknown.
   pub fn variant_name(self) -> Option<&'static str> {
@@ -722,6 +740,12 @@ impl WallTreatment {
       Self::Duct => Some("Duct"),
       Self::Stripe => Some("Stripe"),
       Self::Track => Some("Track"),
+      Self::Chain => Some("Chain"),
+      Self::Root => Some("Root"),
+      Self::Fissure => Some("Fissure"),
+      Self::Groove => Some("Groove"),
+      Self::Braid => Some("Braid"),
+      Self::Runes => Some("Runes"),
       _ => None,
     }
   }

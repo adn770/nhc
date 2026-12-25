@@ -22,8 +22,9 @@ from shapely.prepared import prep
 
 from nhc.dungeon.generator import GenerationParams
 from nhc.dungeon.generators._bsp_tree import PADDING, _Node
+from nhc.dungeon.inlays import parse_inlay, parse_runs
 from nhc.dungeon.model import (
-    Decor, EntityPlacement, Level, Pool, Rect, Room, Run, SurfaceType,
+    Decor, EntityPlacement, Inlay, Level, Pool, Rect, Room, Run, SurfaceType,
     Terrain, Tile, VectorShape, edge_between,
 )
 from nhc.dungeon.placing import (
@@ -31,7 +32,7 @@ from nhc.dungeon.placing import (
     place,
 )
 from nhc.dungeon.shapes import (
-    chord, nearest, parse_path, parse_shapes, pieces_of,
+    chord, nearest, parse_shapes, pieces_of,
 )
 from nhc.dungeon.special_rooms import (
     SPECIAL_ROOMS, Chamber, SpecialRoom, kinds_for,
@@ -426,7 +427,12 @@ def _finish(level: Level, room: Room, laid: Laid,
     _flood(level, room, plan, turn, keep)
     level.runs += [
         Run(run.kind, [turn.point(*p) for p in run.points], run.width)
-        for run in map(_run, plan.runs)]
+        for words in plan.runs for run in parse_runs(words)]
+    # (cut to the room here: a chamber keeps its own floor)
+    level.inlays += [
+        Inlay(floor, turn.shape(parse_inlay(floor, shapes).polygon
+                                ).intersection(room.shape.polygon))
+        for floor, shapes in plan.inlays]
 
     _fill(level, room, plan, laid, keep, rng)
     for chamber, within in inner:
@@ -439,15 +445,6 @@ def _finish(level: Level, room: Room, laid: Laid,
 def _feature(level: Level, at: Square) -> str:
     tile = level.tile_at(*at)
     return (tile.feature or "") if tile else ""
-
-
-def _run(text: str) -> Run:
-    kind, _, rest = text.partition(" ")
-    first, _, after = rest.partition(" ")
-    width = 0.0
-    if first.replace(".", "", 1).isdigit():
-        width, rest = float(first), after
-    return Run(kind, [(p[0], p[1]) for p in parse_path(rest).coords], width)
 
 
 def _fit_to_ways(level: Level, shape: VectorShape,

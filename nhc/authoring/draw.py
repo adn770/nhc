@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import io
+import math
 from dataclasses import dataclass
 from xml.sax.saxutils import escape
 
@@ -218,7 +219,20 @@ def _what_players_see(compiled: CompiledLevel) -> Level:
     level.rooms = [r for r in level.rooms if r.floor_tiles() & seen]
     level.decor = [d for d in level.decor
                    if id(d) not in unseen and (d.x, d.y) in seen]
+    # (one that goes by unseen rooms as well as seen ones is told whole)
+    level.runs = [r for r in level.runs if any(
+        (math.floor(x), math.floor(y)) in seen for x, y in _along(r.points))]
     return level
+
+
+def _along(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Points of a line no farther than half a square from each other."""
+    out = [points[0]]
+    for (a, b), (c, d) in zip(points, points[1:]):
+        n = max(1, math.ceil(math.hypot(c - a, d - b) * 2))
+        out += [(a + (c - a) * i / n, b + (d - b) * i / n)
+                for i in range(1, n + 1)]
+    return out
 
 
 def _label_layer(labels: list[Label], scale: float) -> str:

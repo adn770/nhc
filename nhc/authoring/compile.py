@@ -13,6 +13,7 @@ import random
 from collections import deque
 from dataclasses import dataclass, field
 
+from shapely import affinity
 from shapely.geometry import Point
 
 from nhc.authoring.bestiary import find_creature
@@ -33,9 +34,9 @@ from nhc.dungeon.generators._walls import _build_walls
 from nhc.dungeon.generators.cellular import CaveShape
 from nhc.dungeon.model import (
     _HYBRID_PRESETS,
-    Corridor, Decor, EntityPlacement, GroundPatch, Level, LevelMetadata,
+    Corridor, Decor, EntityPlacement, GroundPatch, Inlay, Level, LevelMetadata,
     PolygonShape,
-    Rect, RectShape, Room, RoomShape, SurfaceType, Terrain, Tile,
+    Rect, RectShape, Room, RoomShape, Run, SurfaceType, Terrain, Tile,
     VectorShape, canonicalize, edge_between, shape_from_type,
 )
 from nhc.dungeon.placing import (
@@ -136,6 +137,12 @@ def compile_level(
         theme="cave" if plan.cave and spec.theme == "dungeon"
         else spec.theme, difficulty=depth,
         litter="" if spec.litter == "bones" else spec.litter)
+    level.runs = [
+        Run(run.kind, [(x + MARGIN, y + MARGIN) for x, y in run.points],
+            run.width) for run in spec.runs]
+    level.inlays = [
+        Inlay(inlay.floor, affinity.translate(inlay.polygon, MARGIN, MARGIN))
+        for inlay in spec.inlays]
     out = CompiledLevel(level, spec, problems=problems)
     if spec.outdoors is not None:
         _build_site(place, out, problems)

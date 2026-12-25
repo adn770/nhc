@@ -142,6 +142,9 @@ RUNS: dict[str, int] = {
     "pipe": WallTreatment.Pipe, "cable": WallTreatment.Cable,
     "duct": WallTreatment.Duct, "stripe": WallTreatment.Stripe,
     "track": WallTreatment.Track,
+    "chain": WallTreatment.Chain, "root": WallTreatment.Root,
+    "fissure": WallTreatment.Fissure, "groove": WallTreatment.Groove,
+    "braid": WallTreatment.Braid, "runes": WallTreatment.Runes,
 }
 
 # Decorator bits (``emit/stamp.py``), by name.

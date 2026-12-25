@@ -21,5 +21,11 @@ export enum WallTreatment {
   Cable = 15,
   Duct = 16,
   Stripe = 17,
-  Track = 18
+  Track = 18,
+  Chain = 19,
+  Root = 20,
+  Fissure = 21,
+  Groove = 22,
+  Braid = 23,
+  Runes = 24
 }

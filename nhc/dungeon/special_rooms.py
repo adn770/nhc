@@ -44,6 +44,8 @@ class SpecialRoom:
     shapes: tuple[str, ...]
     floor: str = "plain"
     things: tuple[str, ...] = ()
+    # Pieces of other floors, each a floor and its shapes
+    inlays: tuple[tuple[str, tuple[str, ...]], ...] = ()
     # Water, lava or a chasm, with shores of any shape...
     pools: tuple[tuple[str, tuple[str, ...]], ...] = ()
     # ...and the squares that go over them dry.
@@ -59,12 +61,6 @@ class SpecialRoom:
 
 def _points(points: list[tuple[float, float]]) -> str:
     return " ".join(f"{max(x, 0):.2f}:{max(y, 0):.2f}" for x, y in points)
-
-
-def _circle_line(kind: str, across: float, at: float) -> str:
-    """A run that goes all the way round."""
-    return f"{kind} through " + _points(
-        [compass(6 * i, across / 2, (at, at)) for i in range(61)])
 
 
 # ── The rooms ────────────────────────────────────────────────
@@ -93,6 +89,9 @@ def star_chamber(rng: random.Random, depth: int) -> SpecialRoom:
     return SpecialRoom(
         (15, 15), (f"star {n} 15 8.4 at 7.5:7.5",),
         floor=rng.choice(("black-glass", "ashlar", "hopscotch")),
+        inlays=(("mosaic", (f"star {n} 9.4 5.2 at 7.5:7.5",)),),
+        runs=(f"groove along star {n} 9.4 5.2 at 7.5:7.5",
+              "runes 0.6 along circle 4.8 at 7.5:7.5"),
         things=("magic-circle on 7.5:7.5 size 4",
                 f"rune-stone x{n} in ring 9.6 facing in",
                 f"candelabrum x{n} in ring 6.4 from {180 / n:g}"),
@@ -109,6 +108,8 @@ def chasm_hall(rng: random.Random, depth: int) -> SpecialRoom:
             f"rough tube {wide + 1} curved through {8.5 - sway:.2f}:0 "
             f"8.5:3 {8.5 + sway:.2f}:6 8.5:11",)),),
         bridges=(f"rect {wide + 4}x1 at 8.5:5.5",),
+        runs=("fissure 0.3 through 6:2.5 4:3.4 2.6:2.8",
+              "fissure 0.3 through 11:8.5 13:7.8 14.6:8.4"),
         things=("stalagmite x3", "boulder", "bones x2"),
         loot=("chest", "gold"), guards=2)
 
@@ -135,6 +136,8 @@ def chapel_of_apses(rng: random.Random, depth: int) -> SpecialRoom:
                    "circle 5 at 2.5:6.5 mirrored 6.5",
                    "circle 5 at 2.5:11.5 mirrored 6.5"),
         floor=rng.choice(("opus-romano", "hopscotch", "flagstone")),
+        inlays=(("mosaic", ("rect 3x8 at 6.5:8.5 hollow 0.5",)),),
+        runs=("braid 0.5 along circle 5 at 6.5:3.5",),
         things=("altar on 6.5:2.5 size 1.6",
                 "rug on 6.5:8.5 long 1 deep 6", "bell on 9.5:4.5",
                 "statue on 1.5:6.5 size 1.2", "statue on 11.5:6.5 size 1.2",
@@ -164,6 +167,8 @@ def petal_crypt(rng: random.Random, depth: int) -> SpecialRoom:
     return SpecialRoom(
         (15, 15), (f"flower {n} 15 at 7.5:7.5",),
         floor=rng.choice(("mosaic", "opus-reticulatum")),
+        inlays=(("black-glass", (f"flower {n} 6 at 7.5:7.5",)),),
+        runs=(f"groove along flower {n} 6 at 7.5:7.5",),
         things=("obelisk on 7.5:7.5 size 1.6",
                 f"sarcophagus x{n} in ring {ring} facing in", "gong",
                 f"brazier x{n} in ring 4.6 from {180 / n:g}"),
@@ -177,6 +182,7 @@ def fighting_pit(rng: random.Random, depth: int) -> SpecialRoom:
     return SpecialRoom(
         (15, 15), ("circle 15 at 7.5:7.5", *walls),
         floor="sand", wear=("blood", "footprints"),
+        runs=("chain 0.2 through 7.5:7.5 7.5:4.4 x4 about 7.5:7.5",),
         things=("bones x3 in ring 4 from 30", "weapon-rack on 7.5:1.2",
                 "bench on 1.4:7.5 facing east", "bench on 13.6:7.5 facing "
                 "west", "bloodstain on 7.5:7.5 size 1.6"),
@@ -188,7 +194,9 @@ def orrery(rng: random.Random, depth: int) -> SpecialRoom:
     return SpecialRoom(
         (13, 13), ("circle 13 at 6.5:6.5",),
         floor="black-glass",
-        runs=tuple(_circle_line("stripe", d, 6.5) for d in (4, 6.6, 9.2)),
+        inlays=(("mosaic", ("star 8 3.4 1.6 at 6.5:6.5",)),),
+        runs=tuple(f"stripe along circle {d} at 6.5:6.5"
+                   for d in (4, 6.6, 9.2)),
         things=("globe on 6.5:6.5 size 1.8",
                 f"orb x1 in ring 4 from {turns[0]} size 0.7",
                 f"orb x1 in ring 6.6 from {turns[1]}",
@@ -203,7 +211,7 @@ def gear_hall(rng: random.Random, depth: int) -> SpecialRoom:
         (15, 15), (f"gear {n} 15 11.4 at 7.5:7.5",),
         floor=rng.choice(("tread-plate", "grating", "deck-plate")),
         runs=("pipe 0.5 curved through 3.5:5 5.5:3 9.5:3 11.5:5",
-              _circle_line("track", 7.4, 7.5)),
+              "track along circle 7.4 at 7.5:7.5"),
         things=("gears on 7.5:7.5 size 2.6", "gears on 5.7:6.6 size 1.4",
                 "gears on 9.4:8.6 size 1.4", "winch on 7.5:12.5",
                 "workbench on 3.5:9.5 facing east", "bellows on 11.5:9.5"),
@@ -214,6 +222,7 @@ def fallen_pod(rng: random.Random, depth: int) -> SpecialRoom:
     return SpecialRoom(
         (15, 11), ("rough ellipse 15.6x11.6 at 7.5:5.5",),
         floor="cave", wear=("ash", "cracks", "scratches"),
+        runs=("fissure 0.3 through 1.6:5.5 2.6:5.2 3.2:5.7",),
         things=("wreckage x4", "crack x3", "metal-plate x2", "loose-cables"),
         chambers=(Chamber(
             ("ellipse 9x5 at 7.5:5.5",), (12, 5.5), floor="hex-plate",
@@ -293,6 +302,8 @@ def sunken_grove(rng: random.Random, depth: int) -> SpecialRoom:
     return SpecialRoom(
         (15, 15), (f"blob {_points(shore)}",), floor="forest-floor",
         pools=(("water", (f"blob {_points(pond)}",)),),
+        runs=("root 0.4 curved through 7.5:4 8.3:3.4 7.6:2.4 8.2:1.4 "
+              "x3 about 7.5:7.5",),
         things=("tree x4", "fern x5", "mushroom x4", "lily-pads on 7.5:7.5",
                 "fallen-tree", "flowers x3"),
         loot=("prize",), guards=1)
@@ -314,6 +325,8 @@ def geode(rng: random.Random, depth: int) -> SpecialRoom:
     return SpecialRoom(
         (13, 13), (f"rough star {n} 13 9.6 at 6.5:6.5",),
         floor="black-glass", wear=("cracks",),
+        runs=("fissure 0.25 through 6.5:5.4 6.9:4 6.3:2.6 "
+              "x3 about 6.5:6.5",),
         things=("crystal on 6.5:6.5 size 1.8",
                 f"crystal x{n // 2} in ring 7.6 from {rng.randrange(40)}",
                 "ore x2", "small-boulder x3"),
@@ -337,7 +350,8 @@ def moon_pool(rng: random.Random, depth: int) -> SpecialRoom:
     return SpecialRoom(
         (15, 15), ("circle 15 at 7.5:7.5",),
         floor=rng.choice(("fieldstone", "ashlar", "crazy-paving")),
-        pools=(("water", (f"crescent 10.6 at 7.5:7.5 turn {turn}",)),),
+        pools=(("water", (f"crescent 9.4 at 7.5:7.5 turn {turn}",)),),
+        runs=("runes 0.6 along circle 11.8 at 7.5:7.5",),
         things=("monolith x5 in ring 13 facing in", "fern x3",
                 "lily-pads", "bench x2"),
         loot=("prize", "gem"), guards=1)
@@ -349,6 +363,8 @@ def mushroom_ring(rng: random.Random, depth: int) -> SpecialRoom:
                    rng.uniform(5, 6.4), (6.5, 6.5)) for i in range(n)]
     return SpecialRoom(
         (13, 13), (f"blob {_points(rim)}",), floor="forest-floor",
+        runs=("root 0.35 curved through 6.5:6 7:5.2 6.4:4.4 6.9:3.8 "
+              "x5 about 6.5:6.5",),
         things=("mushroom x9 in ring 6.4", "stump on 6.5:6.5",
                 "fern x3", "mushroom x3"),
         loot=("prize",), guards=2)
@@ -407,6 +423,8 @@ def sealed_tomb(rng: random.Random, depth: int) -> SpecialRoom:
     return SpecialRoom(
         (15, 15), ("circle 15 at 7.5:7.5",),
         floor=rng.choice(("ashlar", "opus-romano", "crazy-paving")),
+        runs=("runes 0.7 along circle 6.4 at 7.5:7.5",
+              f"groove through 7.5:4.3 7.5:2.6 x{n} about 7.5:7.5"),
         things=(f"rune-stone x{n} in ring 11 facing in",
                 f"candelabrum x{n} in ring 13 from {180 / n:g}"),
         chambers=(Chamber(
@@ -422,6 +440,8 @@ def three_idols(rng: random.Random, depth: int) -> SpecialRoom:
         (15, 13), ("rect 13x9 at 7.5:4.5", "circle 5 at 2.5:9.5",
                    "circle 5 at 7.5:10.5", "circle 5 at 12.5:9.5"),
         floor=rng.choice(("hopscotch", "flagstone", "pinwheel")),
+        runs=("groove through 7.5:3.2 7.5:9.5",
+              "groove through 7.4:3.2 2.6:8.6 mirrored 7.5"),
         things=("idol on 2.5:10.5 size 1.2 facing north",
                 "idol on 7.5:11.5 size 1.2 facing north",
                 "idol on 12.5:10.5 size 1.2 facing north",
@@ -489,6 +509,8 @@ def mirror_hall(rng: random.Random, depth: int) -> SpecialRoom:
     return SpecialRoom(
         (15, 15), ("octagon 15 at 7.5:7.5",),
         floor=rng.choice(("black-glass", "hopscotch")),
+        inlays=(("mosaic", ("star 8 11 6.6 at 7.5:7.5",)),),
+        runs=("groove along star 8 11 6.6 at 7.5:7.5",),
         things=(f"mirror x{n} in ring 13 facing in",
                 f"candelabrum x{n} in ring 9 from {180 / n:g}"),
         chambers=(Chamber(
@@ -553,6 +575,7 @@ def great_axe(rng: random.Random, depth: int) -> SpecialRoom:
                    "cut circle 7 at 11.5:13.6",
                    "circle 3 at 1.5:6.5"),
         floor=rng.choice(("setts", "ashlar", "flagstone")),
+        runs=("braid 0.5 along circle 3.4 at 11.5:6.5",),
         things=("anvil on 11.5:6.5 size 1.4", "weapon-rack x2",
                 "grindstone", "armor-stand x2", "gong on 1.5:6.5"),
         loot=("chest", "prize"), guards=2)
@@ -571,6 +594,152 @@ def operating_theatre(rng: random.Random, depth: int) -> SpecialRoom:
                 "fabricator on 14.5:6.5 size 1.3", "power-cells",
                 "loose-cables x2", "bloodstain on 9.5:8.5"),
         loot=("prize", "prize"), guards=2)
+
+
+def stone_heart(rng: random.Random, depth: int) -> SpecialRoom:
+    """Veins from every side to what is in the middle."""
+    return SpecialRoom(
+        (15, 15), ("heart 15 at 7.5:7.5",),
+        floor="scales" if depth >= 4 else "cave", wear=("cracks",),
+        runs=("root 0.6 curved through 1.4:2.2 3.4:4 4.4:5.2 6.6:5.9 mirrored 7.5",
+              "root 0.6 curved through 7.5:13.8 7.1:11 7.8:9.4 7.5:7.6",
+              "root 0.45 curved through 1.8:7.6 3.6:7.4 4.8:7.9 6.7:7 "
+              "mirrored 7.5"),
+        things=("cocoon on 7.5:6.5 size 1.8", "eggs x2", "bones x3",
+                "bloodstain on 7.5:8.5"),
+        loot=("gem", "gem", "prize"), guards=2)
+
+
+def clock_hall(rng: random.Random, depth: int) -> SpecialRoom:
+    """The floor is the face of a clock, stopped at some hour."""
+    hands = ((0.5, 2.8, 30 * rng.randrange(12)),
+             (0.3, 4.3, 30 * rng.randrange(12)))
+    return SpecialRoom(
+        (15, 15), ("circle 15 at 7.5:7.5",),
+        floor=rng.choice(("ashlar", "flagstone")),
+        inlays=(("black-glass", (
+            "rect 0.35x1.1 at 7.5:2 x12 about 7.5:7.5",
+            "rect 0.7x1.4 at 7.5:2 x4 about 7.5:7.5",
+            *(f"tube {wide} through 7.5:7.5 "
+              + _points([compass(turn, long, (7.5, 7.5))])
+              for wide, long, turn in hands))),),
+        runs=("groove along ring 12.8 9.4 at 7.5:7.5",),
+        things=("gears on 7.5:7.5 size 1.6", "gears x2",
+                "bell on 7.5:0.9", "workbench on 7.5:14 facing north"),
+        loot=("prize", "gold"), guards=2)
+
+
+def sun_temple(rng: random.Random, depth: int) -> SpecialRoom:
+    n = rng.choice((8, 12, 16))
+    return SpecialRoom(
+        (17, 17), ("circle 13 at 8.5:8.5",
+                   "circle 4 at 8.5:2 x4 about 8.5:8.5"),
+        floor=rng.choice(("ashlar", "setts")),
+        inlays=(("opus-romano", ("circle 5 at 8.5:8.5",)),
+                ("mosaic", (f"triangle {20 / n:g} at 8.5:4.3 "
+                            f"x{n} about 8.5:8.5",))),
+        runs=("braid 0.5 along circle 5.4 at 8.5:8.5",
+              f"groove along triangle {20 / n:g} at 8.5:4.3 "
+              f"x{n} about 8.5:8.5"),
+        things=("altar on 8.5:8.5 size 1.6",
+                "brazier x4 in ring 13.6", "statue x4 in ring 11.4 from 45"),
+        loot=("prize", "gold", "gold"), guards=2)
+
+
+def root_chamber(rng: random.Random, depth: int) -> SpecialRoom:
+    """Something great grows above, and this is what holds it."""
+    n = rng.choice((5, 6, 7))
+    sway = rng.choice((-1, 1))
+    return SpecialRoom(
+        (15, 15), ("rough circle 15.4 at 7.5:7.5",),
+        floor="dirt", wear=("moss",),
+        runs=(f"root 0.9 curved through 7.5:6.8 {7.5 + sway * 0.8:g}:5 "
+              f"{7.5 - sway * 0.6:g}:3 {7.5 + sway * 0.5:g}:0.8 "
+              f"x{n} about 7.5:7.5",),
+        things=("stump on 7.5:7.5 size 2.4", "mushroom x5", "fern x3",
+                "burial-niche on 7.5:0.9"),
+        loot=("prize", "gem"), guards=2)
+
+
+def chained_one(rng: random.Random, depth: int) -> SpecialRoom:
+    """Eight chains to a ring of runes, and what they held."""
+    empty = rng.random() < 0.5
+    return SpecialRoom(
+        (15, 15), ("cross 15 6 at 7.5:7.5", "octagon 11.4 at 7.5:7.5"),
+        floor=rng.choice(("flagstone", "ashlar", "setts")),
+        wear=("scratches", "blood"),
+        runs=("runes 0.8 along circle 4.6 at 7.5:7.5",
+              "chain 0.35 through 7.5:5.4 7.5:0.3 x4 about 7.5:7.5",
+              "chain 0.35 through 8.9:6.1 11:4 x4 about 7.5:7.5"),
+        things=("shackles on 7.5:7.5 size 1.5" if empty
+                else "monolith on 7.5:7.5 size 1.6",
+                "pillar x4 in ring 9.8 from 45", "bones x3"),
+        loot=("prize", "prize"), guards=1 if empty else 3)
+
+
+def broken_seal(rng: random.Random, depth: int) -> SpecialRoom:
+    """Rings of runes, and a rift right through them."""
+    turn = rng.randrange(180)
+    line = _points([compass(turn + a, r, (7.5, 7.5)) for a, r in (
+        (0, 6.4), (9, 4), (-20, 2), (170, 1.8), (190, 4), (180, 6.4))])
+    return SpecialRoom(
+        (15, 15), ("circle 15 at 7.5:7.5",),
+        floor=rng.choice(("ashlar", "black-glass")), wear=("cracks", "ash"),
+        inlays=(("mosaic", ("circle 5 at 7.5:7.5",)),),
+        runs=("runes 0.7 along circle 11 at 7.5:7.5",
+              "runes 0.7 along circle 5 at 7.5:7.5",
+              f"fissure 0.9 through {line}"),
+        things=("candelabrum x6 in ring 13", "rubble x2", "skull x2"),
+        loot=("prize", "gem"), guards=3)
+
+
+def game_board(rng: random.Random, depth: int) -> SpecialRoom:
+    """A game that somebody left before its end."""
+    dark = rng.choice(("black-glass", "opus-reticulatum"))
+    spots = rng.sample([(x, y) for x in range(8) for y in range(8)], 7)
+    pieces = ("statue", "statue", "statue", "obelisk", "idol", "pedestal",
+              "armor-stand")
+    return SpecialRoom(
+        (12, 12), ("rect 12x12 at 6:6 round 1",),
+        floor="ashlar",
+        inlays=((dark, tuple(
+            f"rect 1x1 at {2.5 + y % 2}:{2.5 + y} x4 by 2:0"
+            for y in range(8))),),
+        runs=("groove along rect 8x8 at 6:6", "braid 0.5 along "
+              "rect 9.2x9.2 at 6:6"),
+        things=tuple(f"{p} on {x + 2.5}:{y + 2.5}"
+                     for p, (x, y) in zip(pieces, spots)),
+        loot=("prize", "gold"), guards=2)
+
+
+def weeping_shrine(rng: random.Random, depth: int) -> SpecialRoom:
+    return SpecialRoom(
+        (13, 19), ("drop 12.6 at 6.5:9.5", "rect 2x4 at 6.5:3"),
+        floor=rng.choice(("fieldstone", "opus-romano", "ashlar")),
+        inlays=(("mosaic", ("drop 7.4 at 6.5:11.2",)),),
+        pools=(("water", ("drop 5 at 6.5:11.6",)),),
+        runs=("groove along drop 7.4 at 6.5:11.2",),
+        things=("statue on 6.5:5.5 size 1.4", "lily-pads",
+                "candelabrum on 2.5:11.5", "candelabrum on 10.5:11.5",
+                "urn x2"),
+        loot=("prize", "gem"), guards=1)
+
+
+def walking_maze(rng: random.Random, depth: int) -> SpecialRoom:
+    """A labyrinth without walls, to be walked with the head bowed."""
+    n = rng.choice((2, 3))
+    return SpecialRoom(
+        (15, 15), ("circle 11 at 7.5:7.5",
+                   "circle 5 at 7.5:2.5 x4 about 7.5:7.5"),
+        floor=rng.choice(("ashlar", "flagstone")),
+        inlays=(("mosaic", ("circle 1.8 at 7.5:7.5",)),
+                ("opus-romano", (f"spiral 0.6 9.6 {n} at 7.5:7.5",
+                                 "cut circle 1.8 at 7.5:7.5"))),
+        runs=(f"groove along spiral 0.6 9.6 {n} at 7.5:7.5",),
+        things=("glyph on 7.5:7.5", "bench on 1.5:7.5 facing east",
+                "bench on 13.5:7.5 facing west",
+                "candelabrum x4 in ring 12 from 0"),
+        loot=("prize",), guards=1)
 
 
 @dataclass(frozen=True)
@@ -621,6 +790,16 @@ SPECIAL_ROOMS: dict[str, Sort] = {
                                           "sewer")),
     "great-axe": Sort(great_axe, ("dungeon", "castle", "mine", "cave")),
     "operating-theatre": Sort(operating_theatre, deep=5, weight=0.5),
+    "stone-heart": Sort(stone_heart, deep=2),
+    "clock-hall": Sort(clock_hall, ("dungeon", "castle", "abyss")),
+    "sun-temple": Sort(sun_temple, ("dungeon", "crypt", "castle")),
+    "root-chamber": Sort(root_chamber, ("dungeon", "cave", "crypt")),
+    "chained-one": Sort(chained_one, ("dungeon", "crypt", "castle",
+                                      "abyss"), deep=2),
+    "broken-seal": Sort(broken_seal, deep=3),
+    "game-board": Sort(game_board, ("dungeon", "castle", "abyss")),
+    "weeping-shrine": Sort(weeping_shrine),
+    "walking-maze": Sort(walking_maze, ("dungeon", "crypt", "castle")),
     "three-idols": Sort(three_idols, ("dungeon", "crypt", "castle",
                                       "abyss")),
 }

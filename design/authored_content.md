@@ -333,9 +333,24 @@ runs: [pipe 0.5 curved through 10:12 16:9 24:8]
 **Shapes** are `circle`, `ellipse`, `rect`, `hexagon`, `octagon`, `star`, `ring`, `wedge`, `polygon`,
 `blob`, `tube`, `gear`, `flower`, `crescent` and `spiral`; `nhc/dungeon/shapes.py` lists their
 measures. A list adds up, and
-`cut` takes away. `torn` is
+`cut` takes away; `keep` leaves what two shapes share. There are also `triangle`, `cross`, `arch`,
+`lens`, `heart` and `drop`. `hollow W` leaves only a rim. `x6 about X:Y` repeats a shape all round a
+point, and `x4 by DX:DY` in a row. `torn` is
 ragged as broken metal and `rough` uneven as rock; `turn`, `round`, `curved`, `mirrored` and `flipped`
 do what they say. Angles are those of a compass: 0 is north and 90 is east.
+
+**Runs** are lines on the floor of any level, not only of a deck: `pipe`, `cable`, `duct`, `stripe`,
+`track`, `chain`, `root` (it tapers), `fissure`, `groove`, `braid` and `runes`, each with its width in
+squares if it is not the usual one. They go `through` points or `along` the edge of any shape, as in
+`runes 0.6 along circle 9 at 10:10`, and are mirrored and repeated as shapes are.
+
+**Inlays** are pieces of another floor, cut to the walls of the rooms, on any level but the outdoors:
+
+```yaml
+inlays:
+  - mosaic star 8 7 4 at 10:10
+  - {floor: brick, shape: [rect 9x7 at 10:10, cut rect 8x6 at 10:10]}
+```
 
 **Rooms** are laid in the order of the file, and each keeps off the ones before it, so that neighbours
 share a wall. Their names are numbers, which are written on the map, or words, for halls without one.

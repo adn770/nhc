@@ -305,6 +305,14 @@ def test_what_lies_behind_a_secret_door_is_not_drawn_for_players():
     assert hiding.level.tile_at(9, 6).feature == "stairs_down"
 
 
+def test_nor_are_the_lines_and_inlays_behind_it():
+    text = ("place: x\nruns: [groove through 4.5:1.5 5.5:1.5, root through 0:1 2:1]"
+            "\nplan: |\n  ...\n  <1.%s##\n  ...   #\n        >\n")
+    for door, lines in (("s", 1), ("+", 2)):
+        level = _what_players_see(build(text % door))
+        assert len(level.runs) == lines
+
+
 @pytest.mark.parametrize("name", ["watchtower", "farmstead", "derelict"])
 def test_the_examples_are_good_ones(name):
     """The files that the documentation points at have no problems."""

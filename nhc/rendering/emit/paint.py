@@ -124,7 +124,7 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
         "water": [], "lava": [], "chasm": [], "grass": [],
         "paved": [], "brick": [], "flagstone": [],
         "opus_romano": [], "fieldstone": [], "pavement": [],
-        "ground": [],
+        "ground": [], "inlay": [],
     }
     for region in builder.regions:
         rid = region.id
@@ -175,6 +175,13 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
             material=FLOORS[getattr(room, "floor", "") or "plain"](
                 ctx.seed + 333 + idx),
         )))
+
+    # What is laid into their floors.
+    for rid in terrain_region_ids["inlay"]:
+        n = int(rid.split(".")[1])
+        result.append(_wrap(_make_paint_op(
+            region_ref=rid,
+            material=FLOORS[level.inlays[n].floor](ctx.seed + 91 + n))))
 
     # 3. Terrain regions — water / lava / chasm / grass clusters
     # picked up by emit_regions land here as PaintOps with the

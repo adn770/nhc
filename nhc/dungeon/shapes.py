@@ -4,7 +4,8 @@ For floors that squares cannot draw. A shape is a kind, its measures and
 where its middle is, all in squares and fractions of them; ``0:0`` is
 the north-west corner of the plan. Angles are those of a compass, in
 degrees: 0 is north and 90 is east. A list of shapes adds up, and what
-begins with ``cut`` is taken away from what came before::
+begins with ``cut`` is taken away from what came before, and with
+``keep`` only what both have in common stays::
 
     circle D at X:Y             rect WxH at X:Y [round R]
     ellipse WxH at X:Y          hexagon D at X:Y   octagon D at X:Y
@@ -13,13 +14,21 @@ begins with ``cut`` is taken away from what came before::
     star POINTS OUTER INNER at X:Y      gear TEETH OUTER INNER at X:Y
     flower PETALS D at X:Y              crescent D at X:Y
     spiral WIDTH D TURNS at X:Y         (a passage winding in)
+    triangle D at X:Y           cross D ARM at X:Y
+    arch WxH at X:Y             lens WxH at X:Y     (as an eye is)
+    heart D at X:Y              drop D at X:Y
     tube WIDTH [curved] through X:Y X:Y...
 
 Any of them can be ``torn`` (ragged, like broken metal) or ``rough``
 (uneven, like rock), be turned with ``turn DEGREES``, have its corners
 taken off with ``round R``, and be doubled by a mirror: ``mirrored 32``
 stands at X 32 and gives it a twin to the other side, ``flipped 20`` lies
-at Y 20 and gives it one above or below.
+at Y 20 and gives it one above or below. ``hollow W`` leaves only its
+rim, W wide. ``x6 about X:Y`` repeats it all round a point, turned as it
+goes, and ``x4 by DX:DY`` in a row, each so far from the last.
+
+Lines go ``[curved] through X:Y X:Y...`` or ``along SHAPE``, round the
+edge of any of the above. They can be mirrored and repeated as well.
 """
 
 from __future__ import annotations
@@ -27,7 +36,8 @@ from __future__ import annotations
 import math
 import random
 import re
-from typing import Iterable
+from collections.abc import Callable, Iterable
+from typing import Any
 
 from shapely import affinity
 from shapely.geometry import LineString, Point as Dot, Polygon
@@ -40,9 +50,11 @@ Point = tuple[float, float]
 
 KINDS = ("circle", "ellipse", "rect", "hexagon", "octagon", "ring", "wedge",
          "star", "gear", "flower", "crescent", "spiral",
+         "triangle", "cross", "arch", "lens", "heart", "drop",
          "polygon", "blob", "tube")
 _NUMBER = r"\d+(?:\.\d+)?"
 _POINT = re.compile(rf"(-?{_NUMBER}):(-?{_NUMBER})")
+MOST_COPIES = 72
 _SIDES = 96         # of a whole circle
 _MEASURES = {
     "circle": (1, "a circle is one number, its width: circle 7"),
@@ -59,6 +71,12 @@ _MEASURES = {
     "crescent": (1, "a crescent is one number, its width: crescent 9"),
     "spiral": (3, "a spiral is as wide as its passage, as wide in all, and "
                   "goes round so many times: spiral 2 15 2"),
+    "triangle": (1, "a triangle is one number, its width: triangle 8"),
+    "cross": (2, "a cross has its width and that of its arms: cross 9 3"),
+    "arch": (2, "an arch is as wide and high as: arch 6x9"),
+    "lens": (2, "a lens is as wide and high as: lens 12x5"),
+    "heart": (1, "a heart is one number, its width: heart 9"),
+    "drop": (1, "a drop is one number, its width: drop 6"),
     "polygon": (0, "a polygon is only its points"),
     "blob": (0, "a blob is only its points"),
 }
@@ -101,6 +119,54 @@ def _take(pattern: str, text: str) -> tuple[re.Match | None, str]:
     if match is None:
         return None, text
     return match, text[:match.start()] + " " + text[match.end():]
+
+
+def _copies(text: str) -> tuple[Callable[[Any], list[Any]], str]:
+    """How a shape or a line is doubled and repeated, and the rest of
+    the text."""
+    about, rest = _take(
+        rf"\bx(\d+) about (-?{_NUMBER}):(-?{_NUMBER})", text)
+    by, rest = _take(rf"\bx(\d+) by (-?{_NUMBER}):(-?{_NUMBER})", rest)
+    mirror, rest = _take(rf"\bmirrored (?:at )?({_NUMBER})", rest)
+    flip, rest = _take(rf"\bflipped (?:at )?({_NUMBER})", rest)
+    for said in (about, by):
+        if said and not 2 <= int(said[1]) <= MOST_COPIES:
+            raise ValueError(
+                f"a shape is repeated two or more times, up to {MOST_COPIES}")
+
+    def spread(geom: Any) -> list[Any]:
+        out = [geom]
+        if mirror:
+            at = (float(mirror[1]), 0)
+            out += [affinity.scale(g, -1, 1, origin=at) for g in out]
+        if flip:
+            at = (0, float(flip[1]))
+            out += [affinity.scale(g, 1, -1, origin=at) for g in out]
+        if by:
+            dx, dy = float(by[2]), float(by[3])
+            out = [affinity.translate(g, dx * i, dy * i)
+                   for i in range(int(by[1])) for g in out]
+        if about:
+            n, at = int(about[1]), (float(about[2]), float(about[3]))
+            out = [affinity.rotate(g, 360 * i / n, origin=at)
+                   for i in range(n) for g in out]
+        return out
+
+    return spread, rest
+
+
+def parse_lines(text: str) -> list[LineString]:
+    """The lines of a phrase: through points, or along a shape."""
+    said = " ".join(text.split())
+    if not said.startswith("along "):
+        spread, rest = _copies(said)
+        return spread(parse_path(rest))
+    op, shape = parse_shape(said.removeprefix("along "))
+    if op:
+        raise ValueError(f'a line goes along a shape, without "{op}"')
+    return [LineString(ring.coords)
+            for part in getattr(shape, "geoms", (shape,))
+            for ring in (part.exterior, *part.interiors)]
 
 
 def parse_path(text: str) -> LineString:
@@ -146,16 +212,17 @@ def _uneven(polygon: Polygon, text: str, step: float, reach: float,
     return out if out.is_valid else out.buffer(0)
 
 
-def parse_shape(text: str) -> tuple[bool, Polygon]:
-    """One shape; the first value says whether it cuts."""
+def parse_shape(text: str) -> tuple[str, Any]:
+    """One shape, after what it does to those before it: ``cut``,
+    ``keep``, or nothing if it adds to them."""
     said = " ".join(text.split())
-    cut, rest = _take(r"^cut\b", said)
+    op, rest = _take(r"^(?:cut|keep)\b", said)
+    spread, rest = _copies(rest)
     torn, rest = _take(r"\btorn\b", rest)
     rough, rest = _take(r"\brough\b", rest)
     turn, rest = _take(rf"\bturn (-?{_NUMBER})", rest)
     rounded, rest = _take(rf"\bround ({_NUMBER})", rest)
-    mirror, rest = _take(rf"\bmirrored (?:at )?({_NUMBER})", rest)
-    flip, rest = _take(rf"\bflipped (?:at )?({_NUMBER})", rest)
+    hollow, rest = _take(rf"\bhollow ({_NUMBER})", rest)
     span, rest = _take(rf"\bfrom (-?{_NUMBER}) to (-?{_NUMBER})", rest)
     words = rest.split()
     kind = words[0] if words else ""
@@ -207,15 +274,15 @@ def parse_shape(text: str) -> tuple[bool, Polygon]:
         out = _uneven(out, said, 1.1, 0.5, curved=False)
     if rough:
         out = _uneven(out, said, 1.6, 0.45, curved=True)
-    if mirror:
-        x = float(mirror[1])
-        out = unary_union([out, affinity.scale(out, -1, 1, origin=(x, 0))])
-    if flip:
-        y = float(flip[1])
-        out = unary_union([out, affinity.scale(out, 1, -1, origin=(0, y))])
+    if hollow:
+        out = out.difference(out.buffer(-float(hollow[1]),
+                                        join_style="mitre"))
+    copies = spread(out)
+    if len(copies) > 1:
+        out = unary_union(copies)
     if out.is_empty:
         raise ValueError("there is nothing left of it")
-    return cut is not None, out
+    return op[0] if op else "", out
 
 
 def _about(kind: str, sizes: list[float], at: Point,
@@ -254,6 +321,8 @@ def _about(kind: str, sizes: list[float], at: Point,
         r = sizes[0] / 2
         return Dot(at).buffer(r, quad_segs=24).difference(
             Dot(at[0] + r * 0.62, at[1]).buffer(r * 0.8, quad_segs=24))
+    if kind in _DRAWN:
+        return _DRAWN[kind](sizes, at)
     if kind == "spiral":
         return _spiral(*sizes, at)
     if kind == "wedge":
@@ -274,6 +343,80 @@ def _about(kind: str, sizes: list[float], at: Point,
     arc = _arc(*span)
     return Polygon([compass(a, outer / 2, at) for a in arc]
                    + [compass(a, inner / 2, at) for a in reversed(arc)])
+
+
+def _triangle(sizes: list[float], at: Point) -> Polygon:
+    half = sizes[0] / 2
+    up = half * math.sqrt(3) / 2
+    return Polygon([(at[0], at[1] - up), (at[0] + half, at[1] + up),
+                    (at[0] - half, at[1] + up)])
+
+
+def _cross(sizes: list[float], at: Point) -> Polygon:
+    out, arm = sizes[0] / 2, sizes[1] / 2
+    if arm >= out:
+        raise ValueError("a cross is wider than its arms: cross 9 3")
+    corner = [(arm, -out), (arm, -arm), (out, -arm)]
+    points = []
+    for _ in range(4):
+        points += [(at[0] + x, at[1] + y) for x, y in corner]
+        corner = [(-y, x) for x, y in corner]
+    return Polygon(points)
+
+
+def _arch(sizes: list[float], at: Point) -> Polygon:
+    """Square to the south and round to the north."""
+    r, high = sizes[0] / 2, sizes[1]
+    if high < r:
+        raise ValueError("an arch is at least as high as half its width: "
+                         "arch 6x9")
+    top, foot = at[1] - high / 2, at[1] + high / 2
+    return Polygon([compass(a, r, (at[0], top + r)) for a in _arc(270, 90)]
+                   + [(at[0] + r, foot), (at[0] - r, foot)])
+
+
+def _lens(sizes: list[float], at: Point) -> Polygon:
+    """What two circles share, its corners to the east and west."""
+    half, up = sizes[0] / 2, sizes[1] / 2
+    if up > half:
+        raise ValueError("a lens is wider than it is high: lens 12x5, and "
+                         "turn 90 stands it up")
+    r = (half ** 2 + up ** 2) / (2 * up)
+    return Dot(at[0], at[1] + r - up).buffer(r, quad_segs=48).intersection(
+        Dot(at[0], at[1] - r + up).buffer(r, quad_segs=48))
+
+
+def _heart(sizes: list[float], at: Point) -> Polygon:
+    line = Polygon([
+        (16 * math.sin(a) ** 3,
+         -(13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a)
+           - math.cos(4 * a)))
+        for a in (math.tau * i / _SIDES for i in range(_SIDES))])
+    return _fitted(line, sizes[0], sizes[0], at)
+
+
+def _drop(sizes: list[float], at: Point) -> Polygon:
+    """Round to the south, and it ends in a point to the north."""
+    line = Polygon([
+        (math.sin(a) * math.sin(a / 2) ** 1.5, -math.cos(a))
+        for a in (math.tau * i / _SIDES for i in range(_SIDES))])
+    return _fitted(line, sizes[0], sizes[0] * 1.5, at)
+
+
+def _fitted(shape: Polygon, wide: float, high: float, at: Point) -> Polygon:
+    """Made as big as that, with the middle of its frame there."""
+    x0, y0, x1, y1 = shape.bounds
+    shape = affinity.scale(shape, wide / (x1 - x0), high / (y1 - y0),
+                           origin=(0, 0))
+    x0, y0, x1, y1 = shape.bounds
+    return affinity.translate(
+        shape, at[0] - (x0 + x1) / 2, at[1] - (y0 + y1) / 2)
+
+
+_DRAWN: dict[str, Callable[[list[float], Point], Polygon]] = {
+    "triangle": _triangle, "cross": _cross, "arch": _arch, "lens": _lens,
+    "heart": _heart, "drop": _drop,
+}
 
 
 def _gear(teeth: int, outer: float, inner: float, at: Point) -> Polygon:
@@ -302,7 +445,8 @@ def _flower(petals: int, r: float, at: Point) -> Polygon:
            if petals > 4 else Dot(at).buffer(r - petal * 1.5, quad_segs=24)]
     out += [Dot(compass(360 * i / petals, r - petal, at)).buffer(
         petal, quad_segs=24) for i in range(petals)]
-    return unary_union(out)
+    # (without the pinpricks left where two petals meet the middle)
+    return Polygon(unary_union(out).exterior)
 
 
 def _spiral(width: float, across: float, turns: float, at: Point) -> Polygon:
@@ -323,8 +467,10 @@ def parse_shapes(texts: Iterable[str]):
     """A list of shapes put together, as a polygon (or several)."""
     out = Polygon()
     for text in texts:
-        cut, shape = parse_shape(text)
-        out = out.difference(shape) if cut else unary_union([out, shape])
+        op, shape = parse_shape(text)
+        out = (out.difference(shape) if op == "cut"
+               else out.intersection(shape) if op == "keep"
+               else unary_union([out, shape]))
     if out.geom_type == "GeometryCollection":
         out = unary_union([g for g in out.geoms if g.area])
     return orient(out) if out.geom_type == "Polygon" else out

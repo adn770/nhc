@@ -373,6 +373,11 @@ guards. `Sort` says how common it is, and in which themes and depths.
    a door of their own, bridges pools that would split the floor, and
    furnishes it.
 
+Their `inlays` and `runs` (`nhc/dungeon/inlays.py`) draw on the floor: a
+chessboard, the face of a clock, runes broken by a fissure. Ordinary
+paved rooms get a pattern in the middle from `PATTERNS` in `furnish.py`,
+by the kind of room (`MEDALLIONS`).
+
 `GenerationParams.special_rooms` is the chance of one, 0 by default;
 the game asks for `SPECIAL_ROOM_SHARE`. Large floors may have several.
 Stairs, vaults and random furniture keep out of them.

@@ -3030,6 +3030,33 @@ content:
 
 # What special rooms are called, and what one sees on walking in
 special_room:
+  stone-heart:
+    name: "The stone heart"
+    text: "Thick veins run over the floor to something in the middle. It may have moved."
+  clock-hall:
+    name: "The clock hall"
+    text: "The whole floor is the face of a clock. It has stopped."
+  sun-temple:
+    name: "The temple of the sun"
+    text: "Rays of small stones spread from the altar. No light has ever come down here."
+  root-chamber:
+    name: "The root chamber"
+    text: "Roots as thick as a leg come out of one stump and go into the walls."
+  chained-one:
+    name: "The chains"
+    text: "Eight chains, all to the same spot, and runes about it."
+  broken-seal:
+    name: "The broken seal"
+    text: "Two rings of runes, and a crack that goes through both. Whatever they kept in is out."
+  game-board:
+    name: "The game board"
+    text: "Squares of two colours, and pieces as tall as you. Whose turn is it?"
+  weeping-shrine:
+    name: "The shrine of the tear"
+    text: "A statue with its face in its hands, over a pool in the shape of a tear."
+  walking-maze:
+    name: "The winding path"
+    text: "A path of pale stone winds in to the middle, worn by many feet."
   rotunda:
     name: "The rotunda"
     text: "A ring of pillars goes round a closed chamber."

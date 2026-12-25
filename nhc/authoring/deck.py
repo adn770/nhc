@@ -31,10 +31,10 @@ from shapely import affinity
 from nhc.authoring.indoors import _set_stairs
 from nhc.authoring.plan import PlanRoom
 from nhc.dungeon.shapes import (
-    chord, nearest, parse_path, parse_shapes, pieces_of,
+    chord, nearest, parse_shapes, pieces_of,
 )
 from nhc.dungeon.model import (
-    Hull, Level, Rect, Room, Run, SurfaceType, Terrain, Tile, VectorShape,
+    Hull, Level, Rect, Room, SurfaceType, Terrain, Tile, VectorShape,
     edge_between,
 )
 from nhc.dungeon.placing import SIDES, PlacingError
@@ -43,7 +43,6 @@ from nhc.utils.words import did_you_mean
 
 Square = tuple[int, int]
 
-RUNS = ("pipe", "cable", "duct", "stripe", "track")
 DOOR = "sliding"            # what a way is if it does not say
 OUT = "out"
 WINDOW = "window"
@@ -72,7 +71,6 @@ class DeckSpec:
     outside: set[str] = field(default_factory=set)
     numbers: dict[str, tuple[float, float]] = field(default_factory=dict)
     ways: list[DeckWay] = field(default_factory=list)
-    runs: list[Run] = field(default_factory=list)
 
     def size(self) -> tuple[int, int]:
         everything = unary_union([self.hull, *self.shapes.values()])
@@ -105,22 +103,6 @@ def parse_deck_way(text: str) -> DeckWay:
         match[1], match[2], style,
         (float(match[5]), float(match[6])) if match[5] else None,
         float(match[4] or 1))
-
-
-def parse_run(text: str) -> Run:
-    """``pipe 0.4 through 3:4 9:4``, ``cable curved through ...``."""
-    words = text.split()
-    kind = words[0] if words else ""
-    if kind not in RUNS:
-        raise ValueError(f'no run is called "{kind}"'
-                         f"{did_you_mean(kind, RUNS)}: {', '.join(RUNS)}")
-    width = 0.0
-    if len(words) > 1 and re.fullmatch(_N, words[1]):
-        width = float(words.pop(1))
-        if not 0.1 <= width <= 8:
-            raise ValueError("a run is 0.1 to 8 squares wide")
-    line = parse_path(" ".join(words[1:]))
-    return Run(kind, [tuple(p) for p in line.coords], width)
 
 
 def build_deck(
@@ -168,9 +150,6 @@ def build_deck(
     level.rooms = rooms
     level.hull = Hull(
         orient(hull), deck.bulk, deck.walls, deck.buried, hull_cuts)
-    level.runs = [
-        Run(r.kind, [(x + margin, y + margin) for x, y in r.points], r.width)
-        for r in deck.runs]
     for square, number in owner.items():
         for near in ((square[0] - 1, square[1]), (square[0], square[1] - 1)):
             if near in owner and owner[near] != number:

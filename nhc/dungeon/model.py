@@ -897,6 +897,17 @@ class Pool:
 
 
 @dataclass
+class Inlay:
+    """A piece of another floor, of any shape, laid into a room's.
+
+    It is only for the eye. What of it lies outside the rooms is not
+    drawn.
+    """
+    floor: str                  # one of ``FLOORS`` in ``surfaces.py``
+    polygon: Any                # in squares of the level
+
+
+@dataclass
 class GroundPatch:
     """A piece of ground unlike the rest: a field, a path, a bog.
 
@@ -1093,6 +1104,7 @@ class Level(FillsDefaults):
     runs: list[Run] = field(default_factory=list)
     # Pools that do not go by squares.
     pools: list[Pool] = field(default_factory=list)
+    inlays: list[Inlay] = field(default_factory=list)
     # World-space origin of the tile grid. Surfaces and dungeons keep
     # ``(0, 0)`` so ``tiles[y][x]`` is a world coordinate. Building
     # floors allocate a footprint-sized grid anchored at the building's

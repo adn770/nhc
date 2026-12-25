@@ -26,7 +26,9 @@ from nhc.dungeon.model import (
 from nhc.rendering._cave_geometry import (
     _build_cave_wall_geometry, _trace_cave_boundary_coords,
 )
-from nhc.rendering._dungeon_polygon import _build_dungeon_polygon
+from nhc.rendering._dungeon_polygon import (
+    _build_dungeon_polygon, _room_shapely_polygon,
+)
 from nhc.rendering._render_context import (
     RenderContext, build_render_context,
 )
@@ -1029,6 +1031,28 @@ def _street_family(level: Any) -> int | None:
     return material[0] if material else None
 
 
+def _emit_inlays(builder: FloorIRBuilder) -> None:
+    """Pieces of other floors, as far as the walls of the rooms."""
+    from shapely import affinity
+    from shapely.ops import unary_union
+
+    inlays = getattr(builder.ctx.level, "inlays", None)
+    if not inlays:
+        return
+    rooms = unary_union([
+        outline for outline in map(
+            _room_shapely_polygon, builder.ctx.level.rooms)
+        if outline is not None])
+    for i, inlay in enumerate(inlays):
+        shape = affinity.scale(
+            inlay.polygon, CELL, CELL, origin=(0, 0)).intersection(rooms)
+        for j, part in enumerate(getattr(shape, "geoms", (shape,))):
+            if part.geom_type == "Polygon" and part.area > 1.0:
+                builder.add_region(
+                    id=f"inlay.{i}.{j}", shape_tag="inlay",
+                    polygon=_shapely_to_polygon(part))
+
+
 def emit_regions(builder: FloorIRBuilder) -> None:
     """Register polygon regions ops reference by id.
 
@@ -1127,6 +1151,7 @@ def emit_regions(builder: FloorIRBuilder) -> None:
             shape_tag=shape_tag,
             outline=outline_override,
         )
+    _emit_inlays(builder)
     # Terrain regions — one per disjoint cluster of WATER / LAVA /
     # CHASM / GRASS tiles. The v5 emit_paints pipeline references
     # these by id ("water.<i>", "lava.<i>", ...) when it produces

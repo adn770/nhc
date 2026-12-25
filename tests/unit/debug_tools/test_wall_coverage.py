@@ -49,15 +49,15 @@ async def test_get_wall_coverage_seed42_summary() -> None:
 
 @pytest.mark.asyncio
 async def test_get_wall_coverage_seed7_octagon() -> None:
-    """seed7_octagon (10 rect + 8 smooth rooms + corridor) emits 19
-    StrokeOps."""
+    """seed7_octagon (10 rect + 8 smooth rooms + corridor) emits 20
+    StrokeOps, one of them the line of a pattern on the floor."""
     from nhc.debug_tools.tools.ir_query import GetWallCoverageTool
     result = await GetWallCoverageTool().execute(
         path=str(_FIXTURE_OCTAGON),
     )
     assert "error" not in result
-    assert result["stroke_count"] == 19
-    assert sum(result["by_treatment"].values()) == 19
+    assert result["stroke_count"] == 20
+    assert sum(result["by_treatment"].values()) == 20
 
 
 @pytest.mark.asyncio

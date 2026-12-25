@@ -3113,6 +3113,33 @@ content:
 
 # What special rooms are called, and what one sees on walking in
 special_room:
+  stone-heart:
+    name: "El corazón de piedra"
+    text: "Unas venas gruesas van por el suelo hasta algo en el centro. Puede que se haya movido."
+  clock-hall:
+    name: "La sala del reloj"
+    text: "Todo el suelo es la esfera de un reloj. Está parado."
+  sun-temple:
+    name: "El templo del sol"
+    text: "Del altar salen rayos hechos de piedrecitas. Aquí abajo nunca ha llegado la luz."
+  root-chamber:
+    name: "La cámara de las raíces"
+    text: "De un tocón salen raíces gruesas como una pierna, que se meten en las paredes."
+  chained-one:
+    name: "Las cadenas"
+    text: "Ocho cadenas que van todas al mismo punto, y runas alrededor."
+  broken-seal:
+    name: "El sello roto"
+    text: "Dos anillos de runas y una grieta que los atraviesa a ambos. Lo que encerraban ya está fuera."
+  game-board:
+    name: "El tablero"
+    text: "Casillas de dos colores y piezas tan altas como tú. ¿A quién le toca?"
+  weeping-shrine:
+    name: "El santuario de la lágrima"
+    text: "Una estatua con la cara entre las manos, ante un estanque en forma de lágrima."
+  walking-maze:
+    name: "El camino que serpentea"
+    text: "Un camino de piedra clara da vueltas hasta el centro, gastado por muchos pies."
   rotunda:
     name: "La rotonda"
     text: "Un círculo de pilares rodea una cámara cerrada."

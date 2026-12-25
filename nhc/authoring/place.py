@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from nhc.authoring.deck import DeckSpec, parse_deck_way, parse_run
+from nhc.authoring.deck import DeckSpec, parse_deck_way
 from nhc.authoring.indoors import (
     Way, parse_footprint, parse_interior, parse_stairs, parse_way,
 )
@@ -25,6 +25,8 @@ from nhc.authoring.outdoors import (
 )
 from nhc.authoring.plan import MARKS, Plan, parse_plan
 from nhc.authoring.problems import PlaceError, Problem
+from nhc.dungeon.inlays import parse_inlay, parse_runs
+from nhc.dungeon.model import Inlay, Run
 from nhc.dungeon.shapes import parse_shapes
 from nhc.authoring.source import Map, Seq, Text, read
 from nhc.dungeon.furnish import FURNISHINGS
@@ -186,6 +188,8 @@ class LevelSpec:
     drawn: dict[str, set] = field(default_factory=dict)     # its rooms
     ways: list[Way] = field(default_factory=list)
     deck: DeckSpec | None = None
+    runs: list[Run] = field(default_factory=list)
+    inlays: list[Inlay] = field(default_factory=list)
     entrance: str = ""
     stairs: dict[str, str] = field(default_factory=dict)
 
@@ -291,7 +295,7 @@ LITTER = ("none", "stones", "bones")
 _LEVEL_KEYS = ("plan", "name", "theme", "litter", *_SURFACES, "marks", "rooms",
                "doors", "links", "outdoors", "buildings", "things",
                "footprint", "interior", "ways", "entrance", "stairs", "deck",
-               "runs")
+               "runs", "inlays")
 _ROOM_KEYS = ("name", "read", "secret", *_SURFACES, "shape", "dress",
               "things", "creatures", "treasure", "tags", "light")
 # Read and accepted, for the day the game plays them.
@@ -429,6 +433,7 @@ def _level(r: _Reader, level_id: str, data: Map, line: int) -> LevelSpec:
         footprint=footprint)
     if "deck" in data:
         _deck(r, spec, data)
+    _on_the_floor(r, spec, data)
     _indoors(r, spec, data)
     for value in r.listed(data.get("things")):
         _thing(r, spec, value)
@@ -483,7 +488,7 @@ def _geometry(r: _Reader, value: Any, what: str):
 
 
 def _deck(r: _Reader, spec: LevelSpec, data: Map) -> None:
-    """``deck: {hull, bulk, skin}``, with ``ways`` and ``runs``."""
+    """``deck: {hull, bulk, skin}``, with its ``ways``."""
     said = r.keys(data["deck"], ("hull", "walls", "bulk", "skin", "buried"),
                   "a deck")
     if "hull" not in said:
@@ -509,13 +514,32 @@ def _deck(r: _Reader, spec: LevelSpec, data: Map) -> None:
         spec.deck.bulk = r.one_of(said["bulk"], FLOORS, "floor") or "plain"
     if "skin" in said:
         spec.deck.skin = _size(r, said["skin"])
-    for key, parse, out in (("ways", parse_deck_way, spec.deck.ways),
-                            ("runs", parse_run, spec.deck.runs)):
-        for value in r.listed(data.get(key)):
-            try:
-                out.append(parse(r.text(value, f"one of the {key}")))
-            except ValueError as e:
-                r.wrong(value, str(e))
+    for value in r.listed(data.get("ways")):
+        try:
+            spec.deck.ways.append(parse_deck_way(
+                r.text(value, "one of the ways")))
+        except ValueError as e:
+            r.wrong(value, str(e))
+
+
+def _on_the_floor(r: _Reader, spec: LevelSpec, data: Map) -> None:
+    """``runs`` and ``inlays``, in squares of the plan from its corner."""
+    for value in r.listed(data.get("runs")):
+        try:
+            spec.runs += parse_runs(r.text(value, "one of the runs"))
+        except ValueError as e:
+            r.wrong(value, str(e))
+    for value in r.listed(data.get("inlays")):
+        try:
+            if isinstance(value, Text):
+                spec.inlays.append(parse_inlay(value))
+                continue
+            said = r.keys(value, ("floor", "shape"), "an inlay")
+            spec.inlays.append(parse_inlay(
+                r.text(said.get("floor") or "", "a floor"),
+                [r.text(v, "a shape") for v in r.listed(said.get("shape"))]))
+        except ValueError as e:
+            r.wrong(value, str(e))
 
 
 _HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")

@@ -3394,6 +3394,33 @@ content:
 
 # What special rooms are called, and what one sees on walking in
 special_room:
+  stone-heart:
+    name: "El cor de pedra"
+    text: "Unes venes gruixudes van per terra fins a una cosa al mig. Potser s'ha mogut."
+  clock-hall:
+    name: "La sala del rellotge"
+    text: "Tot el terra és l'esfera d'un rellotge. Està aturat."
+  sun-temple:
+    name: "El temple del sol"
+    text: "De l'altar surten raigs fets de pedretes. Aquí baix no hi ha tocat mai la llum."
+  root-chamber:
+    name: "La cambra de les arrels"
+    text: "D'una soca surten arrels gruixudes com una cama, que es fiquen a les parets."
+  chained-one:
+    name: "Les cadenes"
+    text: "Vuit cadenes que van totes al mateix punt, i runes al voltant."
+  broken-seal:
+    name: "El segell trencat"
+    text: "Dos anells de runes i una esquerda que els travessa tots dos. El que hi tenien tancat ja és fora."
+  game-board:
+    name: "El tauler"
+    text: "Caselles de dos colors i peces tan altes com tu. A qui li toca?"
+  weeping-shrine:
+    name: "El santuari de la llàgrima"
+    text: "Una estàtua amb la cara entre les mans, davant d'una bassa en forma de llàgrima."
+  walking-maze:
+    name: "El camí que giravolta"
+    text: "Un camí de pedra clara giravolta fins al mig, gastat per molts peus."
   rotunda:
     name: "La rotonda"
     text: "Un cercle de pilars envolta una cambra tancada."

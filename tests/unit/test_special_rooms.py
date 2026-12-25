@@ -13,6 +13,7 @@ from shapely.geometry import Point
 from nhc.dungeon.edges import edge_blocks_movement
 from nhc.dungeon.generator import GenerationParams
 from nhc.dungeon.generators._special import Laid, lay
+from nhc.dungeon.inlays import parse_inlay, parse_runs
 from nhc.dungeon.model import SurfaceType, Terrain, VectorShape
 from nhc.dungeon.pipeline import generate_level
 from nhc.dungeon.placing import parse_phrase
@@ -85,6 +86,10 @@ def test_it_can_be_drawn_in_every_way(kind):
 def test_what_it_asks_for_exists(kind):
     for seed in range(6):
         room = SPECIAL_ROOMS[kind].make(random.Random(seed), 6)
+        for floor_, shapes in room.inlays:
+            assert parse_inlay(floor_, shapes).floor != room.floor
+        for words in room.runs:
+            assert parse_runs(words)
         for part in (room, *room.chambers):
             assert part.floor in FLOORS
             for words in part.things:
@@ -451,6 +456,26 @@ def test_the_browser_uncovers_the_wall_round_a_chamber_but_not_its_floor(
             assert piece.intersection(vault.buffer(-0.12)).area < 1e-3
             assert piece.within(Point(x + 0.5, y + 0.5).buffer(0.8))
     assert not client._gather_clips(level), "each is told once"
+
+
+def test_inlays_and_lines_turn_with_their_room(monkeypatch):
+    """The board of the game stays on its floor, whichever way it lies."""
+    from nhc.dungeon.generators import _special
+
+    monkeypatch.setattr(_special, "kinds_for", lambda *_: {"game-board": 1.0})
+    found = 0
+    for seed in range(12):
+        level = floor(seed, width=120)
+        for room in specials(level):
+            (board,) = [i for i in level.inlays
+                        if i.floor in ("black-glass", "opus-reticulatum")
+                        and room.shape.polygon.intersects(i.polygon)]
+            assert room.shape.polygon.buffer(0.01).covers(board.polygon)
+            assert board.polygon.area == pytest.approx(32, abs=0.1)
+            found += 1
+            edges = [Point(p) for run in level.runs for p in run.points]
+            assert any(room.shape.polygon.contains(p) for p in edges)
+    assert found
 
 
 def test_no_special_room_goes_by_the_name_of_an_ordinary_one():
