@@ -29,13 +29,16 @@ INTERIORS: dict[str, tuple[tuple[str, ...], ...]] = {
     "residential": (("kitchen", "bedroom", "workshop"),
                     ("bedroom", "study")),
     "ruin": (("ruin",),),
-    "shop": (("shop", "cellar"), ("bedroom", "study")),
+    "shop": (("shop", "workshop", "cellar"), ("bedroom", "study")),
     "stable": (("stable",), ("granary",)),
     "temple": (("temple", "study"), ("bedroom",)),
     "tower": (("guardroom", "kitchen", "cellar"), ("bedroom", "armory"),
               ("study", "library")),
     "training": (("training", "armory"), ("barracks",)),
 }
+
+# What those who live in a house may work at, in its workshop.
+TRADES = ("workshop", "bakery", "butchery", "pottery", "tannery", "weaving")
 
 # The floors of a house: on the ground, and on boards above it.
 GROUND_FLOORS: dict[str, tuple[str, ...]] = {
@@ -53,6 +56,9 @@ GROUND_FLOORS: dict[str, tuple[str, ...]] = {
     "tavern": ("oak", "flagstone", "weathered-wood"),
     "temple": ("mosaic", "opus-romano"),
     "training": ("sand", "dirt"), "workshop": ("brick", "pine"),
+    "bakery": ("brick", "flagstone"), "butchery": ("flagstone", "setts"),
+    "pottery": ("brick", "cobblestone"), "tannery": ("cobblestone", "dirt"),
+    "weaving": ("pine", "oak"),
 }
 UPPER_FLOORS: dict[str, tuple[str, ...]] = {
     "bedroom": ("oak", "herringbone", "walnut"),
@@ -77,17 +83,25 @@ SMALLEST = 9
 def furnish_building(building: Building, use: str) -> None:
     """Furnish the rooms of each floor, once."""
     floors = INTERIORS[use]
+    trade = random.Random(f"{building.id}:trade").choice(TRADES)
     for index, floor in enumerate(building.floors):
         if floor.decor:
             continue
         kinds = floors[min(index, len(floors) - 1)]
         rooms = sorted(
             floor.rooms, key=lambda r: -r.rect.width * r.rect.height)
+        if use == "residential" and not index and len(rooms) < 3:
+            # A small house: with no floor above, they sleep below.
+            live = "cottage" if len(building.floors) == 1 else "kitchen"
+            kinds = (live, "workshop")
         for i, room in enumerate(rooms):
-            _lay_floor(building, floor, index, room, kinds[i % len(kinds)])
+            kind = kinds[i % len(kinds)]
+            if kind == "workshop":
+                kind = trade
+            _lay_floor(building, floor, index, room, kind)
             if room.rect.width * room.rect.height < SMALLEST:
                 continue
-            furnish_room(floor, room, kinds[i % len(kinds)], random.Random(
+            furnish_room(floor, room, kind, random.Random(
                 f"{building.id}:{index}:{i}:furniture"))
 
 

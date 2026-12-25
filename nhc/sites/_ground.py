@@ -79,6 +79,11 @@ def lay_path(surface: Level, squares: Iterable[Square],
     surface.patches.append(GroundPatch(kind, set(squares)))
 
 
+# Ground that a path is trodden into; over any other it is lost.
+UNPAVED = frozenset({SurfaceType.NONE, SurfaceType.FIELD,
+                     SurfaceType.GARDEN})
+
+
 def path_to_edge(
     surface: Level, start: Square, kind: str = "dirt",
 ) -> set[Square]:
@@ -100,7 +105,7 @@ def path_to_edge(
             step: Square | None = at
             while step is not None:
                 tile = surface.tile_at(*step)
-                if tile.terrain is Terrain.GRASS:
+                if tile.surface_type in UNPAVED:
                     squares.add(step)
                     if tile.feature == "flower":
                         tile.feature = None

@@ -14,6 +14,7 @@ import random
 import pytest
 
 from nhc.dungeon.model import OctagonShape, RectShape, SurfaceType, Terrain
+from nhc.sites._site import assemble_site
 from nhc.sites.temple import assemble_temple
 from nhc.hexcrawl.model import Biome
 
@@ -291,3 +292,20 @@ class TestTempleGrassScatter:
             for x, y, t in b.surface.iter_world() if t.feature
         }
         assert fa == fb
+
+
+@pytest.mark.parametrize("biome", ["greenlands", "forest", "icelands"])
+def test_the_path_to_a_temple_has_no_gaps(biome):
+    for seed in range(6):
+        surface = assemble_site("temple", f"p{seed}", random.Random(seed),
+                                biome=Biome(biome)).surface
+        path, = [p.squares for p in surface.patches if p.kind == "gravel"]
+        start = next(iter(path))
+        seen, todo = {start}, [start]
+        while todo:
+            x, y = todo.pop()
+            for near in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if near in path and near not in seen:
+                    seen.add(near)
+                    todo.append(near)
+        assert seen == path and len(path) > 2, (biome, seed)

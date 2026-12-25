@@ -390,3 +390,34 @@ def test_town_furniture_leaves_the_doors_between_houses_free():
                         if t.feature}
                 for d in floor.decor:
                     assert not covered(d) & ways, (seed, building.id, d)
+
+
+def test_houses_have_trades_of_many_kinds():
+    from nhc.sites._interiors import TRADES
+    made_by = {"bakery": "dough-table", "butchery": "chopping-block",
+               "pottery": "potters-wheel", "tannery": "tanning-frame",
+               "weaving": "loom"}
+    assert set(made_by) < set(TRADES)
+    seen = set()
+    for seed in range(30):
+        site = assemble_site("town", f"trade{seed}", random.Random(seed))
+        for building in site.buildings:
+            things = {d.thing for f in building.floors for d in f.decor}
+            seen |= {k for k, thing in made_by.items() if thing in things}
+    assert seen == set(made_by)
+
+
+def test_a_house_of_one_room_has_a_bed_and_a_fire():
+    from nhc.sites._interiors import furnish_building
+    seen = 0
+    for seed in range(12):
+        site = assemble_site("town", f"one{seed}", random.Random(seed))
+        for building in site.buildings:
+            if len(building.floors) > 1 or len(building.ground.rooms) > 1:
+                continue
+            building.ground.decor = []
+            furnish_building(building, "residential")
+            things = {d.thing for d in building.ground.decor}
+            assert {"bed", "hearth"} <= things, building.id
+            seen += 1
+    assert seen

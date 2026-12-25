@@ -34,8 +34,8 @@ async def test_get_ir_buffer_returns_metadata() -> None:
     # 17 rooms + 1 vault + 5 water = 25.
     assert result["region_count"] == 25
     # v5 op stream for the seed42 fixture: ShadowOp 19, PaintOp 24,
-    # StrokeOp 19, StampOp 25, FixtureOp 56, HatchOp 2 = 145.
-    assert result["op_count"] == 147
+    # StrokeOp 19, StampOp 25, FixtureOp 56, HatchOp 2, and what furnishes it, = 148.
+    assert result["op_count"] == 148
     assert result["size_bytes"] > 0
     assert result["file_identifier"] == "NIR5"
     assert "dump" not in result  # off by default
@@ -106,8 +106,8 @@ async def test_get_ir_ops_summary() -> None:
     from nhc.debug_tools.tools.ir_query import GetIROpsTool
     result = await GetIROpsTool().execute(path=str(_FIXTURE_RECT))
     assert "summary" in result
-    assert result["total"] == 147
-    assert sum(result["summary"].values()) == 147
+    assert result["total"] == 148
+    assert sum(result["summary"].values()) == 148
     assert "ShadowOp" in result["summary"]
     # v5 paints surfaces with PaintOp (24 in the seed42 fixture)
     # rather than the retired v4 FloorOp.
@@ -184,7 +184,7 @@ async def test_fixture_shortcut_resolves_to_correct_path() -> None:
     )
     assert "error" not in result
     assert result["major"] == 5
-    assert result["op_count"] == 147
+    assert result["op_count"] == 148
     assert "seed42_rect_dungeon_dungeon" in result["path"]
 
 

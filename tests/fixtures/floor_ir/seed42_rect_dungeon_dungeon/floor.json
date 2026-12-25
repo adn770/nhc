@@ -12078,10 +12078,35 @@
         "anchors": [
           {
             "__type": "AnchorT",
+            "x": 12,
+            "y": 4,
+            "variant": 69,
+            "orientation": 1,
+            "scale": 4,
+            "cxOff": 0,
+            "groupId": 1,
+            "cyOff": 0,
+            "pad0": 0
+          }
+        ],
+        "seed": 42,
+        "scale": 1.0
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
+        "kind": "Prop",
+        "anchors": [
+          {
+            "__type": "AnchorT",
             "x": 9,
             "y": 7,
             "variant": 111,
-            "orientation": 188,
+            "orientation": 195,
             "scale": 0,
             "cxOff": 0,
             "groupId": 0,
