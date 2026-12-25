@@ -151,9 +151,9 @@ def test_a_robber_may_still_be_in_a_robbed_barrow(monkeypatch):
 
 def test_a_covered_door_has_to_be_dug_out(monkeypatch):
     rolls(monkeypatch, 20)
-    assert work(Room("turf-door"), "turf-door") == (
-        [t("outdoors.barrow_turf")], False)
-    assert work(Room("turf-door", items=("shovel",)), "turf-door")[1]
+    for door in ("turf-door", "snowy-turf-door", "ashen-turf-door"):
+        assert work(Room(door), door) == ([t("outdoors.barrow_turf")], False)
+        assert work(Room(door, items=("shovel",)), door)[1]
 
 
 def test_one_goes_down_a_fallen_barrow_by_a_rope(monkeypatch):

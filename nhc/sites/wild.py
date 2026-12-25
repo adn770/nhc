@@ -87,6 +87,11 @@ def wild_beasts(
     return [(kind, at) for at in spots[:count * 3:3]]
 
 
+# Where no grass grows, what lies upon the things that wear it.
+_COVERS = {Biome.ICELANDS: "snowy-", Biome.DEADLANDS: "ashen-"}
+_GRASSY = ("grave-mound", "barrow-mound", "fallen-barrow", "turf-door")
+
+
 class Country:
     """A surface being laid out, and which squares are spoken for."""
 
@@ -218,9 +223,14 @@ class Country:
         if jitter:
             how["dx"] = self.rng.uniform(-jitter, jitter)
             how["dy"] = self.rng.uniform(-jitter, jitter)
-        self.surface.decor.append(Decor(thing, x, y, **how))
+        self.surface.decor.append(Decor(self.covered(thing), x, y, **how))
         self.taken.add((x, y))
         return True
+
+    def covered(self, thing: str) -> str:
+        """The thing as it looks under the snow or the ash of the land."""
+        return (_COVERS.get(self.biome, "") + thing if thing in _GRASSY
+                else thing)
 
     def grow(self, squares: Iterable[Square], density: float,
              trees: float = 0.6) -> None:

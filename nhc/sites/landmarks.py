@@ -320,12 +320,9 @@ def raise_mound(c: Country, door: Square, wide: float, state: str,
     own = {(i, j) for i in range(x - 6, x + 7) for j in range(y - 9, y + 7)
            if math.dist((i, j), (x, middle)) <= wide / 2 + 0.3}
     c.taken.discard(door)
-    cover = {Biome.ICELANDS: "snowy-", Biome.DEADLANDS: "ashen-"}.get(
-        c.biome, "")
     c.surface.decor.append(Decor(
-        cover + ("fallen-barrow" if state == "fallen" else "barrow-mound"),
-        x, y,
-        dy=middle - y, size=wide))
+        c.covered("fallen-barrow" if state == "fallen" else "barrow-mound"),
+        x, y, dy=middle - y, size=wide))
     if not heart:
         c.put(DOORS[state], x, y, size=max(1.2, wide / 4.4))
     own |= {(x + i, y + 1) for i in (-1, 0, 1)}

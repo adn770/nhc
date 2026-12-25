@@ -3622,7 +3622,7 @@ outdoors:
   barrow_sealed: "Una llosa barra l'entrada. Et caldria una eina, o més força."
   barrow_wakes: "A dins, algú s'aixeca per rebre't."
   barrow_robber: "Algú va venir a saquejar la tomba i no en va sortir mai. Ara s'aixeca!"
-  barrow_turf: "L'herba ha colgat una porta. Amb una pala la podries desenterrar."
+  barrow_turf: "La terra ha colgat una porta. Amb una pala la podries desenterrar."
   barrow_fall: "La vora cedeix i caus dins la tomba. (-{damage} PV)"
 
 device:

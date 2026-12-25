@@ -3258,7 +3258,7 @@ outdoors:
   barrow_sealed: "A slab of stone bars the way in. You would need a tool, or a stronger back."
   barrow_wakes: "Something inside gets up to meet you."
   barrow_robber: "Somebody came to rob this grave, and never left. Now they rise!"
-  barrow_turf: "Grass has grown thick over a buried door. With a shovel you could dig it out."
+  barrow_turf: "The ground has closed over a buried door. With a shovel you could dig it out."
   barrow_fall: "The edge gives way and you drop into the grave. (-{damage} HP)"
 
 device:

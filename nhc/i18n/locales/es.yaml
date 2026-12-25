@@ -3341,7 +3341,7 @@ outdoors:
   barrow_sealed: "Una losa cierra la entrada. Necesitarías una herramienta, o más fuerza."
   barrow_wakes: "Dentro, alguien se levanta para recibirte."
   barrow_robber: "Alguien vino a saquear la tumba y nunca salió. ¡Ahora se levanta!"
-  barrow_turf: "La hierba ha cubierto una puerta. Con una pala podrías desenterrarla."
+  barrow_turf: "La tierra ha cubierto una puerta. Con una pala podrías desenterrarla."
   barrow_fall: "El borde cede y caes dentro de la tumba. (-{damage} PV)"
 
 device:

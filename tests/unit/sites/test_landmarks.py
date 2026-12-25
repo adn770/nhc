@@ -206,6 +206,10 @@ def test_barrows_wear_what_lies_on_their_land():
             ("barrow-mound", "fallen-barrow"))]
         assert mounds and all(m.startswith(cover) for m in mounds)
         assert not any(p.kind == "meadow" for p in level.patches)
+        small = [d.thing for seed in range(8) for d in _site(
+            Minor.BARROW_FIELD, seed, biome).surface.decor
+            if d.thing.endswith(("turf-door", "grave-mound"))]
+        assert set(small) == {cover + "turf-door", cover + "grave-mound"}
 
 
 def test_barrows_stand_on_a_bare_moor():
