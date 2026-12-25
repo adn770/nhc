@@ -58,6 +58,8 @@ from nhc.sites._interiors import INTERIORS, furnish_building
 from nhc.sites._placement import (
     safe_floor_near, smallest_leaf_door,
 )
+from nhc.sites._street_life import dress_streets
+
 from nhc.sites._town_bsp import partition_interior
 from nhc.sites._town_layout import (
     _ClusterMember, _ClusterPlan, _cluster_pack, fill_partition,
@@ -731,6 +733,7 @@ def assemble_town(
     if share and biome not in BARREN:
         cultivate(surface, site_id, share=share, at_most=at_most,
                   keep_off=beside_doors(site))
+    dress_streets(site, role_assignments, big_plaza_rect)
     return site
 
 
