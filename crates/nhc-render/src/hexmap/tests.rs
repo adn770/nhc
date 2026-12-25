@@ -451,3 +451,16 @@ fn a_river_in_a_flower_reaches_the_coast_as_drawn() {
         }
     }
 }
+
+#[test]
+fn the_lines_along_a_coast_stay_off_the_paper() {
+    // The coast between the two ends at the rim, at either end.
+    let shown = picture("hex 0 0 water\nhex 0 1 hills\n");
+    let s = sheet("hex 0 0 water\nhex 0 1 hills\n");
+    let map = Map::new(&s);
+    let coast = map.side((0, 0), 3);
+    for (end, out) in [(coast[0], 9.0), (*coast.last().unwrap(), -9.0)] {
+        let at = shown.pixel((end.x + out) as u32, end.y as u32).unwrap();
+        assert!(at.red() >= at.blue(), "{at:?}");
+    }
+}

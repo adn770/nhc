@@ -3,13 +3,15 @@
 //! The style is that of the printed regions (`nhc/authoring/region.py`)
 //! with colour added. The land is drawn as one: the sides between two
 //! lands wander, the coasts and the ways run on from hex to hex, and the
-//! signs stand clear of the ways and of the places. The same code draws
+//! signs stand clear of the ways and of the places. Under them each land
+//! has the ground of its own (`texture`). The same code draws
 //! the overland map and, larger and finer, the flower of one hex.
 
 pub mod land;
 pub mod marks;
 pub mod rivers;
 pub mod sheet;
+pub mod texture;
 
 use std::collections::BTreeMap;
 
@@ -262,6 +264,16 @@ impl<'a> Map<'a> {
         line
     }
 
+    /// A hex as it is drawn, with its wandering sides.
+    fn outline(&self, at: At) -> Line {
+        let mut ring: Line = Vec::new();
+        for side in 0..6 {
+            let line = self.side(at, side);
+            ring.extend_from_slice(&line[..line.len() - 1]);
+        }
+        ring
+    }
+
     /// Where a way crosses a side: where the coast goes, too, so that
     /// a river meets the sea.
     fn crossing(&self, at: At, side: usize) -> Vec2 {
@@ -367,6 +379,7 @@ impl<'a> Map<'a> {
             &Paint::solid(PAPER),
         );
         let coasts = self.washes(p);
+        texture::Ground::new(self).draw(p);
         for &at in sheet.hexes.keys() {
             p.stroke_path(
                 &self.ring(at),
@@ -541,12 +554,7 @@ impl<'a> Map<'a> {
                 if self.water(at) != Some(water) {
                     continue;
                 }
-                let mut ring: Line = Vec::new();
-                for side in 0..6 {
-                    let line = self.side(at, side);
-                    ring.extend_from_slice(&line[..line.len() - 1]);
-                }
-                let mut path = traced(&ring);
+                let mut path = traced(&self.outline(at));
                 path.close();
                 let paint = Paint::solid(self.land(at).unwrap().wash);
                 p.fill_path(&path, &paint, FillRule::Winding);
@@ -554,15 +562,16 @@ impl<'a> Map<'a> {
                 p.stroke_path(&path, &paint, &stroke(0.9 * k));
             }
             if water {
-                // Shallows; the land then covers their other half.
-                for (wide, alpha) in [(15.0, 0.16), (8.0, 0.22)] {
-                    for shore in &coasts {
-                        p.stroke_path(
-                            &traced(shore),
-                            &Paint::solid(Color::rgba(0x4f, 0x8f, 0xaa, alpha)),
-                            &stroke(wide * k),
-                        );
-                    }
+                // Only on the water: a coast may end at the rim.
+                let mut sea = PathOps::new();
+                for &at in sheet.hexes.keys().filter(|h| self.water(**h) == Some(true)) {
+                    sea.ops.extend(traced(&self.outline(at)).ops);
+                    sea.close();
+                }
+                if !coasts.is_empty() {
+                    p.push_clip(&sea, FillRule::Winding);
+                    texture::shores(p, &coasts, by_id("water").wash, k);
+                    p.pop_clip();
                 }
             }
         }
