@@ -11,10 +11,10 @@ use super::land::{stroke, Dice};
 use super::sheet::{Kind, Way};
 use super::*;
 
-const WATER: Color = Color::rgb(0x8f, 0xbd, 0xd2);
-const BANK: Color = Color::rgb(0x3d, 0x62, 0x78);
+pub(super) const WATER: Color = Color::rgb(0x8f, 0xbd, 0xd2);
+pub(super) const BANK: Color = Color::rgb(0x3d, 0x62, 0x78);
 /// The rim of the water, under the lines of the banks.
-const SHALLOW: Color = Color::rgb(0x78, 0xa6, 0xba);
+pub(super) const SHALLOW: Color = Color::rgb(0x78, 0xa6, 0xba);
 /// The lines of the banks break off and go on.
 const BANKS: Hand = Hand { on: (5.0, 24.0), off: (1.5, 6.0), gaps: 0.6 };
 /// Where a river does not reach any water, but dries up.
@@ -442,7 +442,7 @@ impl Map<'_> {
                 let n = line.len();
                 let d = unit(line[n - 2], line[n - 1]);
                 if r.end == End::Sea && more == 0.0 {
-                    // Over the line of the coast.
+                    // Into its mouth.
                     let on = 0.07 * size;
                     line.push(Vec2::new(line[n - 1].x + d.x * on, line[n - 1].y + d.y * on));
                     wide.push(wide[n - 1] * 1.1);

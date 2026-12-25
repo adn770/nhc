@@ -10,6 +10,7 @@
 pub mod land;
 pub mod looks;
 pub mod marks;
+pub mod mouths;
 pub mod rivers;
 pub mod sheet;
 pub mod texture;
@@ -397,15 +398,20 @@ impl<'a> Map<'a> {
             );
         }
         let k = self.signs;
+        let (mut rivers, roads) = (self.rivers(), self.ways(false));
+        let courses: Vec<Line> = rivers.iter().map(|r| r.line.clone()).collect();
+        let mut coasts = coasts;
+        let mouths = self.mouths(&mut rivers, &mut coasts);
+        self.draw_rivers(p, &rivers);
+        self.draw_mouths(p, &mouths);
         let mut lines = [PathOps::new(), PathOps::new()];
         for (n, shore) in coasts.iter().enumerate() {
             let mut dice = Dice::new(sheet.seed, &[15, n as i32]);
             water::broken(&mut lines, shore, &COAST, k, &mut dice);
         }
         water::ink(p, &lines, INK, (1.1 * k, 1.8 * k));
-        let (rivers, roads) = (self.rivers(), self.ways(false));
-        self.draw_rivers(p, &rivers);
-        let rivers: Vec<Line> = rivers.into_iter().map(|r| r.line).collect();
+        self.mouth_lines(p, &mouths);
+        let rivers = courses;
         let wide = self.ways_scale();
         for road in &roads {
             p.stroke_path(
@@ -422,7 +428,13 @@ impl<'a> Map<'a> {
         for (at, along) in self.bridges(&rivers, &roads) {
             self.bridge(p, at, along, wide);
         }
-        self.signs(p, &rivers, &roads);
+        // Nothing stands in a mouth, nor in the water that comes out.
+        let mut wet = rivers.clone();
+        wet.extend(mouths.iter().map(|m| {
+            let out = Vec2::new(m.at.x + m.out.x * m.half, m.at.y + m.out.y * m.half);
+            vec![m.corners[0], m.at, m.corners[1], out]
+        }));
+        self.signs(p, &wet, &roads);
         self.places(p, &rivers, &roads);
     }
 

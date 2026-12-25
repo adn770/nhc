@@ -522,3 +522,75 @@ fn the_banks_of_a_river_stop_where_another_runs_in() {
         }
     }
 }
+
+/// The mouths of a sheet, and the coasts they leave.
+fn mouths_of(more: &str, seed: u64) -> (Vec<mouths::Mouth>, Vec<Line>) {
+    let mut s = sheet(more);
+    s.seed = seed;
+    let map = Map::new(&s);
+    let (mut rivers, mut coasts) = (map.rivers(), map.coasts());
+    (map.mouths(&mut rivers, &mut coasts), coasts)
+}
+
+fn to_the_sea(land: &str, water: u32) -> String {
+    format!("hex 0 0 {land}\nhex 0 1 water\nway river 0 0 0 3 {water}>{water}")
+}
+
+#[test]
+fn a_mouth_opens_from_the_river_to_the_coast() {
+    for seed in 0..40 {
+        let (found, coasts) = mouths_of(&to_the_sea("hills", 4), seed);
+        assert_eq!(found.len(), 1, "seed {seed}");
+        let m = &found[0];
+        let (above, below) =
+            (far(m.banks[0][0], m.banks[1][0]), far(m.corners[0], m.corners[1]));
+        assert!(below > above * 1.3, "seed {seed}: {above} {below}");
+        // The coast stops at the corners, and goes on up the banks.
+        for (bank, corner) in m.banks.iter().zip(&m.corners) {
+            assert!(far(*bank.last().unwrap(), *corner) < 1e-3);
+            let up = bank[bank.len() * 2 / 3];
+            assert!(coasts.iter().flatten().any(|p| far(*p, up) < 1e-3));
+        }
+        // Between them no line crosses the water.
+        let kept: Vec<Vec2> = coasts.iter().flatten().copied().collect();
+        let inner = &m.coast[1..m.coast.len() - 1];
+        assert!(!inner.is_empty() && inner.iter().all(|p| !kept.contains(p)));
+    }
+}
+
+#[test]
+fn only_a_large_river_of_low_land_has_a_delta() {
+    let islands = |land: &str, water: u32| -> usize {
+        (0..20)
+            .map(|seed| mouths_of(&to_the_sea(land, water), seed).0[0].islands.len())
+            .sum()
+    };
+    assert!(islands("marsh", 9) > 10);
+    assert_eq!(islands("marsh", 1), 0);
+    assert_eq!(islands("mountain", 9), 0);
+}
+
+#[test]
+fn there_is_water_all_round_the_islands_of_a_delta() {
+    for seed in 0..40 {
+        for m in mouths_of(&to_the_sea("sandlands", 9), seed).0 {
+            for p in m.islands.iter().flatten() {
+                assert!(m.banks.iter().flatten().all(|b| far(*b, *p) > 0.5), "{seed}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_river_of_an_island_leaves_the_rest_of_its_coast() {
+    let mut hexes = String::from("hex 0 0 hills\n");
+    for (q, r) in SIDES {
+        hexes += &format!("hex {q} {r} water\n");
+    }
+    let whole = mouths_of(&hexes, 3).1;
+    assert_eq!(whole.len(), 1);
+    let (found, left) = mouths_of(&format!("{hexes}way river 0 0 - 3 0>2"), 3);
+    assert_eq!((found.len(), left.len()), (1, 1));
+    let long = |l: &Line| l.windows(2).map(|p| far(p[0], p[1])).sum::<f32>();
+    assert!(long(&left[0]) > long(&whole[0]) * 0.75);
+}
