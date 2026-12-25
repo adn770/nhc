@@ -1020,6 +1020,15 @@ def _authored_outdoors(builder: FloorIRBuilder) -> bool:
             and builder.ctx.level is getattr(site, "surface", None))
 
 
+def _settled(builder: FloorIRBuilder) -> bool:
+    """Whether this is the surface of a place made up by the generators.
+    The places written by hand keep the squares they were given."""
+    site = getattr(builder, "site", None)
+    return (site is not None
+            and getattr(site, "kind", "") != "authored"
+            and builder.ctx.level is getattr(site, "surface", None))
+
+
 def _is_broad(geom: Any) -> bool:
     """A piece of ground, and not a track one or two squares wide."""
     return not geom.buffer(-CELL * 1.05).is_empty
@@ -1167,7 +1176,9 @@ def emit_regions(builder: FloorIRBuilder) -> None:
     from shapely.geometry import Point, box
     from shapely.prepared import prep
 
-    from nhc.rendering.organic import flowing, squares_reaching_out, trail
+    from nhc.rendering.organic import (
+        field, flowing, squares_reaching_out, street, trail,
+    )
     authored = _authored_outdoors(builder)
     wild = authored and builder.site.kind != "authored"
     soft = (ctx.floor_kind == "dungeon" and ctx.dungeon_poly is not None
@@ -1264,6 +1275,7 @@ def emit_regions(builder: FloorIRBuilder) -> None:
                 shape_tag=region_prefix,
             )
 
+    settled = _settled(builder)
     # Patches of other ground, ``ground.<patch>.<part>``.
     from nhc.rendering._floor_layers import _collect_predicate_components
     patches = getattr(ctx.level, "patches", None) or []
@@ -1302,6 +1314,10 @@ def emit_regions(builder: FloorIRBuilder) -> None:
                 soft = (_blunted(geom) if patch.kind in ("dirt", "gravel")
                         else _rounded(geom))
                 if soft.geom_type == "Polygon":
+                    geom = soft
+            elif settled and len(cluster) > 3:
+                soft = field(geom, ctx.seed + 31 * i + j, *size)
+                if soft.geom_type == "Polygon" and not soft.is_empty:
                     geom = soft
             builder.add_region(
                 id=f"ground.{i}.{j}", polygon=_shapely_to_polygon(geom),
@@ -1349,6 +1365,21 @@ def emit_regions(builder: FloorIRBuilder) -> None:
             builder.add_region(
                 id="paved.0", polygon=_shapely_to_polygon(path),
                 shape_tag="paved")
+    # Every stone runs in under those that are laid after it.
+    over: dict[str, set[tuple[int, int]]] = {}
+    houses: set[tuple[int, int]] = set()
+    if settled:
+        later: set[tuple[int, int]] = set()
+        for prefix, is_stone in (
+            ("opus_romano", _is_opus_romano_tile),
+            ("flagstone", _is_flagstone_tile), ("brick", _is_brick_tile),
+            ("paved", _is_cobble_tile), ("pavement", _is_pavement_tile),
+        ):
+            over[prefix] = set(later)
+            later |= {(x, y) for y in range(size[1]) for x in range(size[0])
+                      if is_stone(ctx.level, x, y)}
+        houses = {(x, y) for y in range(size[1]) for x in range(size[0])
+                  if solid(x, y)}
     for predicate, region_prefix in (
         (_is_cobble_tile, "paved"),
         (_is_brick_tile, "brick"),
@@ -1371,6 +1402,15 @@ def emit_regions(builder: FloorIRBuilder) -> None:
             geom = _terrain_cluster_geom(cluster)
             if geom is None or len(geom.exterior.coords) < 4:
                 continue
+            if settled:
+                soft = street(
+                    set(cluster), over[region_prefix], houses,
+                    ctx.seed + 17 * i, *size,
+                    # The gardens in it are square, and stay so.
+                    **({"step": 0.3} if region_prefix == "pavement"
+                       else {}))
+                if not soft.is_empty:
+                    geom = soft
             builder.add_region(
                 id=f"{region_prefix}.{i}",
                 polygon=_shapely_to_polygon(geom),

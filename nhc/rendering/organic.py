@@ -25,6 +25,7 @@ Bounds = tuple[float, float, float, float]
 
 REACH = 2           # squares an outline runs on past the edge of the map
 TRAIL_WIDTH = 1.0   # squares
+STEP = 1.05         # squares; long steps of one square are straightened
 
 
 def _chaikin(points: list[tuple[float, float]], rounds: int = 3):
@@ -124,6 +125,44 @@ def squares_reaching_out(
         y1 = y + 1 + REACH if y == height - 1 else y + 1
         boxes.append(box(x0 * CELL, y0 * CELL, x1 * CELL, y1 * CELL))
     return unary_union(boxes)
+
+
+def _hemmed(
+    geom: Any, seed: int, bounds: Bounds, amplitude: float, step: float,
+) -> Any:
+    """``geom`` with its steps straightened and an edge a little uneven."""
+    return flowing(
+        geom, seed, simplify=CELL * step, amplitude=CELL * amplitude,
+        side=CELL * 0.8, bounds=bounds)
+
+
+def street(
+    squares: set[Square], over: set[Square], houses: set[Square],
+    seed: int, width: int, height: int, step: float = STEP,
+) -> Any:
+    """The outline of a street: no steps where it borders open ground.
+
+    It runs in under the squares ``over`` it, of a stone that is laid
+    later, so that the two meet without a gap; and under ``houses``,
+    whose roofs are drawn on top. Steps up to ``step`` squares are
+    straightened.
+    """
+    under = {(x, y) for x, y in (over | houses) - squares
+             if any((x + i, y + j) in squares
+                    for i in range(-2, 3) for j in range(-2, 3))}
+    drawn = _hemmed(
+        squares_reaching_out(squares | under, width, height), seed,
+        (0.0, 0.0, width * CELL, height * CELL), 0.05, step)
+    # No further than what straightening adds and a gap may need.
+    own = squares_reaching_out(squares, width, height)
+    drawn = drawn.intersection(own.buffer(CELL * 1.2, join_style="mitre"))
+    return _polygons(drawn, CELL * CELL / 8)
+
+
+def field(geom: Any, seed: int, width: int, height: int) -> Any:
+    """A tilled field: its sides paced out, not ruled."""
+    return _hemmed(
+        geom, seed, (0.0, 0.0, width * CELL, height * CELL), 0.09, 0.75)
 
 
 def trail(

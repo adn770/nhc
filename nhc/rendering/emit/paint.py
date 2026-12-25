@@ -286,12 +286,14 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
             level.metadata, "pavement_material", None,
         )
         for region_prefix, style, sub_pattern in (
+            # The squares about the streets lie under them; the order is
+            # that of ``over`` in ``emit_regions``.
+            ("pavement", STONE_ASHLAR, STONE_ASHLAR_STAGGERED_JOINT),
             ("paved", STONE_COBBLESTONE, STONE_COBBLE_HERRINGBONE),
             ("brick", STONE_BRICK, STONE_BRICK_RUNNING_BOND),
             ("flagstone", STONE_FLAGSTONE, 0),
             ("opus_romano", STONE_OPUS_ROMANO, 0),
             ("fieldstone", STONE_FIELDSTONE, 0),
-            ("pavement", STONE_ASHLAR, STONE_ASHLAR_STAGGERED_JOINT),
         ):
             for rid in terrain_region_ids[region_prefix]:
                 override = None

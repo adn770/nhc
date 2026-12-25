@@ -343,6 +343,10 @@ its land:
 - **Open water** (`families/liquid.rs`) has shallows, broken banks and
   the waves of `painter/water.rs`. Far from any shore it is deep: darker,
   with some large waves. In a river the waves lean with the banks.
+- **Streets and fields** of generated places (`street` and `field` in
+  `nhc/rendering/organic.py`) have no steps and slightly uneven sides.
+  A stone runs in under the one laid after it, and under the houses, so
+  that no gap opens. Places written by hand keep the squares they give.
 - **Pools in rooms** are a deeper wash with a pale rim and no waves:
   their squares are small and things stand in them.
 - **Everything that stands on them** goes through `InkPainter::soft`
