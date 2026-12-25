@@ -181,6 +181,23 @@ pub fn render_hexmap_to_canvas(
     Ok(vec![w, h])
 }
 
+/// Draw one thing in the middle of a canvas `side` pixels wide: the
+/// prop called `name`, `size` pixels big and turned `degrees` clockwise.
+/// The map draws with it what walks about. False if there is none.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn render_prop_to_canvas(
+    name: &str,
+    ctx: &web_sys::CanvasRenderingContext2d,
+    side: u32,
+    size: f32,
+    degrees: f32,
+) -> Result<bool, JsValue> {
+    let webctx = web_canvas::WebCanvasCtx::from_ctx(ctx.clone())?;
+    Ok(nhc_render::transform::canvas::prop_to_canvas(
+        name, side, size, degrees, &webctx))
+}
+
 /// Compute the destination canvas dims for an IR buffer + scale
 /// without rendering.
 ///

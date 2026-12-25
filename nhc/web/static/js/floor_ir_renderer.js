@@ -64,6 +64,22 @@ export async function hexSheetDrawer() {
     sheet, canvas.getContext("2d"), scale, layer);
 }
 
+/**
+ * Load what draws single things. The function returned gives a canvas
+ * ``side`` pixels wide with the thing in the middle of it, ``size``
+ * pixels big and turned ``degrees`` clockwise, or null when nothing is
+ * called that.
+ */
+export async function thingDrawer() {
+  const mod = await loadModule();
+  return (thing, side, size, degrees) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = side;
+    return mod.render_prop_to_canvas(
+      thing, canvas.getContext("2d"), side, size, degrees) ? canvas : null;
+  };
+}
+
 async function loadModule() {
   if (modulePromise === null) {
     modulePromise = (async () => {

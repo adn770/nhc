@@ -208,3 +208,36 @@ site cache; only the *animate* layer is regenerated.
   three YAML files with grammatical gender for `ca`/`es`.
 
 See `design/town_generator.md` for the town layout/role primitives the routines anchor to.
+
+## Animals
+
+The animals of a surface are laid out as things (`Decor`), so that a
+printed map has them. When the level comes into play, `settle` calls
+`let_loose` (`nhc/entities/beasts.py`), which takes them out of the
+decor and into the level's entities. Those with something written of
+them by an author (`look`, `holds`, `secret`) stay as they are.
+
+A live animal has a `Beast` component and no `AI`: no spell, arrow or
+henchman aims at it, and it is not announced. `HABITS` says how each
+kind lives and `nhc/ai/fauna.py` gives a turn to those within 14
+squares of the hero, after the creatures have had theirs. They never
+step on doors, stairs or trees, nor over a fence, even diagonally.
+
+| Way | What it does |
+|--------|----------------------------------------------------------|
+| `herd` | grazes, and goes back to the rest when it strays |
+| `fowl` | scatters from under one's feet |
+| `pond` | makes for the water; a goose gives the hero away |
+| `dog` | comes to see who it is, and barks at a hidden monster |
+| `cat` | goes its own way |
+| `wild` | runs, takes wing or climbs a tree, and is gone |
+| `fox` | goes for the hens, unless there is a dog |
+
+All run from monsters, and go for food they like that lies about. A dog
+or a cat goes with whoever fed it, on that level. Bumping into one does
+what its thing is good for (a stroke, milk); after that the hero and it
+change places, so that none ever closes a way.
+
+The client draws them with `render_prop_to_canvas` of the wasm module,
+and keeps each drawing by thing, size and turn. Until it is loaded, and
+in the terminal, they are letters.

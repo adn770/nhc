@@ -2572,4 +2572,12 @@ pub(crate) const PROPS: &[Prop] = &[
         P(&[(0.50, 0.82), (0.80, 0.49), (0.62, 0.49), (0.62, 0.18), (0.38, 0.18),
             (0.38, 0.49), (0.20, 0.49)], PAPER, 0.0),
     ]),
+    one("stag", beasts::STAG),
+    one("doe", beasts::DOE),
+    one("boar", beasts::BOAR),
+    one("fox", beasts::FOX),
+    one("rabbit", beasts::RABBIT),
+    one("squirrel", beasts::SQUIRREL),
+    one("crow", beasts::CROW),
+    one("heron", beasts::HERON),
 ];

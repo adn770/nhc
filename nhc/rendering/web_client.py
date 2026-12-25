@@ -612,6 +612,12 @@ class WebClient(GameClient):
                 "glyph": rend.glyph,
                 "color": rend.color,
             }
+            beast = world.get_component(eid, "Beast")
+            if beast:
+                # Drawn as the thing it is, not as a letter.
+                entry["thing"] = beast.thing
+                entry["size"] = beast.size
+                entry["turn"] = beast.turn
             if eid == player_id:
                 entry["is_player"] = True
             health = world.get_component(eid, "Health")

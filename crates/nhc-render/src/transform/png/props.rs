@@ -24,7 +24,7 @@ use super::prop_shapes::{Prop, Shape, PROPS};
 use crate::ir::{Anchor, FixtureKind};
 use crate::painter::{
     Color, FillRule, LineCap, LineJoin, Paint, Painter, PathOps, Stroke,
-    Vec2,
+    Transform, Vec2,
 };
 
 const CELL: f32 = 32.0;
@@ -68,6 +68,26 @@ pub(crate) fn is_prop(kind: FixtureKind) -> bool {
 /// The names of the data props, in wire order.
 pub fn prop_names() -> Vec<&'static str> {
     PROPS.iter().map(|p| p.name).collect()
+}
+
+/// Draw the prop called `name` about the origin, `size` units wide and
+/// turned `degrees` clockwise. False when there is none of that name.
+pub(crate) fn portrait(
+    name: &str, size: f32, degrees: f32, painter: &mut dyn Painter,
+) -> bool {
+    let Some(index) = PROPS.iter().position(|p| p.name == name) else {
+        return false;
+    };
+    let anchor = Anchor::new(
+        0, 0, (index % 256) as u8, 0, 0, 0, (index / 256) as _, 0, 0);
+    let by = size / CELL;
+    painter.push_transform(
+        Transform::rotate(degrees.to_radians())
+            .pre_concat(Transform::scale(by, by))
+            .pre_concat(Transform::translate(-CELL / 2.0, -CELL / 2.0)));
+    paint(FixtureKind::Prop, &anchor, 1.0, painter);
+    painter.pop_transform();
+    true
 }
 
 /// Drawing surface in unit-tile coordinates.

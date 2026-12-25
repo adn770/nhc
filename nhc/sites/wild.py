@@ -65,6 +65,7 @@ def assemble_wild(
         landing(land)
     land.undergrowth()
     land.small_life()
+    land.wild_life()
     return Site(id=site_id, kind="wild", buildings=[], surface=land.surface,
                 enclosure=None, open_country=True)
 
@@ -92,6 +93,30 @@ def wild_beasts(
 
 
 _TOO_COLD = frozenset({Biome.ICELANDS, Biome.DEADLANDS})
+# What lives in each land and harms nobody: the first of the band, the
+# rest of it, how likely it is, and how many go together at most.
+_ROAMING: dict[Biome, tuple[tuple[str, str, float, int], ...]] = {
+    Biome.GREENLANDS: (("rabbit", "rabbit", 0.5, 4), ("stag", "doe", 0.25, 4),
+                       ("fox", "", 0.15, 1), ("crow", "crow", 0.3, 4)),
+    Biome.FOREST: (("stag", "doe", 0.45, 4), ("squirrel", "squirrel", 0.6, 3),
+                   ("boar", "boar", 0.3, 3), ("fox", "", 0.25, 1),
+                   ("rabbit", "rabbit", 0.3, 2)),
+    Biome.HILLS: (("rabbit", "rabbit", 0.5, 4), ("goat", "goat", 0.3, 4),
+                  ("crow", "crow", 0.35, 4), ("fox", "", 0.15, 1)),
+    Biome.MOUNTAIN: (("goat", "goat", 0.5, 5), ("crow", "crow", 0.4, 3)),
+    Biome.MARSH: (("heron", "heron", 0.6, 2), ("duck", "duck", 0.5, 4),
+                  ("crow", "crow", 0.2, 3)),
+    Biome.SWAMP: (("heron", "", 0.45, 1), ("crow", "crow", 0.3, 3),
+                  ("boar", "boar", 0.2, 2)),
+    Biome.DRYLANDS: (("rabbit", "rabbit", 0.35, 2),
+                     ("crow", "crow", 0.35, 4)),
+    Biome.SANDLANDS: (("crow", "crow", 0.3, 3),),
+    Biome.ICELANDS: (("fox", "", 0.3, 1), ("crow", "crow", 0.25, 2)),
+    Biome.DEADLANDS: (("crow", "crow", 0.6, 5),),
+}
+_SIZES = {"stag": 1.6, "doe": 1.5, "boar": 1.3, "goat": 1.25, "fox": 1.2,
+          "heron": 1.2, "duck": 1.0, "crow": 0.9, "rabbit": 0.9,
+          "squirrel": 0.85}
 # Where no grass grows, what lies upon the things that wear it.
 _COVERS = {Biome.ICELANDS: "snowy-", Biome.DEADLANDS: "ashen-"}
 _GRASSY = ("grave-mound", "barrow-mound", "fallen-barrow", "turf-door")
@@ -318,6 +343,35 @@ class Country:
                 busy.add(at)
                 self.surface.decor.append(Decor(
                     "lizard", *at, size=0.8, turn=rng.uniform(0, 360)))
+
+    def wild_life(self) -> None:
+        """Bands of beasts that harm nobody, away from the way in. They
+        have an rng of their own too."""
+        rng = random.Random(f"{self.surface.id}:wild-life")
+        ex, ey = self.surface.width // 2, self.surface.height - 2
+        busy = {(d.x, d.y) for d in self.surface.decor} | self.taken
+        shore = set(self.shore())
+        free = {(x, y) for x, y, tile in self.surface.iter_world()
+                if (x, y) not in busy and self.inside((x, y))
+                and tile.walkable and not tile.feature
+                and max(abs(x - ex), abs(y - ey)) >= WARY}
+        for first, rest, chance, most in _ROAMING.get(self.biome, ()):
+            wet = first in ("heron", "duck")
+            homes = sorted(free & shore if wet else {
+                s for s in free
+                if self.surface.tile_at(*s).terrain is not Terrain.WATER})
+            if rng.random() > chance or not homes:
+                continue
+            x, y = rng.choice(homes)
+            near = [s for s in homes
+                    if max(abs(s[0] - x), abs(s[1] - y)) <= 3]
+            band = rng.sample(near, min(len(near), rng.randint(1, most)))
+            for i, at in enumerate(band):
+                kind = first if i == 0 else rest
+                free.discard(at)
+                self.surface.decor.append(Decor(
+                    kind, *at, size=_SIZES[kind],
+                    turn=rng.uniform(0, 360)))
 
     # ── what the hex map says ──
 

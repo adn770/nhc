@@ -8,6 +8,7 @@ import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from nhc.ai import fauna
 from nhc.ai.behavior import decide_action
 from nhc.core import game_input, game_ticks
 from nhc.core.death import DeathHandler
@@ -64,6 +65,7 @@ from nhc.dungeon.pipeline import generate_level
 from nhc.dungeon.themes import theme_for_depth
 from nhc.dungeon.loader import get_player_start, load_level
 from nhc.dungeon.model import Level, SurfaceType, Terrain
+from nhc.entities.beasts import parts_of
 from nhc.entities.components import (
     BlocksMovement,
     Cursed,
@@ -3790,6 +3792,10 @@ class Game:
                     self._disguise_potion(
                         components, placement.entity_id,
                     )
+                elif placement.entity_type == "beast":
+                    components = parts_of(
+                        placement.entity_id, at=(placement.x, placement.y),
+                        **placement.extra)
                 elif placement.entity_type == "feature":
                     components = EntityRegistry.get_feature(
                         placement.entity_id,
@@ -4186,6 +4192,11 @@ class Game:
                                 creature_events += await (
                                     self._resolve(extra)
                                 )
+            if self.level is not None:
+                for event in fauna.stir(
+                        self.world, self.level, self.player_id):
+                    await self.event_bus.emit(event)
+                    creature_events.append(event)
             events += creature_events
 
             # Narrate creature actions in typed mode

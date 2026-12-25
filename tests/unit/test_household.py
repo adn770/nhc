@@ -262,7 +262,8 @@ def test_a_grave_has_its_own_words():
 
 
 def test_a_cow_is_milked_once_a_day():
-    room = Room("cow")
+    room = Room()       # (a live one is tried in ``test_fauna.py``)
+    room.level.decor.append(Decor("cow", 4, 3))
     room.search()
     assert room.of("Hunger").current > 300
     assert room.search() == [t("house.milk_dry")]

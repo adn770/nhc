@@ -164,6 +164,24 @@ class CombatEngaged:
 
 
 @dataclass
+class Beast:
+    """An animal that goes about its own business (``ai/fauna.py``).
+
+    It has no ``AI``: it is nobody's enemy, and nothing aims at it.
+    ``thing`` is what it is drawn as, ``size`` in squares and ``turn``
+    in degrees clockwise from the south.
+    """
+    thing: str = ""
+    size: float = 1.0
+    turn: float = 0.0
+    home_x: int = 0
+    home_y: int = 0
+    fed: bool = False       # by the hero, and goes along
+    told: bool = False      # has barked, honked or had its hen
+    spent: bool = False     # has been stroked
+
+
+@dataclass
 class Errand:
     """Per-NPC state for the `errand` behavior.
 

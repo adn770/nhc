@@ -523,6 +523,14 @@ class BumpAction(Action):
                             actor=self.actor, well_id=eid,
                             hex_world=self.hex_world,
                         )
+                    # Animals: stroke them, or get past.
+                    if world.has_component(eid, "Beast"):
+                        from nhc.core.actions._beasts import BeastAction
+                        return BeastAction(
+                            self.actor, eid, self.dx, self.dy,
+                            edge_doors=self.edge_doors,
+                            hex_world=self.hex_world,
+                        )
                     # Creatures: attack
                     return MeleeAttackAction(
                         actor=self.actor, target=eid)

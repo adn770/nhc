@@ -58,6 +58,24 @@ impl std::fmt::Display for CanvasError {
 
 impl std::error::Error for CanvasError {}
 
+/// Draw one thing, for a client that moves it about: the prop called
+/// `name` in the middle of a canvas `side` pixels wide, `size` pixels
+/// big and turned `degrees` clockwise. False when there is no such prop.
+pub fn prop_to_canvas<C: Canvas2DCtx>(
+    name: &str,
+    side: u32,
+    size: f32,
+    degrees: f32,
+    ctx: &C,
+) -> bool {
+    let mut painter = CanvasPainter::new(ctx, side, side);
+    let middle = side as f32 / 2.0;
+    painter.push_transform(Transform::translate(middle, middle));
+    let drawn = super::png::props::portrait(name, size, degrees, &mut painter);
+    painter.pop_transform();
+    drawn
+}
+
 /// Compute the canvas dimensions a [`floor_ir_to_canvas`] call
 /// would produce for `(buf, scale)`.
 ///
@@ -424,6 +442,15 @@ mod tests {
         );
         finish_floor_ir_buffer(&mut fbb, fir);
         fbb.finished_data().to_vec()
+    }
+
+    #[test]
+    fn one_thing_is_drawn_by_its_name() {
+        let ctx = RecCtx::new();
+        assert!(prop_to_canvas("sheep", 96, 64.0, 90.0, &ctx));
+        assert!(ctx.ops().len() > 10);
+        let none = RecCtx::new();
+        assert!(!prop_to_canvas("no such beast", 96, 64.0, 0.0, &none));
     }
 
     #[test]

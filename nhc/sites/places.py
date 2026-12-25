@@ -81,6 +81,7 @@ def lie_of_the_land(land: Country, kept: set[Square], water: str) -> None:
 def finish(land: Country, site_id: str, kind: str, heart: Square) -> Site:
     land.undergrowth()
     land.small_life()
+    land.wild_life()
     return Site(id=site_id, kind=kind, buildings=[], surface=land.surface,
                 enclosure=None, open_country=True, heart=heart)
 

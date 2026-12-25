@@ -1777,6 +1777,17 @@ gear:
   incense: "Enciendes las varillas. El humo te serena y sientes que algo vela por ti."
   nothing_far: "No hay nada lo bastante lejos como para que valga la pena."
 
+fauna:
+  aside: "{entity} se aparta y te deja pasar."
+  barks: "{entity} se detiene, enseña los dientes y ladra hacia donde no se ve a nadie."
+  befriended: "{entity} te mira de arriba abajo y decide que va contigo."
+  climbs: "{entity} trepa a un árbol y se pierde entre las ramas."
+  eats: "{entity} se come lo que había en el suelo: {item}."
+  flies: "{entity} echa a volar."
+  gone: "{entity} huye y se pierde de vista."
+  honks: "{entity} estira el cuello y te bufa, graznando como una trompeta. ¡Debe de oírse de lejos!"
+  snatches: "¡{entity} salta sobre {target} y huye con la presa entre los dientes!"
+
 beast:
   tamed: "{entity} come de tu mano. ¡Ya no se separará de ti!"
   calmed: "{entity} se lo traga de un bocado y ya no te hace caso."

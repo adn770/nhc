@@ -74,6 +74,13 @@ const GameMap = {
   // building. Hex / flower / dungeon each keep their own slot.
   _ZOOM_GROUPS: { site: "site", structure: "site" },
   _glowAnimId: null,  // requestAnimationFrame ID for detected glow
+  _GLIDE_MS: 160,     // how long an animal takes from square to square
+  _GLIDE_MOST: 3,     // squares: beyond that it is simply there
+  _gliding: new Map(),    // entity id -> where it comes from, and since when
+  _glideAnimId: null,
+  _things: new Map(),     // drawings of what moves, by thing, size and turn
+  _drawThing: null,       // draws one; null until its module is loaded
+  _drawThingAsked: false,
 
   init() {
     this.canvas = document.getElementById("entity-canvas");
@@ -87,6 +94,7 @@ const GameMap = {
 
     // Reset all client-side state from any previous game
     this.entities = [];
+    this._gliding = new Map();
     this.doors = [];
     this.allDoors = new Map();
     this.clips = [];
@@ -458,6 +466,7 @@ const GameMap = {
   },
 
   updateEntities(entities, doors, dug) {
+    this._setGliding(entities);
     this.entities = entities;
     if (doors) {
       this.doors = doors;
@@ -587,6 +596,73 @@ const GameMap = {
     this.draw();
     this.scrollToPlayer();
     this._startGlowLoop();
+  },
+
+  /** Remember where the animals that have moved come from. */
+  _setGliding(entities) {
+    const before = new Map(this.entities.map(e => [e.id, e]));
+    const now = performance.now();
+    this._gliding.clear();
+    for (const e of entities) {
+      const old = e.thing && before.get(e.id);
+      if (!old) continue;
+      const far = Math.max(Math.abs(old.x - e.x), Math.abs(old.y - e.y));
+      if (far > 0 && far <= this._GLIDE_MOST) {
+        this._gliding.set(e.id, { x: old.x, y: old.y, since: now });
+      }
+    }
+    if (this._gliding.size && !this._glideAnimId) {
+      const loop = () => {
+        this.draw();
+        this._glideAnimId = this._gliding.size
+          ? requestAnimationFrame(loop) : null;
+      };
+      this._glideAnimId = requestAnimationFrame(loop);
+    }
+  },
+
+  /** Where an entity is drawn now, in squares. */
+  _placeOf(ent) {
+    const from = this._gliding.get(ent.id);
+    if (!from) return ent;
+    const t = (performance.now() - from.since) / this._GLIDE_MS;
+    if (t >= 1) {
+      this._gliding.delete(ent.id);
+      return ent;
+    }
+    return {
+      x: from.x + (ent.x - from.x) * t, y: from.y + (ent.y - from.y) * t,
+    };
+  },
+
+  /**
+   * The drawing of an animal, or null while what draws it is loading
+   * (or cannot be loaded: then it stays a letter).
+   */
+  _pictureOf(ent) {
+    if (!this._drawThing) {
+      if (!this._drawThingAsked) {
+        this._drawThingAsked = true;
+        const v = document.querySelector('meta[name="static-version"]')
+          ?.getAttribute("content") || "0";
+        import(`/static/js/floor_ir_renderer.js?v=${v}`)
+          .then(mod => mod.thingDrawer())
+          .then(draw => { this._drawThing = draw; this.draw(); })
+          .catch(err => console.warn("[things] not drawn:", err));
+      }
+      return null;
+    }
+    const turn = Math.round((ent.turn || 0) / 15) * 15 % 360;
+    const size = (ent.size || 1) * this.cellSize;
+    const key = `${ent.thing}:${size.toFixed(1)}:${turn}`;
+    if (!this._things.has(key)) {
+      // Twice as fine as the map, which is often enlarged; and with
+      // room about it for horns and tails.
+      const side = Math.ceil(size * 1.5) * 2;
+      this._things.set(
+        key, this._drawThing(ent.thing, side, size * 2, turn));
+    }
+    return this._things.get(key);
   },
 
   /**
@@ -1215,8 +1291,19 @@ const GameMap = {
     NHC.dlog("draw:", this.entities.length, "entities");
 
     for (const ent of this.entities) {
-      const px = ent.x * this.cellSize + this.padding;
-      const py = ent.y * this.cellSize + this.padding;
+      const at = this._placeOf(ent);
+      const px = at.x * this.cellSize + this.padding;
+      const py = at.y * this.cellSize + this.padding;
+
+      const picture = ent.thing ? this._pictureOf(ent) : null;
+      if (picture) {
+        const wide = picture.width / 2;
+        ctx.drawImage(
+          picture,
+          px + (this.cellSize - wide) / 2, py + (this.cellSize - wide) / 2,
+          wide, wide);
+        continue;
+      }
 
       // Detected entities: pulsating glow + fade
       if (ent.detected) {

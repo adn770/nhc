@@ -1846,6 +1846,17 @@ gear:
   incense: "Encens els bastonets. El fum t'asserena i sents que alguna cosa vetlla per tu."
   nothing_far: "No hi ha res prou lluny perquè valgui la pena."
 
+fauna:
+  aside: "{entity} s'aparta i et deixa passar."
+  barks: "{entity} s'atura, ensenya les dents i borda cap a un lloc on no es veu ningú."
+  befriended: "{entity} et mira de dalt a baix i decideix que ve amb tu."
+  climbs: "{entity} s'enfila en un arbre i es perd entre les branques."
+  eats: "{entity} es menja el que hi havia a terra: {item}."
+  flies: "{entity} arrenca el vol."
+  gone: "{entity} fuig i es perd de vista."
+  honks: "{entity} estira el coll i t'esbufega, cridant com una trompeta. Deu sentir-se de lluny!"
+  snatches: "{entity} salta sobre {target} i fuig amb la presa entre les dents!"
+
 beast:
   tamed: "{entity} et menja de la mà. Ja no se separarà de tu!"
   calmed: "{entity} s'ho empassa d'una queixalada i ja no et fa cas."

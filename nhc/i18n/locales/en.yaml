@@ -1703,6 +1703,17 @@ gear:
   incense: "You light the incense. Its smoke clears your mind, and you feel blessed."
   nothing_far: "There is nothing far enough to be worth it."
 
+fauna:
+  aside: "{entity} steps aside and lets you by."
+  barks: "{entity} stops, bares its teeth and barks at where nobody is to be seen."
+  befriended: "{entity} looks you up and down and decides to come with you."
+  climbs: "{entity} runs up a tree and is lost among the branches."
+  eats: "{entity} eats what was lying on the ground: {item}."
+  flies: "{entity} takes wing."
+  gone: "{entity} runs off and is lost to sight."
+  honks: "{entity} stretches its neck and hisses and honks at you. They must hear it from afar!"
+  snatches: "{entity} pounces on {target} and makes off with it!"
+
 beast:
   tamed: "{entity} eats out of your hand, and will not leave your side!"
   calmed: "{entity} wolfs it down, and loses all interest in you."

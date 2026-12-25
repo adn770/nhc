@@ -12,6 +12,7 @@ from __future__ import annotations
 from nhc.dungeon.edges import edge_blocks_movement
 from nhc.dungeon.model import Decor, Level, Terrain
 from nhc.dungeon.placing import SIDES, Square, covered
+from nhc.entities.beasts import let_loose
 from nhc.rendering.things import THINGS
 
 
@@ -53,10 +54,11 @@ def _holds_together(level: Level, at: Square) -> bool:
 
 
 def settle(level: Level) -> None:
-    """Make the solid things of a level solid, once."""
+    """Make the solid things of a level solid, and its animals live."""
     if level.settled:
         return
     level.settled = True
+    let_loose(level)
     taken = {(e.x, e.y) for e in level.entities}
     for decor in level.decor:
         if not THINGS[decor.thing].solid:

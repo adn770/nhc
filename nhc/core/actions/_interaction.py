@@ -561,6 +561,10 @@ def describe_tile(
                         hp_str = t("health_status.near_death")
                 parts.append((d.short or d.name) + hp_str)
 
+    for eid, _, at in world.query("Beast", "Position"):
+        if (at.x, at.y) == (x, y) and at.level_id == level.id:
+            parts.append(world.get_component(eid, "Description").name)
+
     # Visible traps
     for eid, trap, tpos in world.query("Trap", "Position"):
         if tpos and tpos.x == x and tpos.y == y and not trap.hidden:
