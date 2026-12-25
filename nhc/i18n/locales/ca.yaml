@@ -3451,6 +3451,24 @@ special_room:
   giant-bones:
     name: "Les costelles del gegant"
     text: "Unes costelles més altes que tu es corben des de totes dues parets. Aquí hi va morir alguna cosa enorme."
+  mirror-hall:
+    name: "La sala dels miralls"
+    text: "Entres, i en són vuit que et miren entrar."
+  tree-hall:
+    name: "La sala de l'arbre"
+    text: "Les parets es corben com branques, damunt d'un passadís que fa de tronc i unes arrels de pedra."
+  war-hall:
+    name: "La sala dels estendards"
+    text: "Els estendards dels que van perdre pengen damunt la taula dels que van guanyar."
+  drowned-stair:
+    name: "Els anells d'aigua"
+    text: "Un anell d'aigua negra dins d'un altre, i un altar al mig."
+  great-axe:
+    name: "La gran destral"
+    text: "La sala té la forma d'una destral de dos talls, com si un gegant l'hagués clavada a la roca."
+  operating-theatre:
+    name: "El laboratori"
+    text: "Tancs de vidre, una taula amb corretges i uns braços plegats al damunt. Els llums encara van."
   moon-pool:
     name: "La bassa de la lluna"
     text: "Una bassa en forma de lluna minvant, tot i que aquí la lluna no s'hi ha vist mai."

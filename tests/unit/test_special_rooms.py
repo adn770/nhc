@@ -451,3 +451,13 @@ def test_the_browser_uncovers_the_wall_round_a_chamber_but_not_its_floor(
             assert piece.intersection(vault.buffer(-0.12)).area < 1e-3
             assert piece.within(Point(x + 0.5, y + 0.5).buffer(0.8))
     assert not client._gather_clips(level), "each is told once"
+
+
+def test_no_special_room_goes_by_the_name_of_an_ordinary_one():
+    """Or it would be furnished as one too."""
+    from nhc.dungeon import furnish, room_types
+
+    ordinary = {*room_types.SPECIAL_TYPES, *room_types.GENERAL_TYPES,
+                *furnish.FURNISHINGS}
+    assert {"laboratory", "shrine"} <= ordinary
+    assert not ordinary & set(SPECIAL_ROOMS)

@@ -3087,6 +3087,24 @@ special_room:
   giant-bones:
     name: "The giant's ribs"
     text: "Ribs taller than you curve in from both walls. Something enormous died here."
+  mirror-hall:
+    name: "The hall of mirrors"
+    text: "Eight of you walk in, and look at one another."
+  tree-hall:
+    name: "The hall of the tree"
+    text: "Walls bent like branches, above a trunk of a passage and roots of stone."
+  war-hall:
+    name: "The hall of banners"
+    text: "The banners of those who lost hang over a table laid for those who won."
+  drowned-stair:
+    name: "The rings of water"
+    text: "One ring of black water within another, and an altar in the middle."
+  great-axe:
+    name: "The great axe"
+    text: "The room has the shape of a two-edged axe, as if a giant had struck the rock with it."
+  operating-theatre:
+    name: "The laboratory"
+    text: "Glass tanks, a table with straps, and arms folded over it. The lights still work."
   moon-pool:
     name: "The moon pool"
     text: "A pool in the shape of a waning moon, though no moon was ever seen here."

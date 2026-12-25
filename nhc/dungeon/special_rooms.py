@@ -483,6 +483,96 @@ def buried_ship(rng: random.Random, depth: int) -> SpecialRoom:
         loot=("gold",), guards=2)
 
 
+def mirror_hall(rng: random.Random, depth: int) -> SpecialRoom:
+    """One of the mirrors shows the door that is not to be seen."""
+    n = 8
+    return SpecialRoom(
+        (15, 15), ("octagon 15 at 7.5:7.5",),
+        floor=rng.choice(("black-glass", "hopscotch")),
+        things=(f"mirror x{n} in ring 13 facing in",
+                f"candelabrum x{n} in ring 9 from {180 / n:g}"),
+        chambers=(Chamber(
+            ("octagon 5 at 7.5:7.5",), (7.5, 5),
+            floor="mosaic", shut="door_secret",
+            things=("throne at centre",),
+            loot=("prize", "gem", "gold")),),
+        guards=2)
+
+
+def tree_hall(rng: random.Random, depth: int) -> SpecialRoom:
+    """Cut in the likeness of a tree: a crown, a trunk and its roots."""
+    return SpecialRoom(
+        (17, 19), ("circle 8 at 8.5:4.5", "circle 6.4 at 4:6.5 mirrored 8.5",
+                   "rect 3x9 at 8.5:12",
+                   "tube 2.2 curved through 8.5:14 6:15 3:17.5 mirrored 8.5",
+                   "tube 2.2 through 8.5:14 8.5:17.8"),
+        floor=rng.choice(("forest-floor", "mosaic", "fieldstone")),
+        things=("tree on 8.5:4.5 size 2.4", "bush x3", "nest",
+                "banner on 7.4:11.5", "banner on 9.6:11.5",
+                "statue on 3.4:16.6", "statue on 13.6:16.6"),
+        loot=("prize", "gold", "gem"), guards=2)
+
+
+def war_hall(rng: random.Random, depth: int) -> SpecialRoom:
+    """A long table under the banners of whoever lost."""
+    return SpecialRoom(
+        (19, 11), ("rect 15x9 at 7.5:5.5", "circle 9 at 14.5:5.5",
+                   "circle 3 at 3.5:1.5 mirrored 7.5",
+                   "circle 3 at 3.5:9.5 mirrored 7.5"),
+        floor=rng.choice(("flagstone", "opus-spicatum", "ashlar")),
+        things=("throne on 17.5:5.5 size 1.4 facing west",
+                "rug on 9.5:5.5 long 5 deep 1",
+                "table on 4.5:5.5 long 4", "banner x6",
+                "weapon-rack on 3.5:0.7", "armor-stand on 11.5:0.7",
+                "brazier on 13.5:3.5", "brazier on 13.5:7.5"),
+        loot=("chest", "gold", "prize"), guards=3)
+
+
+def drowned_stair(rng: random.Random, depth: int) -> SpecialRoom:
+    """Rings of water, and stones across them to an island."""
+    turn = rng.randrange(4) * 90
+    dry = [compass(turn, r, (8.5, 8.5)) for r in (3, 6)]
+    return SpecialRoom(
+        (17, 17), ("circle 17 at 8.5:8.5",),
+        floor=rng.choice(("mosaic", "opus-romano", "setts")),
+        pools=(("water", ("ring 13.4 10.6 at 8.5:8.5",)),
+               ("water", ("ring 7.4 4.6 at 8.5:8.5",))),
+        bridges=tuple(
+            f"rect {'1x3' if turn % 180 == 0 else '3x1'} at {x:.1f}:{y:.1f}"
+            for x, y in dry),
+        things=("altar on 8.5:8.5 size 1.4",
+                "floor-grate x2 in ring 15.2 from 45",
+                "urn x4 in ring 9 from 45"),
+        loot=("prize", "gem", "gold"), guards=2)
+
+
+def great_axe(rng: random.Random, depth: int) -> SpecialRoom:
+    return SpecialRoom(
+        (17, 13), ("rect 16x2 at 8.5:6.5",
+                   "circle 12.4 at 11.5:6.5", "cut circle 7 at 11.5:-0.6",
+                   "cut circle 7 at 11.5:13.6",
+                   "circle 3 at 1.5:6.5"),
+        floor=rng.choice(("setts", "ashlar", "flagstone")),
+        things=("anvil on 11.5:6.5 size 1.4", "weapon-rack x2",
+                "grindstone", "armor-stand x2", "gong on 1.5:6.5"),
+        loot=("chest", "prize"), guards=2)
+
+
+def operating_theatre(rng: random.Random, depth: int) -> SpecialRoom:
+    """Somebody worked here, on somebody."""
+    return SpecialRoom(
+        (17, 13), ("rect 9x9 at 8.5:6.5 round 1.5",
+                   "circle 7 at 3.5:6.5", "circle 7 at 13.5:6.5"),
+        floor=rng.choice(("hex-plate", "tread-plate")),
+        wear=("blood", "scratches"),
+        runs=("pipe 0.4 curved through 5.5:2.6 8.5:3.4 11.5:2.6",),
+        things=("surgery-table on 8.5:6.5", "growth-vat on 1.5:6.5",
+                "growth-vat on 2.5:4.5", "growth-vat on 2.5:8.5",
+                "fabricator on 14.5:6.5 size 1.3", "power-cells",
+                "loose-cables x2", "bloodstain on 9.5:8.5"),
+        loot=("prize", "prize"), guards=2)
+
+
 @dataclass(frozen=True)
 class Sort:
     """Where a kind of special room is found."""
@@ -524,6 +614,13 @@ SPECIAL_ROOMS: dict[str, Sort] = {
     "round-cells": Sort(round_cells, ("dungeon", "castle", "abyss")),
     "buried-ship": Sort(buried_ship, deep=6, weight=0.5),
     "sealed-tomb": Sort(sealed_tomb),
+    "mirror-hall": Sort(mirror_hall),
+    "tree-hall": Sort(tree_hall),
+    "war-hall": Sort(war_hall, ("dungeon", "castle", "abyss")),
+    "drowned-stair": Sort(drowned_stair, ("dungeon", "crypt", "castle",
+                                          "sewer")),
+    "great-axe": Sort(great_axe, ("dungeon", "castle", "mine", "cave")),
+    "operating-theatre": Sort(operating_theatre, deep=5, weight=0.5),
     "three-idols": Sort(three_idols, ("dungeon", "crypt", "castle",
                                       "abyss")),
 }

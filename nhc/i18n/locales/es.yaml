@@ -3170,6 +3170,24 @@ special_room:
   giant-bones:
     name: "Las costillas del gigante"
     text: "Unas costillas más altas que tú se curvan desde ambas paredes. Aquí murió algo enorme."
+  mirror-hall:
+    name: "La sala de los espejos"
+    text: "Entras, y son ocho los que te miran entrar."
+  tree-hall:
+    name: "La sala del árbol"
+    text: "Las paredes se curvan como ramas, sobre un pasillo que hace de tronco y unas raíces de piedra."
+  war-hall:
+    name: "La sala de los estandartes"
+    text: "Los estandartes de los que perdieron cuelgan sobre la mesa de los que ganaron."
+  drowned-stair:
+    name: "Los anillos de agua"
+    text: "Un anillo de agua negra dentro de otro, y un altar en medio."
+  great-axe:
+    name: "La gran hacha"
+    text: "La sala tiene la forma de un hacha de dos filos, como si un gigante la hubiera clavado en la roca."
+  operating-theatre:
+    name: "El laboratorio"
+    text: "Tanques de cristal, una mesa con correas y unos brazos plegados encima. Las luces aún funcionan."
   moon-pool:
     name: "La balsa de la luna"
     text: "Una balsa en forma de luna menguante, aunque aquí nunca se ha visto la luna."
