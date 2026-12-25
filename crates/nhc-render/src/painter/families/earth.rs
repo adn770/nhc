@@ -99,8 +99,11 @@ const DRY_GRASS: EarthPalette = pal([0xB6, 0xA4, 0x66], [0xD0, 0xC0, 0x84], [0x8
 /// Chalk, where the turf of a hillside is cut away.
 const CHALK: EarthPalette = pal([0xE8, 0xE4, 0xD8], [0xFA, 0xF8, 0xF0], [0xB0, 0xA8, 0x98]);
 
+/// Snow that lies on in a hollow of green or stony land.
+const OLD_SNOW: EarthPalette = pal([0xF0, 0xF2, 0xF4], [0xFF, 0xFF, 0xFF], [0xB4, 0xBC, 0xC4]);
+
 /// How many grounds there are.
-pub(crate) const STYLES: u8 = 19;
+pub(crate) const STYLES: u8 = 20;
 
 const SENTINEL: EarthPalette = EarthPalette {
     base: Color::rgba(0xFF, 0x00, 0xFF, 1.0),
@@ -129,6 +132,7 @@ pub(crate) fn palette(style: u8) -> EarthPalette {
         16 => ASH,
         17 => DRY_GRASS,
         18 => CHALK,
+        19 => OLD_SNOW,
         _ => SENTINEL,
     }
 }
@@ -161,6 +165,7 @@ const WASHES: [EarthPalette; STYLES as usize] = [
     pal([0xBD, 0xB1, 0xA8], [0xD2, 0xC8, 0xC0], [0x7E, 0x70, 0x68]), // ash
     pal([0xE4, 0xCF, 0xA4], [0xF0, 0xE2, 0xC2], [0xA8, 0x86, 0x54]), // dry grass
     pal([0xF3, 0xEF, 0xE3], [0xFD, 0xFB, 0xF5], [0xA9, 0x9E, 0x88]), // chalk
+    pal([0xF5, 0xF6, 0xF4], [0xFF, 0xFF, 0xFF], [0xA8, 0xAC, 0xAC]), // old snow
 ];
 
 const GRASS_COATS: &[Coat] = &[
@@ -222,6 +227,10 @@ fn coats(style: u8) -> &'static [Coat] {
         18 => const { &[
             coat(Stains, (0xb4, 0xa8, 0x90, 0.14), 0.0, 13.0, 0.5),
             coat(Dots, (0xb4, 0xa8, 0x90, 0.6), 0.5, 5.0, 0.3),
+        ] },
+        19 => const { &[
+            coat(Stains, (0xa4, 0xb4, 0xbe, 0.16), 0.0, 13.0, 0.5),
+            coat(Dots, (0x9c, 0x9c, 0x94, 0.5), 0.45, 6.0, 0.2),
         ] },
         _ => BARE_COATS,
     }

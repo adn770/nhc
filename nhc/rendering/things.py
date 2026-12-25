@@ -344,6 +344,8 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
     _p("dead-tree", "arbre mort", "árbol muerto"),
     _p("fir", "avet", "abeto", turns=False),
     _p("snowy-fir", "avet nevat", "abeto nevado", turns=False),
+    _p("snowy-bush", "arbust nevat", "arbusto nevado", turns=False),
+    _p("bare-bush", "arbust sec", "arbusto seco", turns=False),
     _p("palm", "palmera", "palmera", turns=False),
     _p("reeds", "canyís", "cañas", turns=False),
     _p("lily-pads", "nenúfars", "nenúfares"),

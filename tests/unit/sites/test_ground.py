@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import random
+from types import SimpleNamespace
 
 import nhc_render
 import pytest
@@ -14,6 +15,8 @@ from nhc.dungeon.model import (
 )
 from nhc.hexcrawl.model import Biome, MinorFeatureType
 from nhc.rendering._ir_helpers import CELL, PADDING
+from nhc.rendering.emit.fixture import emit_fixtures
+from nhc.rendering.ir._fb.FixtureKind import FixtureKind
 from nhc.rendering.ir_emitter import build_floor_ir
 from nhc.rendering.surfaces import FLOORS, GROUNDS, find_ground
 from nhc.rendering.things import THINGS
@@ -332,6 +335,18 @@ def test_trees_are_those_of_the_land():
         assert surface.metadata.trees in ("", *THINGS)
         looks.add(surface.metadata.trees)
     assert len(looks) == 4
+
+
+def test_no_green_bush_grows_in_snow_or_ash() -> None:
+
+    for biome, green in ((Biome.GREENLANDS, True), (Biome.ICELANDS, False),
+                         (Biome.DEADLANDS, False)):
+        site = assemble_site("cottage", "t", random.Random(6), biome=biome)
+        level = site.surface
+        level.tile_at(2, 2).feature = "bush"
+        kinds = {op.op.kind for op in emit_fixtures(
+            SimpleNamespace(ctx=SimpleNamespace(level=level, seed=3)))}
+        assert (FixtureKind.Bush in kinds) is green, biome
 
 
 def test_deserts_have_fewer_trees():

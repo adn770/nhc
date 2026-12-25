@@ -189,6 +189,10 @@ def _extent_byte(item: Any) -> int:
     return (item.long - 1) * 2 | (item.deep - 1) * 2 << 4
 
 
+# The bushes that grow among such trees, where they are not green.
+_BUSHES = {"snowy-fir": "snowy-bush", "dead-tree": "bare-bush"}
+
+
 def _thing_ops(
     level: Any, seed: int, stairs: list[Any] | None = None,
 ) -> list[OpEntryT]:
@@ -214,6 +218,9 @@ def _thing_ops(
                 trees, x, y, size=1.5 + (x * 7 + y * 13) % 5 * 0.2,
                 facing=("north", "east", "south", "west")[
                     (x * 3 + y * 5) % 4]))
+            continue
+        if trees in _BUSHES and tile.feature == "bush":
+            placed.append(Decor(_BUSHES[trees], x, y))
             continue
         tagged = FEATURE_THINGS.get(tile.feature)
         if tagged is not None:
@@ -388,7 +395,8 @@ def emit_fixtures(builder: Any) -> list[OpEntryT]:
 
     # 5. Bushes.
     bush_anchors: list[AnchorT] = []
-    for y in range(level.origin_y, level.origin_y + level.height):
+    for y in () if other_trees in _BUSHES else range(
+            level.origin_y, level.origin_y + level.height):
         for x in range(level.origin_x, level.origin_x + level.width):
             if level.tile_at(x, y).feature == "bush":
                 bush_anchors.append(_make_anchor(x, y))

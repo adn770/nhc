@@ -786,7 +786,7 @@ LANDFORMS_OF: dict[Biome, tuple[Callable[[Country], None], ...]] = {
     Biome.FOREST: (deep_wood, deep_wood, copses, wood_edge, pond, outcrop),
     Biome.HILLS: (outcrop, copses, patchy("heath", "meadow"), pond,
                   wood_edge, scree),
-    Biome.MOUNTAIN: (scree, outcrop, pond, patchy("gravel", "snow"),
+    Biome.MOUNTAIN: (scree, outcrop, pond, patchy("gravel", "old-snow"),
                      copses),
     Biome.MARSH: (pools, copses, patchy("mud", "grass"), pond),
     Biome.SWAMP: (pools, deep_wood, patchy("mud", "forest-floor"), copses),
