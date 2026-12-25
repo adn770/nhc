@@ -7,6 +7,9 @@ use crate::painter::{
 };
 use crate::rng::SplitMix64;
 
+use super::looks::{self, Look, Part};
+use super::marks;
+
 pub const INK: Color = Color::rgb(0x2e, 0x26, 0x20);
 pub const FAINT: Color = Color::rgb(0x7a, 0x6d, 0x5e);
 
@@ -51,6 +54,11 @@ pub enum Sign {
     IcePeak,
     DeadTree,
     Crack,
+    Cactus,
+    /// Flat-topped rock, of the dry lands.
+    Mesa,
+    /// A barrow.
+    Mound,
 }
 
 use Sign::*;
@@ -60,7 +68,8 @@ pub struct Land {
     pub wash: Color,
     /// What the signs are filled with.
     pub tint: Color,
-    /// The signs, and how many of each a hex has.
+    /// The signs, and how many of each a hex has; those with 0 are in
+    /// one hex of a few.
     pub signs: &'static [(Sign, usize)],
     /// How far apart they stand.
     pub apart: f32,
@@ -85,21 +94,21 @@ const fn land(
 /// The lands, by their ids in `nhc/hexcrawl/model.py`.
 pub const LANDS: &[Land] = &[
     land("greenlands", (0xd3, 0xdc, 0xa8), (0xa8, 0xc0, 0x7a),
-         &[(Tuft, 5), (Tree, 1)], 15.0),
+         &[(Tuft, 5), (Tree, 1), (Scrub, 0)], 15.0),
     land("drylands", (0xe4, 0xcf, 0xa4), (0xb9, 0xb0, 0x7c),
-         &[(Scrub, 3), (Dots, 3)], 15.0),
+         &[(Scrub, 4), (Dots, 2), (Cactus, 0), (Mesa, 0)], 15.0),
     land("sandlands", (0xf3, 0xe1, 0xab), (0xf8, 0xec, 0xc6),
-         &[(Dune, 3), (Dots, 3)], 16.0),
+         &[(Dune, 3), (Dots, 2), (Mesa, 0), (Cactus, 0)], 16.0),
     land("icelands", (0xe2, 0xed, 0xf1), (0xf9, 0xfc, 0xfd),
-         &[(Drift, 3), (IcePeak, 2)], 17.0),
+         &[(Drift, 3), (IcePeak, 2), (Fir, 0)], 17.0),
     land("deadlands", (0xbd, 0xb1, 0xa8), (0xa3, 0x97, 0x8d),
-         &[(DeadTree, 3), (Crack, 3)], 15.0),
+         &[(DeadTree, 4), (Crack, 2)], 15.0),
     land("forest", (0xb4, 0xc8, 0x90), (0x86, 0xa8, 0x66),
          &[(Tree, 16)], 9.5),
     land("mountain", (0xcf, 0xc5, 0xb8), (0xec, 0xe5, 0xda),
-         &[(Mountain, 6)], 17.0),
+         &[(Mountain, 6), (Fir, 0)], 17.0),
     land("hills", (0xcf, 0xcd, 0x8e), (0xe0, 0xdd, 0xa8),
-         &[(Hill, 5), (Tree, 1)], 15.0),
+         &[(Hill, 5), (Tree, 1), (Scrub, 0)], 15.0),
     land("marsh", (0xbd, 0xd3, 0xb8), (0x9f, 0xc6, 0xcd),
          &[(Reeds, 4), (Ripple, 4)], 14.0),
     land("swamp", (0xa5, 0xb5, 0x90), (0x7f, 0xa0, 0x98),
@@ -168,77 +177,16 @@ impl Pen<'_> {
         p
     }
 
-    /// Draw a sign with its foot at the point.
-    pub fn sign(&mut self, sign: Sign, tint: Color, dice: &mut Dice) {
+    /// Draw a sign with its foot at the point. `usual`, from 0 to 1, is
+    /// the look that is commonest about there.
+    pub fn sign(&mut self, sign: Sign, tint: Color, usual: f32, dice: &mut Dice) {
+        let looks = looks::of(sign);
+        if !looks.is_empty() {
+            let pick = if dice.unit() < 0.5 { usual } else { dice.unit() };
+            let look = looks[(pick * looks.len() as f32) as usize % looks.len()];
+            return self.look(look, sign, tint, dice);
+        }
         match sign {
-            Mountain => self.peak(tint, dice, 1.0),
-            IcePeak => self.peak(tint, dice, 0.72),
-            Hill => {
-                let w = dice.between(7.5, 10.5);
-                let mut p = PathOps::new();
-                p.move_to(self.at((-w, 0.)));
-                p.quad_to(self.at((0., -w * 1.5)), self.at((w, 0.)));
-                self.fill(&p, tint);
-                self.ink(&p, 0.9, INK);
-                let shade =
-                    self.lines(&[(w * 0.35, -w * 0.45), (w * 0.35 + 2., 3.4 - w * 0.45)]);
-                self.ink(&shade, 0.6, FAINT);
-            }
-            Drift => {
-                let w = dice.between(7., 10.);
-                let mut p = PathOps::new();
-                p.move_to(self.at((-w, 0.)));
-                p.quad_to(self.at((-w * 0.2, -w * 0.9)), self.at((w, 0.)));
-                self.fill(&p, tint);
-                self.ink(&p, 0.7, FAINT);
-            }
-            Dune => {
-                let w = dice.between(8., 11.);
-                let mut p = PathOps::new();
-                p.move_to(self.at((-w, 0.)));
-                p.quad_to(self.at((-w * 0.2, -w * 0.3)), self.at((w * 0.2, -w * 0.55)));
-                p.quad_to(self.at((w * 0.3, -w * 0.2)), self.at((w, 0.)));
-                self.fill(&p, tint);
-                self.ink(&p, 0.75, INK);
-            }
-            Tree => {
-                let s = dice.between(3.6, 4.8);
-                let trunk = self.lines(&[(0., 0.), (0., -s * 0.9)]);
-                self.ink(&trunk, 0.8, INK);
-                // A crown in three lobes, flat below.
-                let mut p = PathOps::new();
-                p.move_to(self.at((-s, -s * 0.8)));
-                p.cubic_to(self.at((-s * 1.5, -s * 1.5)), self.at((-s * 0.9, -s * 2.)),
-                           self.at((-s * 0.5, -s * 1.9)));
-                p.cubic_to(self.at((-s * 0.3, -s * 2.6)), self.at((s * 0.5, -s * 2.5)),
-                           self.at((s * 0.5, -s * 1.9)));
-                p.cubic_to(self.at((s, -s * 2.)), self.at((s * 1.5, -s * 1.4)),
-                           self.at((s, -s * 0.8)));
-                p.close();
-                self.fill(&p, tint);
-                self.ink(&p, 0.8, INK);
-            }
-            Fir => {
-                let s = dice.between(3.4, 4.4);
-                let trunk = self.lines(&[(0., 0.), (0., -s * 0.6)]);
-                self.ink(&trunk, 0.8, INK);
-                let mut p = self.lines(&[
-                    (-s, -s * 0.6), (-s * 0.4, -s * 1.5), (-s * 0.7, -s * 1.5),
-                    (0., -s * 2.8), (s * 0.7, -s * 1.5), (s * 0.4, -s * 1.5),
-                    (s, -s * 0.6),
-                ]);
-                p.close();
-                self.fill(&p, tint);
-                self.ink(&p, 0.8, INK);
-            }
-            Reeds => {
-                let mut p = self.lines(&[(-5., 0.), (5., 0.)]);
-                for (a, b, h) in [(-2., -4., 5.), (0., 0.3, 6.8), (2., 4., 5.2)] {
-                    p.move_to(self.at((a, 0.)));
-                    p.line_to(self.at((b, -h - dice.unit())));
-                }
-                self.ink(&p, 0.7, INK);
-            }
             Pool => {
                 let rx = dice.between(5., 7.5);
                 let p = self.oval(0., -2., rx, 2.4);
@@ -259,39 +207,12 @@ impl Pen<'_> {
                 p.quad_to(self.at((3.5, 3.)), self.at((7., 0.)));
                 self.ink(&p, 0.7, Color::rgb(0x4f, 0x7f, 0x95));
             }
-            Tuft => {
-                let mut p = PathOps::new();
-                for (a, b, h) in [(-2., -3., 3.), (0., 0., 3.8), (2., 3., 3.)] {
-                    p.move_to(self.at((a, 0.)));
-                    p.line_to(self.at((b, -h)));
-                }
-                self.ink(&p, 0.55, Color::rgb(0x6c, 0x7f, 0x45));
-            }
             Dots => {
                 for _ in 0..4 {
                     let (x, y) = (dice.between(-5., 5.), dice.between(-4., 4.));
                     let p = self.oval(x, y, 0.65, 0.65);
                     self.fill(&p, FAINT);
                 }
-            }
-            Scrub => {
-                let w = dice.between(2.6, 3.8);
-                let mut p = PathOps::new();
-                p.move_to(self.at((-w, 0.)));
-                p.cubic_to(self.at((-w * 1.2, -w * 1.7)), self.at((w * 1.2, -w * 1.7)),
-                           self.at((w, 0.)));
-                p.close();
-                self.fill(&p, tint);
-                self.ink(&p, 0.7, INK);
-            }
-            DeadTree => {
-                let lean = dice.between(-1.2, 1.2);
-                let mut p = self.lines(&[(0., 0.), (lean, -9.5)]);
-                p.move_to(self.at((lean * 0.5, -4.5)));
-                p.line_to(self.at((lean * 0.5 - 3.4, -8.5)));
-                p.move_to(self.at((lean * 0.4, -3.4)));
-                p.line_to(self.at((lean * 0.4 + 3.2, -7.)));
-                self.ink(&p, 0.85, INK);
             }
             Crack => {
                 let s = if dice.unit() < 0.5 { -1. } else { 1. };
@@ -305,33 +226,45 @@ impl Pen<'_> {
                 p.line_to(self.at((4.5 * s, 1.8)));
                 self.ink(&p, 0.6, FAINT);
             }
+            _ => {}
         }
     }
 
-    fn peak(&mut self, tint: Color, dice: &mut Dice, large: f32) {
-        let (w, h) =
-            (dice.between(8., 11.5) * large, dice.between(14., 20.) * large);
-        let ridge = [
-            (-w, 0.), (-w * 0.3, -h * 0.72), (0., -h), (w * 0.45, -h * 0.5),
-            (w, 0.),
-        ];
-        let body = self.lines(&ridge);
-        self.fill(&body, tint);
-        // The side the sun does not reach.
-        let mut dark = self.lines(&[
-            (0., -h), (w * 0.45, -h * 0.5), (w, 0.), (w * 0.25, 0.),
-            (w * 0.12, -h * 0.4),
-        ]);
-        dark.close();
-        self.fill(&dark, INK.with_alpha(0.13));
-        self.ink(&body, 1.0, INK);
-        let mut hatch = PathOps::new();
-        for t in [0.12, 0.32, 0.52, 0.72] {
-            let (x, y) = (w * t, -h * (1. - t));
-            hatch.move_to(self.at((x, y)));
-            hatch.line_to(self.at((x - w * 0.25, y + h * 0.34 * (1. - t) + 2.)));
+    fn look(&mut self, look: Look, sign: Sign, tint: Color, dice: &mut Dice) {
+        let tall = dice.between(0.84, 1.18);
+        let wide = tall * dice.between(0.9, 1.12);
+        // What has a side in the shade is not turned round.
+        let lit = look.iter().any(|p| matches!(p, Part::Shade(_)));
+        let wide = if !lit && dice.unit() < 0.5 { -wide } else { wide };
+        let line = match sign {
+            Mountain | Mesa => 1.0,
+            Tuft | Drift => 0.7,
+            _ => 0.85,
+        };
+        for part in look {
+            let (Part::Body(d) | Part::Pale(d) | Part::Snow(d) | Part::Shade(d)
+            | Part::Dark(d) | Part::Ink(d) | Part::Fine(d)) = *part;
+            let path = marks::path_to(d, |x, y| self.at((x * wide, y * tall)));
+            let fill = match part {
+                Part::Body(_) => Some(tint),
+                Part::Pale(_) => Some(Color::rgb(0xe9, 0xe3, 0xd6)),
+                Part::Snow(_) => Some(Color::rgb(0xfb, 0xfc, 0xfb)),
+                Part::Shade(_) => Some(INK.with_alpha(0.14)),
+                Part::Dark(_) => Some(INK),
+                Part::Ink(_) | Part::Fine(_) => None,
+            };
+            if let Some(color) = fill {
+                self.fill(&path, color);
+            }
+            match part {
+                Part::Body(_) | Part::Pale(_) | Part::Ink(_) => self.ink(&path, line, INK),
+                Part::Fine(_) => {
+                    let green = Color::rgb(0x6c, 0x7f, 0x45);
+                    self.ink(&path, 0.6, if sign == Tuft { green } else { FAINT });
+                }
+                _ => {}
+            }
         }
-        self.ink(&hatch, 0.6, FAINT);
     }
 
     /// A cloud of the fog.

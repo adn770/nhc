@@ -47,7 +47,13 @@ hexes with a letter.
 - **Roads** beside a river keep to its left bank, and cross it only
   where they must.
 - **Signs** (trees, peaks, reeds) are scattered by a seeded dice, kept
-  clear of ways and places, and drawn from north to south.
+  clear of ways and places, and drawn from north to south. Each has
+  several **looks** (`looks.rs`): a peak may be a horn, a needle or a
+  worn ridge. Half of those in a hex share one look, so that every
+  range and every wood has an air of its own. A look is a few paths, as
+  in the marks; to add one is to add a row.
+- About a **barrow field** there are barrows instead of the signs of
+  the land.
 - **Marks** (`marks.rs`, `MARKS`) are the places: small paths in the
   letters of SVG, each part with a tone.
 - **Bridges** stand wherever a road crosses a river.

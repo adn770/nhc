@@ -341,6 +341,15 @@ pub const MARKS: &[(&str, Mark)] = &[
         (Dark, "M-2.4,8v-6h4.8v6z"),
         (Stone, "M-6.5,2.2v-3h13v3z"),
     ]),
+    ("barrow_field", &[
+        (Leaf, "M-6,-1q6,-10 12,0z"),
+        (Stone, "M-1,-5.6l.4,-5.4l1.4,-.6l.6,6z"),
+        (Leaf, "M-14,8q7,-13 14,0z"),
+        (Stone, "M-8,1.4l.4,-5.6l1.4,-.6l.6,6.2z"),
+        (Dark, "M-8.6,8v-3.2h3.2v3.2z"),
+        (Leaf, "M1,8q6.4,-12 12.8,0z"),
+        (Stone, "M6.4,2.2l.4,-5.4l1.4,-.6l.6,6z"),
+    ]),
     ("battlefield", &[
         (Stone, "M-10,-11l1.8,-.8l12.5,15l-1.5,1.3z"),
         (Stone, "M10,-11l-1.8,-.8l-12.5,15l1.5,1.3z"),
@@ -500,12 +509,17 @@ fn tokens(d: &str) -> Vec<Result<f32, char>> {
 /// its right.
 pub fn path(d: &str, x: f32, y: f32, k: f32, flip: bool) -> PathOps {
     let wide = if flip { -k } else { k };
+    path_to(d, |a, b| Vec2::new(x + a * wide, y + b * k))
+}
+
+/// The same, each point laid where `lay` says.
+pub fn path_to(d: &str, lay: impl Fn(f32, f32) -> Vec2) -> PathOps {
     let words = tokens(d);
     let mut out = PathOps::new();
     let (mut at, mut start, mut bend) = ((0.0, 0.0), (0.0, 0.0), (0.0, 0.0));
     let mut letter = 'M';
     let mut i = 0;
-    let to = |p: (f32, f32)| Vec2::new(x + p.0 * wide, y + p.1 * k);
+    let to = |p: (f32, f32)| lay(p.0, p.1);
     while i < words.len() {
         if let Err(c) = words[i] {
             letter = c;

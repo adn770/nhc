@@ -8,6 +8,7 @@
 //! the overland map and, larger and finer, the flower of one hex.
 
 pub mod land;
+pub mod looks;
 pub mod marks;
 pub mod rivers;
 pub mod sheet;
@@ -615,6 +616,14 @@ impl<'a> Map<'a> {
             .or_else(|| named(&hex.minor).map(|m| (m, self.marks * 0.8)))
     }
 
+    /// The signs of a hex: those of its land, but on a field of barrows.
+    fn signs_of(&self, at: At) -> &'static [(Sign, usize)] {
+        match self.mark(at) {
+            Some(("barrow_field", _)) => &[(Sign::Mound, 5), (Sign::Tuft, 4)],
+            _ => self.land(at).unwrap().signs,
+        }
+    }
+
     fn signs(&self, p: &mut dyn Painter, rivers: &[Line], roads: &[Line]) {
         let (size, k) = (self.sheet.size, self.signs);
         // What to keep clear of, by the hexes it is near.
@@ -631,7 +640,7 @@ impl<'a> Map<'a> {
                 clear.entry(at).or_default().push((field.at, 9.0 * k));
             }
         }
-        let mut standing: Vec<(Vec2, Sign, &Land, i32)> = Vec::new();
+        let mut standing: Vec<(Vec2, Sign, &Land, f32, i32)> = Vec::new();
         for &at in self.sheet.hexes.keys() {
             let land = self.land(at).unwrap();
             let c = self.centre(at);
@@ -644,17 +653,29 @@ impl<'a> Map<'a> {
             let mut dice = Dice::new(self.sheet.seed, &[5, at.0, at.1]);
             // A larger hex holds more signs of the same size.
             let more = (size / 40.0 / k).powi(2) * 0.92;
-            let firs = land.id == "forest" && dice.unit() < 0.3;
+            // Woods of firs, woods of both, and woods with neither.
+            let firs = match dice.unit() {
+                _ if land.id != "forest" => 0.0,
+                u if u < 0.25 => 1.0,
+                u if u < 0.5 => 0.45,
+                _ => 0.0,
+            };
             let mut wanted: Vec<Sign> = Vec::new();
-            for &(sign, many) in land.signs {
-                let sign = if firs { Sign::Fir } else { sign };
+            for &(sign, many) in self.signs_of(at) {
+                if many == 0 && dice.unit() > 0.3 {
+                    continue;
+                }
                 let many = (many as f32 * more).round().max(1.0) as usize;
-                wanted.extend(std::iter::repeat_n(sign, many));
+                for _ in 0..many {
+                    let fir = firs > 0.0 && dice.unit() < firs;
+                    wanted.push(if fir { Sign::Fir } else { sign });
+                }
             }
             // Shuffled: a crowded hex should not run out of one kind.
             for i in (1..wanted.len()).rev() {
                 wanted.swap(i, (dice.unit() * (i + 1) as f32) as usize);
             }
+            let usual = Dice::new(self.sheet.seed, &[10, at.0, at.1]).unit();
             let mut placed: Vec<Vec2> = Vec::new();
             let mut tries = wanted.len() * 25;
             while placed.len() < wanted.len() && tries > 0 {
@@ -668,7 +689,8 @@ impl<'a> Map<'a> {
                 let sign = wanted[n];
                 let body = Vec2::new(at.x, at.y - 4.0 * k);
                 // A peak is tall, and would hide what is behind it.
-                let tall = matches!(sign, Sign::Mountain | Sign::IcePeak);
+                let tall =
+                    matches!(sign, Sign::Mountain | Sign::IcePeak | Sign::Mesa);
                 let top = Vec2::new(at.x, at.y - if tall { 13.0 } else { 4.0 } * k);
                 if placed.iter().any(|p| far(*p, at) < land.apart * k)
                     || near
@@ -678,17 +700,18 @@ impl<'a> Map<'a> {
                     continue;
                 }
                 placed.push(at);
-                standing.push((at, sign, land, n as i32));
+                standing.push((at, sign, land, usual, n as i32));
             }
         }
         // What is further north stands behind.
         standing.sort_by(|a, b| a.0.y.total_cmp(&b.0.y));
-        for (at, sign, land, n) in standing {
+        for (at, sign, land, usual, n) in standing {
             let mut dice = Dice::new(
                 self.sheet.seed,
                 &[6, at.x as i32, at.y as i32, n],
             );
-            Pen { to: &mut *p, x: at.x, y: at.y, k }.sign(sign, land.tint, &mut dice);
+            Pen { to: &mut *p, x: at.x, y: at.y, k }
+                .sign(sign, land.tint, usual, &mut dice);
         }
     }
 

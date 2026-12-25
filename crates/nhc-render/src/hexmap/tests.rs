@@ -464,3 +464,33 @@ fn the_lines_along_a_coast_stay_off_the_paper() {
         assert!(at.red() >= at.blue(), "{at:?}");
     }
 }
+
+#[test]
+fn the_same_land_is_not_drawn_the_same_in_every_hex() {
+    use crate::painter::test_util::{MockPainter, PainterCall};
+    for sign in [Sign::Mountain, Sign::Hill, Sign::Tree, Sign::DeadTree, Sign::Scrub] {
+        let looks: std::collections::BTreeSet<String> = (0..40)
+            .map(|n| {
+                let mut p = MockPainter::default();
+                let mut dice = Dice::new(n, &[]);
+                Pen { to: &mut p, x: 0.0, y: 0.0, k: 1.0 }.sign(
+                    sign, INK, (n % 7) as f32 / 7.0, &mut dice);
+                let kinds: String = p
+                    .calls
+                    .iter()
+                    .map(|c| if matches!(c, PainterCall::FillPath(..)) { 'f' } else { 's' })
+                    .collect();
+                kinds
+            })
+            .collect();
+        assert!(looks.len() >= 2, "{sign:?}: {looks:?}");
+    }
+}
+
+#[test]
+fn barrows_stand_all_about_a_field_of_them() {
+    let s = sheet("hex 0 0 forest none barrow_field\nhex 1 0 forest none barrow");
+    let map = Map::new(&s);
+    assert!(map.signs_of((0, 0)).iter().any(|(s, n)| *s == Sign::Mound && *n > 3));
+    assert!(map.signs_of((1, 0)).iter().all(|(s, _)| *s != Sign::Mound));
+}
