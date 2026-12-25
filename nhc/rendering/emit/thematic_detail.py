@@ -141,8 +141,10 @@ def _decor_squares(level: Any) -> set[tuple[int, int]]:
     return {(d.x, d.y) for d in getattr(level, "decor", None) or []}
 
 
-def emit_thematic_details(builder: Any) -> list[OpEntryT]:
-    """Walk the candidate set and emit Web / Skull / Bone fixtures.
+def _thematic_placements(
+    builder: Any,
+) -> list[tuple[int, int, int, int]]:
+    """``(kind, x, y, orientation)`` of the webs, skulls and bones.
 
     Wood-floor short-circuit and missing-binding fallback both
     return an empty list.
@@ -165,30 +167,31 @@ def emit_thematic_details(builder: Any) -> list[OpEntryT]:
     if not thematic_payload:
         return []
 
-    seed = ctx.seed + 199
-    theme = _theme(ctx)
     macabre = bool(getattr(ctx, "macabre_detail", True))
-
-    placements = thematic_detail_anchors(
-        thematic_payload, seed, theme, macabre,
-    )
-
-    per_kind: dict[int, list[AnchorT]] = {}
     taken = _decor_squares(level)
-    for kind_u8, x, y, orientation in placements:
-        if (int(x), int(y)) in taken:
-            continue
-        v5_kind = _THEM_KIND_TO_V5.get(int(kind_u8))
+    return [
+        (int(kind), int(x), int(y), int(orientation))
+        for kind, x, y, orientation in thematic_detail_anchors(
+            thematic_payload, ctx.seed + 199, _theme(ctx), macabre,
+        )
+        if (int(x), int(y)) not in taken
+    ]
+
+
+def emit_thematic_details(builder: Any) -> list[OpEntryT]:
+    """Walk the candidate set and emit Web / Skull / Bone fixtures."""
+    per_kind: dict[int, list[AnchorT]] = {}
+    for kind_u8, x, y, orientation in _thematic_placements(builder):
+        v5_kind = _THEM_KIND_TO_V5.get(kind_u8)
         if v5_kind is None:
             continue
         per_kind.setdefault(v5_kind, []).append(
-            _make_anchor(int(x), int(y), orientation=int(orientation))
+            _make_anchor(x, y, orientation=orientation)
         )
-
+    seed = builder.ctx.seed + 199
     return [
         _wrap(_make_fixture_op(kind=v5_kind, anchors=anchors, seed=seed))
         for v5_kind, anchors in per_kind.items()
-        if anchors
     ]
 
 
@@ -223,7 +226,12 @@ def emit_loose_stones(builder: Any) -> list[OpEntryT]:
     coords = floor_detail_loose_stone_anchors(
         detail_payload, seed, theme, macabre,
     )
-    taken = _decor_squares(level)
+    # Nor do they cover a skull or a bone.
+    taken = _decor_squares(level) | {
+        (x, y) for kind, x, y, _ in _thematic_placements(builder)
+        if _THEM_KIND_TO_V5.get(kind) in (
+            FixtureKind.Skull, FixtureKind.Bone)
+    }
     coords = [c for c in coords if (int(c[0]), int(c[1])) not in taken]
     if not coords:
         return []

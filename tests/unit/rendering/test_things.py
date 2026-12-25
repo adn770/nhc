@@ -14,6 +14,7 @@ from nhc.dungeon.model import (
 )
 from nhc.hexcrawl.model import Biome, HexFeatureType, MinorFeatureType
 from nhc.rendering._ir_helpers import CELL, PADDING
+from nhc.rendering.ir._fb.FixtureKind import FixtureKind
 from nhc.rendering.ir._fb.FloorIR import FloorIR, FloorIRT
 from nhc.rendering.ir._fb.Op import Op
 from nhc.rendering.ir_emitter import build_floor_ir
@@ -256,3 +257,23 @@ def test_decorating_a_site_does_not_move_anything_else():
     assemble_graveyard("one", a)
     assemble_graveyard("two", b)
     assert a.random() == b.random()
+
+
+def test_stones_keep_off_skulls_and_bones():
+    remains = 0
+    for seed in range(12):
+        level = Level.create_empty("t", "t", 1, 30, 30)
+        level.rooms = [Room(id="r", rect=Rect(1, 1, 28, 28))]
+        for x, y in level.rooms[0].floor_tiles():
+            level.set_tile(x, y, Tile(Terrain.FLOOR))
+        level.metadata.theme = "crypt"
+        fir = FloorIR.GetRootAs(bytes(build_floor_ir(level, seed=seed)), 0)
+        lying = {FixtureKind.LooseStone: set(), FixtureKind.Skull: set(),
+                 FixtureKind.Bone: set()}
+        for o in FloorIRT.InitFromObj(fir).ops:
+            if o.opType == Op.FixtureOp and o.op.kind in lying:
+                lying[o.op.kind] |= {(a.x, a.y) for a in o.op.anchors}
+        dead = lying[FixtureKind.Skull] | lying[FixtureKind.Bone]
+        remains += len(dead)
+        assert not dead & lying[FixtureKind.LooseStone]
+    assert remains > 100

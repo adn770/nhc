@@ -13481,18 +13481,6 @@
           },
           {
             "__type": "AnchorT",
-            "x": 10,
-            "y": 15,
-            "variant": 0,
-            "orientation": 0,
-            "scale": 0,
-            "cxOff": 0,
-            "groupId": 0,
-            "cyOff": 0,
-            "pad0": 0
-          },
-          {
-            "__type": "AnchorT",
             "x": 8,
             "y": 16,
             "variant": 0,
@@ -14214,18 +14202,6 @@
           {
             "__type": "AnchorT",
             "x": 31,
-            "y": 7,
-            "variant": 0,
-            "orientation": 0,
-            "scale": 0,
-            "cxOff": 0,
-            "groupId": 0,
-            "cyOff": 0,
-            "pad0": 0
-          },
-          {
-            "__type": "AnchorT",
-            "x": 54,
             "y": 7,
             "variant": 0,
             "orientation": 0,

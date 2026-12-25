@@ -52,12 +52,6 @@ const CELL: f64 = 32.0;
 
 const WEB_INK: Color = Color::rgba(0x33, 0x33, 0x33, 1.0);
 const WEB_OPACITY: f32 = 0.45;
-const SKULL_FILL: Color = Color::rgba(0xF5, 0xEC, 0xC8, 1.0);
-const SKULL_INK: Color = Color::rgba(0x33, 0x2A, 0x1E, 1.0);
-const SKULL_OPACITY: f32 = 0.85;
-const BONE_FILL: Color = Color::rgba(0xE8, 0xDD, 0xB3, 1.0);
-const BONE_INK: Color = Color::rgba(0x66, 0x55, 0x36, 1.0);
-const BONE_OPACITY: f32 = 0.85;
 const LOOSE_STONE_FILL: Color = Color::rgba(0x9A, 0x90, 0x82, 1.0);
 const LOOSE_STONE_INK: Color = Color::rgba(0x55, 0x4D, 0x42, 1.0);
 const LOOSE_STONE_OPACITY: f32 = 0.85;
@@ -181,90 +175,23 @@ fn paint_web_anchor(painter: &mut dyn Painter, a: &Anchor, seed: u64) {
     painter.end_group();
 }
 
-/// Skull — cranium circle + jaw + eye sockets. Variant rotates the
-/// glyph slightly for visual variety; scale picks the size.
+/// Skull — see [`super::bones::skull`]; scale picks the size.
 fn paint_skull_anchor(painter: &mut dyn Painter, a: &Anchor, seed: u64) {
     let mut rng = anchor_rng(seed, a.x(), a.y());
     let (cx, cy) = anchor_center_or_jitter(a, &mut rng, CELL * 0.10);
-    let s: f64 = match a.scale() {
-        0 => 1.0,
+    let scale = match a.scale() {
         1 => 0.85,
         2 => 1.15,
         _ => 1.0,
     };
-    let cranium_r: f64 = CELL * 0.18 * s;
-    let eye_r: f64 = CELL * 0.04 * s;
-    let eye_dx: f64 = CELL * 0.07 * s;
-    let eye_dy: f64 = CELL * 0.02 * s;
-    let jaw_h: f64 = CELL * 0.10 * s;
-    let jaw_w: f64 = CELL * 0.18 * s;
-
-    // audit: overlapping — eyes/jaw fill inside the cranium silhouette.
-    painter.begin_group(SKULL_OPACITY);
-    painter.fill_circle(
-        cx as f32, cy as f32, cranium_r as f32,
-        &Paint::solid(SKULL_FILL),
-    );
-    painter.fill_circle(
-        (cx - eye_dx) as f32, (cy - eye_dy) as f32, eye_r as f32,
-        &Paint::solid(SKULL_INK),
-    );
-    painter.fill_circle(
-        (cx + eye_dx) as f32, (cy - eye_dy) as f32, eye_r as f32,
-        &Paint::solid(SKULL_INK),
-    );
-    // Jaw — small filled rect under the cranium.
-    let mut jaw = PathOps::new();
-    let jx = cx - jaw_w * 0.5;
-    let jy = cy + cranium_r * 0.6;
-    jaw.move_to(Vec2::new(jx as f32, jy as f32));
-    jaw.line_to(Vec2::new((jx + jaw_w) as f32, jy as f32));
-    jaw.line_to(Vec2::new((jx + jaw_w) as f32, (jy + jaw_h) as f32));
-    jaw.line_to(Vec2::new(jx as f32, (jy + jaw_h) as f32));
-    jaw.close();
-    painter.fill_path(&jaw, &Paint::solid(SKULL_FILL), FillRule::Winding);
-    painter.end_group();
+    super::bones::skull(painter, &mut rng, Vec2::new(cx as f32, cy as f32), scale);
 }
 
-/// Bone — 2-3 stroked line segments crossing at the tile centre.
+/// Bones — see [`super::bones::bones`].
 fn paint_bone_anchor(painter: &mut dyn Painter, a: &Anchor, seed: u64) {
     let mut rng = anchor_rng(seed, a.x(), a.y());
-    let px = f64::from(a.x()) * CELL;
-    let py = f64::from(a.y()) * CELL;
-    let cx = px + CELL * 0.5;
-    let cy = py + CELL * 0.5;
-    let n_bones = rng.gen_range(2..=3);
-
-    // audit: overlapping — multiple bones cross at the tile centre; knuckle dots overlap.
-    painter.begin_group(BONE_OPACITY);
-    let stroke = Stroke {
-        width: 1.6,
-        line_cap: LineCap::Round,
-        line_join: LineJoin::Round,
-    };
-    for _ in 0..n_bones {
-        let angle: f64 = rng.gen_range(0.0..PI);
-        let length: f64 = rng.gen_range((CELL * 0.20)..(CELL * 0.35));
-        let dx = angle.cos() * length / 2.0;
-        let dy = angle.sin() * length / 2.0;
-        let bx = cx + rng.gen_range(-(CELL * 0.06)..(CELL * 0.06));
-        let by = cy + rng.gen_range(-(CELL * 0.06)..(CELL * 0.06));
-        let mut path = PathOps::new();
-        path.move_to(Vec2::new((bx - dx) as f32, (by - dy) as f32));
-        path.line_to(Vec2::new((bx + dx) as f32, (by + dy) as f32));
-        painter.stroke_path(&path, &Paint::solid(BONE_FILL), &stroke);
-        // Knuckle dots at each end.
-        let er: f64 = rng.gen_range(1.4..1.9);
-        painter.fill_circle(
-            (bx - dx) as f32, (by - dy) as f32, er as f32,
-            &Paint::solid(BONE_INK),
-        );
-        painter.fill_circle(
-            (bx + dx) as f32, (by + dy) as f32, er as f32,
-            &Paint::solid(BONE_INK),
-        );
-    }
-    painter.end_group();
+    let (cx, cy) = anchor_center_or_jitter(a, &mut rng, CELL * 0.05);
+    super::bones::bones(painter, &mut rng, Vec2::new(cx as f32, cy as f32));
 }
 
 /// LooseStone — small cluster of 1-3 grey ellipses at sub-tile
