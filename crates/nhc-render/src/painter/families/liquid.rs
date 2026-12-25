@@ -7,7 +7,6 @@
 //! top of the substrate. v5 has no animations.
 
 use crate::painter::ground::{blot, blots, bounds, inside, round, Dice};
-use crate::painter::ink::soft_fill;
 use crate::painter::material::{fill_region, Material};
 use crate::painter::water::{self, Hand, Kind, Line, Near};
 use crate::painter::{Color, FillRule, Paint, Painter, PathOp, PathOps, Vec2};
@@ -94,8 +93,23 @@ const WASH: Color = Color::rgb(0xA8, 0xCB, 0xD9);
 /// This far from any shore the water is deep: darker, with large waves.
 const DEEP: f32 = 110.0;
 const DEEP_TONE: Color = Color::rgba(0x3c, 0x78, 0xa8, 0.02);
-/// Water in a room is deeper, and in the shade.
-const POOL: Color = Color::rgb(0x8F, 0xB8, 0xCB);
+/// The liquids of rooms in water colours. Water is deeper there, and in
+/// the shade; lava is the one thing on a map that glows.
+const POOLS: [LiquidPalette; 6] = [
+    pool_tones(0x8F_B8_CB, 0xC4_DD_E2, 0x3D_62_78),
+    pool_tones(0xE2_86_48, 0xF8_CB_72, 0x9E_40_28),
+    pool_tones(0xBC_CB_62, 0xE2_E8_A4, 0x6E_7C_34),
+    pool_tones(0x93_B5_70, 0xC8_D9_A6, 0x4C_6A_3E),
+    pool_tones(0x5A_4F_48, 0x86_79_6E, 0x33_2A_25),
+    pool_tones(0x9A_A2_80, 0xC6_CB_AC, 0x5A_60_48),
+];
+
+const fn pool_tones(base: u32, highlight: u32, shadow: u32) -> LiquidPalette {
+    const fn of(c: u32) -> Color {
+        Color::rgb((c >> 16) as u8, (c >> 8) as u8, c as u8)
+    }
+    LiquidPalette { base: of(base), highlight: of(highlight), shadow: of(shadow) }
+}
 /// How far apart the uneven spots of a pool are.
 const POOLED: f32 = 90.0;
 /// The ink of a shore.
@@ -114,7 +128,7 @@ pub fn paint<P: Painter + ?Sized>(painter: &mut P, region_path: &PathOps, materi
     if material.sub_pattern == SHORE && material.style == 0 {
         open_water(painter, region_path, material.seed);
     } else if material.style < 6 && !painter.set_broad(false) {
-        pool(painter, region_path, material, &tones);
+        pool(painter, region_path, material, &POOLS[material.style as usize]);
     } else {
         fill_region(painter, region_path, tones.base);
     }
@@ -126,7 +140,7 @@ pub fn paint<P: Painter + ?Sized>(painter: &mut P, region_path: &PathOps, materi
 fn pool<P: Painter + ?Sized>(
     painter: &mut P, region: &PathOps, material: &Material, tones: &LiquidPalette,
 ) {
-    let base = if material.style == 0 { POOL } else { soft_fill(tones.base) };
+    let base = tones.base;
     let Some((x0, y0, x1, y1)) = bounds(region) else { return };
     fill_region(painter, region, base);
     painter.push_clip(region, FillRule::EvenOdd);
@@ -136,13 +150,24 @@ fn pool<P: Painter + ?Sized>(
     for j in span(y0, y1) {
         for i in span(x0, x1) {
             let at = Vec2::new((i as f32 + 0.5) * POOLED, (j as f32 + 0.5) * POOLED);
-            blots(painter, at, POOLED * 0.8, &mut Dice::new(material.seed, &[72, i, j]));
+            let mut dice = Dice::new(material.seed, &[72, i, j]);
+            if material.style == 1 {
+                // A crust forms and breaks up again.
+                for (size, tone) in [(0.5, tones.shadow), (0.4, tones.highlight)] {
+                    for _ in 0..3 {
+                        let tone = tone.with_alpha(0.06);
+                        blot(painter, at, POOLED * size, tone, &mut dice);
+                    }
+                }
+            } else {
+                blots(painter, at, POOLED * 0.8, &mut dice);
+            }
         }
     }
     let rim = uncut(region);
-    let light = soft_fill(tones.highlight).with_alpha(0.35);
+    let light = tones.highlight.with_alpha(0.5);
     painter.stroke_path(&rim, &Paint::solid(light), &round(14.0));
-    let dark = soft_fill(tones.shadow).with_alpha(0.55);
+    let dark = tones.shadow.with_alpha(0.6);
     painter.stroke_path(&rim, &Paint::solid(dark), &round(2.2));
     painter.pop_clip();
 }
@@ -387,7 +412,7 @@ mod tests {
         paint(&mut p, &path, &m);
         match &p.calls[0] {
             PainterCall::FillPath(_, paint, _) => {
-                assert_eq!(paint.color, POOL);
+                assert_eq!(paint.color, POOLS[0].base);
                 assert!(paint.color.b > paint.color.r);
             }
             other => panic!("expected FillPath, got {other:?}"),
@@ -402,8 +427,10 @@ mod tests {
         paint(&mut p, &path, &m);
         match &p.calls[0] {
             PainterCall::FillPath(_, paint, _) => {
-                assert_eq!(paint.color, soft_fill(LAVA.base));
-                assert!(paint.color.r > paint.color.b);
+                assert_eq!(paint.color, POOLS[1].base);
+                // Fire, and not a rose: far more yellow than blue in it.
+                assert!(paint.color.r > paint.color.g + 60);
+                assert!(paint.color.g > paint.color.b + 40);
             }
             other => panic!("expected FillPath, got {other:?}"),
         }
