@@ -12,7 +12,7 @@ routes through.
 Scope spans three subsystems:
 
 - **Overland feature placement** — `nhc/hexcrawl/_features.py`.
-- **Tile-art lookup** — `nhc/hexcrawl/tiles.py`.
+- **Map marks** — `crates/nhc-render/src/hexmap/marks.rs`.
 - **Site assemblers** — `nhc/dungeon/sites/*.py`
   (consumed through `nhc/dungeon/site.py::assemble_site`).
 
@@ -181,97 +181,10 @@ This table becomes the single source of truth for
 
 ---
 
-## 4. Tile art lookup
+## 4. Marks on the map
 
-`tiles.py` currently uses a single `(base_slots, extended_slots)`
-tuple per feature. We replace that with a biome-keyed lookup:
-
-```python
-# feature name -> biome -> list of tile slot candidates.
-_FEATURE_TILES: dict[str, dict[str, list[int]]] = {
-    "city":      {"greenlands": [12], "hills": [12]},
-    "village":   {"greenlands": [11], "hills": [11],
-                  "sandlands": [11], "drylands": [11],
-                  "marsh": [11], "mountain": [75]},
-    "community": {"greenlands": [14], "hills": [14],
-                  "sandlands": [14], "drylands": [14],
-                  "marsh": [14], "mountain": [74],
-                  "forest": [53]},
-    "farm":      {"greenlands": [26]},
-    "mansion":   {"greenlands": [52], "hills": [52],
-                  "marsh": [52]},
-    "cottage":   {"forest": [52]},
-    "temple":    {"mountain":  [80], "forest":   [58],
-                  "sandlands": [80],   # stone mountain-Temple
-                                       # overlaid on sand — ancient
-                                       # desert shrine
-                  "icelands":  [58]},  # forest-Temple overlaid on
-                                       # frozen grey — mossy temple
-                                       # stranded in the ice
-    "ruin":      {"forest":    [18, 55],   # 55 = overgrown-Ruins
-                  "deadlands": [18],
-                  "marsh":     [18],
-                  "sandlands": [18],
-                  "icelands":  [18]},
-    "tower":     {"greenlands": [13], "hills": [13],
-                  "sandlands": [13], "drylands": [13],
-                  "marsh": [13], "mountain": [76],
-                  "forest": [54],
-                  # fallbacks for other biomes:
-                  "icelands": [13], "deadlands": [13],
-                  "swamp": [13]},
-    "keep":      {"greenlands": [22], "hills": [22],
-                  "drylands": [22]},
-    # unchanged dungeon features keep their current multi-slot
-    # mappings (cave, ruin, hole, graveyard, stones, etc.)
-}
-```
-
-### Slot numbers reference
-
-From `SLOT_NAME` in `nhc/hexcrawl/tiles.py`:
-
-- `11` village, `12` city, `13` tower, `14` community, `18` ruins,
-  `22` keep, `26` farms
-- `52` cottage, `53` hamlet, `54` watchtower, `58` forest-Temple
-- `74` mountain-Lodge, `75` mountain-Village, `76` mountain-Tower,
-  `80` mountain-Temple
-
-### New tile generations (mysterious temples)
-
-Two biome-specific temple variants don't ship as hand-drawn
-PNGs and are generated from foundation tiles by
-`tools/generate_missing_hextiles.py`:
-
-- `hextiles/icelands/58-icelands_forest-Temple.png` — the
-  forest-Temple foundation composed over the pale-grey icelands
-  background. Renders as a mossy stone temple stranded in
-  frozen tundra.
-- `hextiles/sandlands/80-sandlands_mountain-Temple.png` — the
-  mountain-Temple foundation composed over the sand-coloured
-  sandlands background. Renders as an ancient stone shrine
-  rising from the dunes.
-
-The tool has an `EXTRA_PAIRS` table that drives these; adding
-more (biome, slot) crossovers in the future is one tuple per
-entry. See `tools/generate_missing_hextiles.py`.
-
-### Lookup rules
-
-1. `_FEATURE_TILES[feature][biome]` → list of slot candidates.
-2. Use `hex_hash(q, r) % len(candidates)` to pick one
-   deterministically (same hex → same slot across reloads).
-3. If the biome isn't in the feature's dict, fall back to the
-   first greenlands / hills slot, or raise if neither exists —
-   this mirrors the current "extended slots only on extended
-   biomes" behaviour but with explicit entries instead of the
-   implicit `_EXTENDED_BIOMES` frozenset.
-4. `_EXTENDED_BIOMES` and the base/extended split in
-   `_FEATURE_BASE` get deleted.
-
-### Deterministic hex hashing
-
-No change. Same `hex_hash(q, r)` feeds selection.
+Each feature has one mark, drawn in ink over the wash of its biome, so
+any feature can stand in any biome. See `hex_maps.md`.
 
 ---
 
@@ -545,10 +458,7 @@ I expect roughly 7 commits:
    `_site_kind_for` / `_template_for`. `RUIN` stays as-is in the
    enum but gets `site_kind="ruin"`. Tests: enum existence,
    pack parsing.
-2. **Tile art** — rewrite `_FEATURE_BASE` into the biome-keyed
-   `_FEATURE_TILES`; delete `_EXTENDED_BIOMES`; update
-   `feature_variants` and `assign_tile_slot`. Tests: each
-   (feature, biome) pair returns an expected slot.
+2. **Map marks** — see `hex_maps.md`; every feature must have one.
 3. **Placement** — encode `FEATURE_BIOMES`; rewrite
    `place_features` / `place_dungeons` to consult it; pin
    `size_class` by feature type; hub fallback drops drylands;

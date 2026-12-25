@@ -1,0 +1,48 @@
+# Hex maps
+
+How the overland map and the hex flowers are drawn. There are no
+pictures: the Rust renderer draws them, in ink over soft washes of
+colour, in the style of the printed regions
+(`nhc/authoring/region.py`).
+
+## From the world to the picture
+
+1. `nhc/rendering/hex_sheet.py` writes a **sheet**: a short text with
+   the hexes (biome, feature, small feature) and the ways across them.
+   `crates/nhc-render/src/hexmap/sheet.rs` tells the format.
+2. `state_hex` and `state_flower` carry it as `sheet`.
+3. The browser draws it with `render_hexmap_to_canvas` (WASM), one
+   layer (`land` or `fog`) to a canvas; Python with
+   `nhc_render.hexmap_to_png`. It is the same code for both.
+
+The canvases are `base` (land), `fog`, `entity` (the player) and
+`debug`. The land and the fog are drawn again only when the sheet is
+another: a search that uncovers something changes it. Fog is cut away
+hex by hex. Without the WASM bundle the client draws plain coloured
+hexes with a letter.
+
+## How the land is drawn
+
+- **Washes** (`land.rs`, `LANDS`): a colour to each biome, spread to
+  the sides of the hex. A side wanders, and is the same line for both
+  its hexes, so that lands meet with no gap.
+- **Coasts** follow those sides, joined and smoothed. A way crosses a
+  side at its middle point, so a river meets the sea at the shore.
+- **Ways** are joined from hex to hex into one curve. The overland map
+  keeps one bend to the hex; the flower keeps them all.
+- **Signs** (trees, peaks, reeds) are scattered by a seeded dice, kept
+  clear of ways and places, and drawn from north to south.
+- **Marks** (`marks.rs`, `MARKS`) are the places: small paths in the
+  letters of SVG, each part with a tone.
+
+The flower is drawn by the same code, with more and smaller signs.
+
+## Adding a biome or a feature
+
+Add its entry to `LANDS` or `MARKS`, with the id it has in
+`nhc/hexcrawl/model.py`. `tests/unit/hexcrawl/test_hex_sheet.py` fails
+while one is missing. See the result with:
+
+```bash
+python -m tests.samples.generate_hexmap --seed 42 --flower 5,3
+```

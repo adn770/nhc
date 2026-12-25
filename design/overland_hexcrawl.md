@@ -78,41 +78,9 @@ Default pack is the bundled `testland` setting described in section 7.
 
 ## 3. Source Materials
 
-### Hextiles
+### Map art
 
-The repository ships with hex tile art under `hextiles/` (CC-licensed,
-flat-top orientation, ~200x240 px PNGs). The directory is
-`.gitignore`d -- the asset set is too large for git and is deployed
-to production manually via `scp`. A runtime check on hex-mode startup
-warns clearly if the directory is missing or incomplete and falls
-back to a placeholder glyph.
-
-The asset set covers five base biome variants (greenlands,
-drylands, sandlands, icelands, deadlands) plus forest and
-mountain specialty sets, with additional biomes (hills, marsh,
-swamp, water) for a total of 11 `Biome` enum members. Each
-biome variant uses a consistent 27-slot template:
-
-| Slot | Feature      | Slot | Feature      | Slot | Feature        |
-|------|--------------|------|--------------|------|----------------|
-|  1   | volcano      | 10   | lake         | 19   | graveyard      |
-|  2   | forest       | 11   | village      | 20   | swamp          |
-|  3   | tundra       | 12   | city         | 21   | floating island|
-|  4   | trees        | 13   | tower        | 22   | keep           |
-|  5   | water        | 14   | community    | 23   | wonder         |
-|  6   | hills        | 15   | cave         | 24   | crystals       |
-|  7   | river        | 16   | hole         | 25   | stones         |
-|  8   | portal       | 17   | dead trees   | 26   | farms          |
-|  9   | mountains    | 18   | ruins        | 27   | fog            |
-
-Lookup convention:
-
-```
-hextile_path(biome, feature)
-  -> "hextiles/{biome}/{slot}-{biome}_{feature}.png"
-```
-
-Foundation tiles in the directory root provide neutral fallbacks.
+None: the maps are drawn by the Rust renderer. See `hex_maps.md`.
 
 ### Blackmarsh (deferred)
 
@@ -439,9 +407,8 @@ only. ``visible_cells(center)`` returns ``{center}``.
 
 The ``state_hex`` WebSocket payload ships **all** cells with a
 per-cell ``revealed`` boolean. Fog of war is enforced purely
-client-side: the fog canvas covers unrevealed hexes with a
-sky-blue background stamped with the fog tile
-(``27-foundation_fog.png``). Revealed hexes are punched through
+client-side: the fog canvas covers unrevealed hexes with
+drawn clouds. Revealed hexes are punched through
 the fog. Disabling the fog layer in the debug panel reveals the
 entire map visually.
 
@@ -670,15 +637,11 @@ Overland canvas stack (all inside ``#hex-container``):
 
 | z-index | Canvas              | Contents                        |
 |---------|---------------------|---------------------------------|
-| 0       | `hex-base-canvas`   | hex tile PNGs (biome + feature) |
-| 1       | `hex-feature-canvas`| edge segments (rivers, paths)   |
-| 2       | `hex-fog-canvas`    | sky-blue + fog tile overlay     |
+| 0       | `hex-base-canvas`   | the land: lands, ways, places   |
+| 2       | `hex-fog-canvas`    | the fog                         |
 | 3       | `hex-entity-canvas` | player "@" glyph                |
 | 4       | `hex-debug-canvas`  | debug overlays                  |
 | 6       | `hex-hud`           | direction arrows (DOM)          |
-
-Features sit below fog so unrevealed rivers/paths are hidden
-by the fog layer without per-cell checks.
 
 The HUD layer lives inside ``hex-container`` (not as a sibling)
 so it inherits the CSS zoom transform. The player avatar is
@@ -686,17 +649,14 @@ drawn on the entity canvas, not the HUD.
 
 #### High-resolution rendering
 
-Canvases render at ``CANVAS_SCALE = 238 / HEX_WIDTH`` (~3.3x)
-so tile PNGs paint at their native 238x207 resolution. All
-drawing uses ``ctx.scale(CANVAS_SCALE)`` in logical coords
-(``HEX_SIZE``-based); CSS ``width``/``height`` on each canvas
-matches the logical size. Zoom is pure CSS ``transform:
-scale(N)`` on the container.
+Canvases render at ``CANVAS_SCALE`` pixels to a logical one, and
+CSS ``width``/``height`` match the logical size. Zoom is pure CSS
+``transform: scale(N)`` on the container.
 
 #### Static-once drawing with incremental updates
 
-Static layers (base tiles, features, fog background) are drawn
-once on the first ``state_hex`` message and never redrawn.
+Static layers (land and fog) are drawn on the first ``state_hex``
+message, and again only if its ``sheet`` changes.
 Subsequent turns only:
 
 - punch newly-revealed hexes through the fog (tracked via a
@@ -960,9 +920,6 @@ for hex events.
 - **Test-setting biome variety on 8x8.** Five regions on 64 hexes
   may produce flat-feeling maps. Mitigation: tune region count and
   biome contrast, allow seed re-rolls.
-- **Hextile distribution.** A production deploy that forgets the
-  `scp` step renders the overland with placeholder glyphs only.
-  Mitigation: startup check warns loudly.
 
 ---
 

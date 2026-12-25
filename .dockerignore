@@ -4,6 +4,7 @@ __pycache__
 *.pyc
 *.egg-info
 debug/
+hextiles/
 build/
 target/
 .pytest_cache

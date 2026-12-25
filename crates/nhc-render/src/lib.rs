@@ -17,6 +17,7 @@
 //! port roadmap.
 
 pub mod geometry;
+pub mod hexmap;
 pub mod ir;
 pub mod painter;
 pub mod perlin;

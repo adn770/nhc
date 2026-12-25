@@ -321,14 +321,13 @@ body {
 
 #hex-base-canvas,
 #hex-fog-canvas,
-#hex-feature-canvas,
 #hex-entity-canvas,
 #hex-debug-canvas {
   position: absolute;
   top: 0;
   left: 0;
   pointer-events: none;
-  image-rendering: auto; /* full-res tiles, smooth scaling */
+  image-rendering: auto; /* smooth scaling */
 }
 
 #hex-base-canvas {
@@ -336,7 +335,6 @@ body {
   z-index: 0;
 }
 
-#hex-feature-canvas { z-index: 1; }
 #hex-fog-canvas     { z-index: 2; }
 #hex-entity-canvas  { z-index: 3; }
 #hex-debug-canvas   { z-index: 4; }
@@ -359,7 +357,6 @@ body {
 
 #flower-base-canvas,
 #flower-fog-canvas,
-#flower-feature-canvas,
 #flower-entity-canvas,
 #flower-debug-canvas {
   position: absolute;
@@ -373,7 +370,6 @@ body {
   z-index: 0;
 }
 
-#flower-feature-canvas { z-index: 1; }
 #flower-fog-canvas     { z-index: 2; }
 #flower-entity-canvas  { z-index: 3; }
 #flower-debug-canvas   { z-index: 4; }

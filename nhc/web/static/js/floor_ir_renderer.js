@@ -52,6 +52,18 @@ function cloneCanvas(src) {
   return dst;
 }
 
+/**
+ * Load what draws the hex maps. The function returned draws one
+ * layer ("land" or "fog") of a sheet, the text the server sends with
+ * ``state_hex`` and ``state_flower``, on a canvas already sized to
+ * the sheet's view times ``scale``.
+ */
+export async function hexSheetDrawer() {
+  const mod = await loadModule();
+  return (sheet, canvas, scale, layer) => mod.render_hexmap_to_canvas(
+    sheet, canvas.getContext("2d"), scale, layer);
+}
+
 async function loadModule() {
   if (modulePromise === null) {
     modulePromise = (async () => {

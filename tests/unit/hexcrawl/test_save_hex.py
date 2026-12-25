@@ -326,3 +326,21 @@ def test_old_saves_without_edges_load_with_defaults(tmp_path) -> None:
         assert cell.edges == []
     assert restored.rivers == []
     assert restored.paths == []
+
+
+def test_saves_from_when_the_map_had_tiles_still_load() -> None:
+    """Each hex and sub-hex had the number of its picture."""
+    from nhc.core.save import _deserialize_hex_world, _serialize_hex_world
+    from nhc.hexcrawl._flowers import generate_flower
+
+    w = _tiny_hex_world()
+    cell = w.cells[HexCoord(1, 1)]
+    cell.flower = generate_flower(cell, w.cells, seed=42)
+    data = json.loads(json.dumps(_serialize_hex_world(w)))
+    for saved in data["cells"]:
+        saved["tile_slot"] = 12
+        for sub in (saved.get("flower") or {}).get("cells", []):
+            sub["ts"] = 3
+    back = _deserialize_hex_world(data)
+    assert back.cells.keys() == w.cells.keys()
+    assert back.cells[HexCoord(1, 1)].flower.cells == cell.flower.cells

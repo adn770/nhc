@@ -82,6 +82,27 @@ fn prop_names() -> Vec<&'static str> {
     transform_png::props::prop_names()
 }
 
+/// Draw one layer (`"land"` or `"fog"`) of a hex sheet as a PNG.
+/// `nhc/rendering/hex_sheet.py` writes the sheets.
+#[pyfunction]
+#[pyo3(signature = (sheet, scale = 1.0, layer = "land"))]
+fn hexmap_to_png(sheet: &str, scale: f32, layer: &str) -> PyResult<Vec<u8>> {
+    crate::hexmap::hexmap_to_png(sheet, scale, layer)
+        .map_err(PyValueError::new_err)
+}
+
+/// The biomes hex maps have a look for.
+#[pyfunction]
+fn hexmap_lands() -> Vec<&'static str> {
+    crate::hexmap::land::LANDS.iter().map(|l| l.id).collect()
+}
+
+/// The features and small features hex maps have a mark for.
+#[pyfunction]
+fn hexmap_marks() -> Vec<&'static str> {
+    crate::hexmap::marks::MARKS.iter().map(|(id, _)| *id).collect()
+}
+
 #[pyfunction]
 fn svg_to_png(svg: &str) -> PyResult<Vec<u8>> {
     transform_svg::svg_to_png(svg)
@@ -167,6 +188,9 @@ fn nhc_render(_py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(perlin2, m)?)?;
     m.add_function(wrap_pyfunction!(ir_to_png, m)?)?;
     m.add_function(wrap_pyfunction!(svg_to_png, m)?)?;
+    m.add_function(wrap_pyfunction!(hexmap_to_png, m)?)?;
+    m.add_function(wrap_pyfunction!(hexmap_lands, m)?)?;
+    m.add_function(wrap_pyfunction!(hexmap_marks, m)?)?;
     m.add_function(wrap_pyfunction!(prop_names, m)?)?;
     m.add_function(wrap_pyfunction!(ir_to_svg, m)?)?;
     m.add_function(wrap_pyfunction!(thematic_detail_anchors, m)?)?;

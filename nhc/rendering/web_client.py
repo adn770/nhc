@@ -40,6 +40,12 @@ from nhc.hexcrawl.coords import HexCoord
 from nhc.hexcrawl.model import FLOWER_COORDS, HexWorld
 from nhc.i18n import t as tr
 from nhc.rendering.client import GameClient
+from nhc.rendering.hex_sheet import (
+    FLOWER_SIZE,
+    WORLD_SIZE,
+    flower_sheet,
+    world_sheet,
+)
 from nhc.rendering.ir_emitter import build_floor_ir
 from nhc.rendering.message_throttle import MessageThrottle
 
@@ -59,7 +65,8 @@ def build_hex_state_msg(
     Ships **all** cells so the frontend can draw the full map on the
     base canvas; fog of war is enforced client-side via the fog
     canvas layer. Each cell carries a ``revealed`` boolean so the
-    renderer knows which hexes to punch through the fog.
+    renderer knows which hexes to punch through the fog. ``sheet``
+    is what the Rust drawer makes the picture from.
     """
     cells_payload: list[dict] = []
     for coord in sorted(
@@ -71,40 +78,13 @@ def build_hex_state_msg(
             "r": coord.r,
             "biome": cell.biome.value,
             "feature": cell.feature.value,
-            "tile_slot": cell.tile_slot,
             "revealed": coord in hex_world.revealed,
         }
-        if cell.edges:
-            edge_list = []
-            for seg in cell.edges:
-                ed: dict = {
-                    "type": seg.type,
-                    "entry": seg.entry_edge,
-                    "exit": seg.exit_edge,
-                }
-                if seg.entry_offset is not None:
-                    ed["entry_offset"] = seg.entry_offset
-                if seg.exit_offset is not None:
-                    ed["exit_offset"] = seg.exit_offset
-                # Include sub-hex waypoints when available
-                # for smoother macro-map curves.
-                if cell.flower:
-                    for fseg in cell.flower.edges:
-                        if (fseg.type == seg.type
-                                and fseg.entry_macro_edge == seg.entry_edge
-                                and fseg.exit_macro_edge == seg.exit_edge):
-                            ed["sub_path"] = [
-                                {"q": c.q, "r": c.r}
-                                for c in fseg.path
-                            ]
-                            break
-                edge_list.append(ed)
-            cell_data["edges"] = edge_list
         cells_payload.append(cell_data)
     # Pixel bounds are computed from the populated cells so
     # staggered shapes (e.g. odd-q rectangular) report their real
     # on-screen extent rather than the axial bounding box.
-    HEX_SIZE = 36.0   # must match HEX_SIZE in hex_map.js
+    HEX_SIZE = WORLD_SIZE
     pw, ph, min_x, min_y = hex_world.pixel_bbox(HEX_SIZE)
     return {
         "type": "state_hex",
@@ -120,6 +100,7 @@ def build_hex_state_msg(
         "time": hex_world.time.name.lower(),
         "player": {"q": player_coord.q, "r": player_coord.r},
         "cells": cells_payload,
+        "sheet": world_sheet(hex_world),
     }
 
 
@@ -131,7 +112,7 @@ def build_flower_state_msg(
     """Build the ``state_flower`` WebSocket payload.
 
     Ships the 19 sub-hex cells of the active flower with their
-    revealed/visited state, plus river/road edge segments.
+    revealed/visited state, and the sheet the map is drawn from.
     """
     macro = hex_world.exploring_hex
     assert macro is not None
@@ -152,22 +133,11 @@ def build_flower_state_msg(
             "major_feature": sc.major_feature.value,
             "has_road": sc.has_road,
             "has_river": sc.has_river,
-            "tile_slot": sc.tile_slot,
             "revealed": coord in revealed,
             "visited": coord in visited,
         })
 
-    edges_payload = [
-        {
-            "type": seg.type,
-            "path": [{"q": c.q, "r": c.r} for c in seg.path],
-            "entry": seg.entry_macro_edge,
-            "exit": seg.exit_macro_edge,
-        }
-        for seg in flower.edges
-    ]
-
-    HEX_SIZE = 92.0  # larger sub-hex size for flower view
+    HEX_SIZE = FLOWER_SIZE
     pw, ph, min_x, min_y = hex_world.pixel_bbox(HEX_SIZE)
     # Recompute pixel bbox for the flower's local coords
     sqrt3 = math.sqrt(3)
@@ -196,7 +166,7 @@ def build_flower_state_msg(
         "minute": hex_world.minute,
         "player": {"q": player_sub.q, "r": player_sub.r},
         "cells": cells_payload,
-        "edges": edges_payload,
+        "sheet": flower_sheet(hex_world, macro),
     }
 
 

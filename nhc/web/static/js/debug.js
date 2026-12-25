@@ -55,7 +55,6 @@ const DebugPanel = {
   hexLayers: {
     base: true,
     fog: true,
-    feature: true,
     entity: true,
     debug: true,
     hud: true,
@@ -66,7 +65,6 @@ const DebugPanel = {
   flowerLayers: {
     base: true,
     fog: true,
-    feature: true,
     entity: true,
     debug: true,
     hud: true,
@@ -1013,7 +1011,6 @@ const DebugPanel = {
 
     const hexCanvases = [
       { key: "base",    label: "Base Canvas",    el: "#hex-base-canvas" },
-      { key: "feature", label: "Feature Canvas", el: "#hex-feature-canvas" },
       { key: "fog",     label: "Fog Canvas",     el: "#hex-fog-canvas" },
       { key: "entity",  label: "Entity Canvas",  el: "#hex-entity-canvas" },
       { key: "debug",   label: "Debug Canvas",   el: "#hex-debug-canvas" },
@@ -1065,7 +1062,6 @@ const DebugPanel = {
 
     const flowerCanvases = [
       { key: "base",    label: "Base Canvas",    el: "#flower-base-canvas" },
-      { key: "feature", label: "Feature Canvas", el: "#flower-feature-canvas" },
       { key: "fog",     label: "Fog Canvas",     el: "#flower-fog-canvas" },
       { key: "entity",  label: "Entity Canvas",  el: "#flower-entity-canvas" },
       { key: "debug",   label: "Debug Canvas",   el: "#flower-debug-canvas" },

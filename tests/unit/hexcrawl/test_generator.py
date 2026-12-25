@@ -691,7 +691,6 @@ class TestFullPipeline:
         world = generate_continental_world(seed=42, pack=pack)
         for coord, cell in world.cells.items():
             assert cell.biome is not None
-            assert cell.tile_slot > 0
 
     def test_rivers_valid(self, tmp_path) -> None:
         from nhc.hexcrawl._generator import generate_continental_world

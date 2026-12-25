@@ -23,6 +23,7 @@ from nhc.hexcrawl.model import (
     TimeOfDay,
     FLOWER_COORDS,
 )
+from nhc.rendering.hex_sheet import world_sheet
 from nhc.rendering.web_client import build_hex_state_msg
 
 
@@ -133,59 +134,23 @@ def test_state_hex_cells_without_feature_use_none_string() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Edge segments in payload
+# The sheet the map is drawn from
 # ---------------------------------------------------------------------------
 
 
-def test_state_hex_cell_with_edges_includes_edges_key() -> None:
-    w = _make_world()
-    w.cells[HexCoord(1, 1)].edges.append(
-        EdgeSegment(type="river", entry_edge=0, exit_edge=3),
-    )
-    msg = build_hex_state_msg(w, player_coord=HexCoord(1, 1), turn=0)
-    by_coord = {(c["q"], c["r"]): c for c in msg["cells"]}
-    cell = by_coord[(1, 1)]
-    assert "edges" in cell
-    assert len(cell["edges"]) == 1
-    seg = cell["edges"][0]
-    assert seg["type"] == "river"
-    assert seg["entry"] == 0
-    assert seg["exit"] == 3
-
-
-def test_state_hex_cell_without_edges_omits_key() -> None:
-    w = _make_world()
-    msg = build_hex_state_msg(w, player_coord=HexCoord(1, 1), turn=0)
-    by_coord = {(c["q"], c["r"]): c for c in msg["cells"]}
-    cell = by_coord[(0, 0)]
-    assert "edges" not in cell
-
-
-def test_state_hex_edge_source_and_sink_use_null() -> None:
+def test_state_hex_has_the_sheet() -> None:
     w = _make_world()
     w.cells[HexCoord(1, 1)].edges.append(
         EdgeSegment(type="river", entry_edge=None, exit_edge=3),
     )
     msg = build_hex_state_msg(w, player_coord=HexCoord(1, 1), turn=0)
-    by_coord = {(c["q"], c["r"]): c for c in msg["cells"]}
-    seg = by_coord[(1, 1)]["edges"][0]
-    assert seg["entry"] is None
-    assert seg["exit"] == 3
+    assert msg["sheet"] == world_sheet(w)
+    assert "way river 1 1 - 3" in msg["sheet"]
 
 
-# ---------------------------------------------------------------------------
-# Sub-path inclusion for roads
-# ---------------------------------------------------------------------------
-
-
-def test_state_hex_road_edge_includes_sub_path() -> None:
-    """Road (path) edges must include sub_path waypoints when
-    the flower is generated via generate_flower().
-
-    Regression: _flowers.py created SubHexEdgeSegment with
-    type="road" while macro edges use type="path", causing
-    the match in build_hex_state_msg to fail silently.
-    """
+def test_state_hex_sheet_has_roads_through_the_flower() -> None:
+    """The flower calls a road "road" and the overland "path": the
+    sheet must still find the way of one in the other."""
     from nhc.hexcrawl._flowers import generate_flower
 
     w = _make_world()
@@ -193,14 +158,8 @@ def test_state_hex_road_edge_includes_sub_path() -> None:
     cell.edges.append(
         EdgeSegment(type="path", entry_edge=0, exit_edge=3),
     )
-    # Generate flower — this is where the bug lived: the flower
-    # would create SubHexEdgeSegment(type="road") instead of
-    # type="path".
     cell.flower = generate_flower(cell, w.cells, seed=42)
-
-    msg = build_hex_state_msg(w, player_coord=HexCoord(1, 1), turn=0)
-    by_coord = {(c["q"], c["r"]): c for c in msg["cells"]}
-    seg = by_coord[(1, 1)]["edges"][0]
-    assert "sub_path" in seg, (
-        "road edge must include sub_path from flower"
-    )
+    sheet = build_hex_state_msg(
+        w, player_coord=HexCoord(1, 1), turn=0)["sheet"]
+    way = next(ln for ln in sheet.splitlines() if ln.startswith("way"))
+    assert way.startswith("way road 1 1 0 3 ") and "," in way

@@ -3,7 +3,7 @@
  *
  * Renders the 19-cell hex flower for sub-hex exploration.
  * Follows the same canvas stack pattern as hex_map.js:
- * base (tiles) → feature (rivers/roads) → fog → entity → debug.
+ * base (the land) → fog → entity → debug, drawn from state.sheet.
  *
  * Constants are larger than hex_map.js because the flower fills
  * the viewport with only 19 hexes instead of ~400.
@@ -15,7 +15,7 @@ const HEX_FLOWER_SIZE = 92;
 const HEX_FLOWER_WIDTH = 2 * HEX_FLOWER_SIZE;
 const HEX_FLOWER_HEIGHT = Math.sqrt(3) * HEX_FLOWER_SIZE;
 const HEX_FLOWER_MARGIN = HEX_FLOWER_SIZE;
-const FLOWER_CANVAS_SCALE = 238 / HEX_FLOWER_WIDTH;
+const FLOWER_CANVAS_SCALE = 2;
 
 /* ------------------------------------------------------------------ */
 /* Coordinate projection (flat-top axial, same as hex_map.js)         */
@@ -33,52 +33,20 @@ function _flowerAxialToPixel(q, r) {
   return { x, y };
 }
 
-function _flowerHexVariant(q, r, n) {
-  const h = ((q * 7919 + r * 104729) & 0x7FFFFFFF);
-  return h % n;
-}
-
-/* ------------------------------------------------------------------ */
-/* Biome colours (fallback when tiles are missing)                    */
-/* ------------------------------------------------------------------ */
-
-const _FLOWER_BIOME_COLORS = {
-  greenlands: { bg: "#5b8c3e", fg: "#2d5a1e", c: "." },
-  drylands:   { bg: "#c4a55a", fg: "#8a7a3a", c: ":" },
-  sandlands:  { bg: "#e0c878", fg: "#b09848", c: "~" },
-  icelands:   { bg: "#c0d8e8", fg: "#6090b0", c: "*" },
-  deadlands:  { bg: "#5a4a4a", fg: "#3a2a2a", c: "%" },
-  forest:     { bg: "#3a6b2e", fg: "#1a3a10", c: "T" },
-  mountain:   { bg: "#8a8a8a", fg: "#4a4a4a", c: "^" },
-  hills:      { bg: "#7a9a5a", fg: "#4a6a3a", c: "n" },
-  marsh:      { bg: "#6a8a5a", fg: "#3a5a2a", c: "~" },
-  swamp:      { bg: "#4a6a3a", fg: "#2a4a1a", c: "~" },
-  water:      { bg: "#3070c0", fg: "#1040a0", c: "=" },
-};
-
-const _MINOR_FEATURE_GLYPHS = {  // kept for future use
-  farm: "F", well: "W", shrine: "S", signpost: "+",
-  campsite: "C", orchard: "O", cairn: "c", animal_den: "d",
-  hollow_log: "l", mushroom_ring: "m", herb_patch: "h",
-  bone_pile: "b", standing_stone: "s", lair: "L",
-  nest: "N", burrow: "B", none: "",
-};
-
 /* ------------------------------------------------------------------ */
 /* HexFlower singleton                                                */
 /* ------------------------------------------------------------------ */
 
 const HexFlower = {
   _staticDrawn: false,
-  _tileCache: {},
-  _fogTile: undefined,
+  _drawnSheet: null,
   _arrows: null,
   _playerPx: null,
   _arrowsVisible: false,
   _lastArrowCoord: null,
   // Macro hex of the flower currently painted on the static
   // canvases. When render() receives a state_flower for a
-  // different macro, the base / feature / fog layers are from
+  // different macro, the base / fog layers are from
   // the WRONG flower and must be repainted -- otherwise the
   // @ glyph moves but the tiles below it stay stale, which is
   // the "always returns to the initial hexflower" bug.
@@ -94,8 +62,7 @@ const HexFlower = {
     const container = document.getElementById("flower-container");
     const ids = [
       "flower-base-canvas", "flower-fog-canvas",
-      "flower-feature-canvas", "flower-entity-canvas",
-      "flower-debug-canvas",
+      "flower-entity-canvas", "flower-debug-canvas",
     ];
     container.style.width = `${lx}px`;
     container.style.height = `${ly}px`;
@@ -160,121 +127,23 @@ const HexFlower = {
     ctx.restore();
   },
 
-  _drawGlyphFallback(ctx, cell, x, y) {
-    const g = _FLOWER_BIOME_COLORS[cell.biome]
-      || _FLOWER_BIOME_COLORS.greenlands;
-    this._fillHex(ctx, x, y, HEX_FLOWER_SIZE, g.bg);
-    const glyph = g.c;
-    ctx.fillStyle = g.fg;
-    ctx.font = `bold ${Math.round(HEX_FLOWER_SIZE * 0.5)}px monospace`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(glyph, x, y);
-  },
-
-  /* ---- edge segment drawing ---- */
-
-  /**
-   * Deterministic hash for jitter — same (q, r, i) always
-   * produces the same pseudo-random offset.
-   */
-  _jitterHash(q, r, i) {
-    let h = ((q * 7919 + r * 104729 + i * 34159) & 0x7FFFFFFF);
-    // Mix bits a little more
-    h = ((h >> 16) ^ h) * 0x45d9f3b;
-    return ((h >> 16) ^ h) & 0x7FFFFFFF;
-  },
-
-  /**
-   * Draw a river or road through sub-hex waypoints with organic
-   * jitter and Catmull-Rom splines for C1-smooth curves.
-   */
-  _drawFlowerEdge(ctx, seg) {
-    if (!seg.path || seg.path.length < 2) return;
-    const R = HEX_FLOWER_SIZE;
-    const JITTER = R * 0.35;
-    const s3 = Math.sqrt(3);
-
-    // Macro hex edge midpoints at 2.5 sub-hex radii from center,
-    // so curves reach the flower boundary instead of stopping at
-    // ring-2 sub-hex centers.
-    // NEIGHBOR_OFFSETS: N, NE, SE, S, SW, NW
-    const _DIRS = [[0,-1],[1,-1],[1,0],[0,1],[-1,1],[-1,0]];
-    const _edgePt = (d) => {
-      const [dq, dr] = _DIRS[d];
-      return _flowerAxialToPixel(dq * 2.5, dr * 2.5);
-    };
-
-    // Project waypoints with per-point jitter (skip endpoints)
-    const last = seg.path.length - 1;
-    const raw = seg.path.map((p, i) => {
-      const base = _flowerAxialToPixel(p.q, p.r);
-      if (i === 0 || i === last) return base;
-      const h1 = this._jitterHash(p.q, p.r, i * 2);
-      const h2 = this._jitterHash(p.q, p.r, i * 2 + 1);
-      const jx = ((h1 % 1000) / 500 - 1) * JITTER;
-      const jy = ((h2 % 1000) / 500 - 1) * JITTER;
-      return { x: base.x + jx, y: base.y + jy };
-    });
-
-    // Prepend/append edge boundary points
-    const pts = [];
-    if (seg.entry !== null && seg.entry !== undefined) {
-      pts.push(_edgePt(seg.entry));
+  /** The flower without the renderer: colours and letters. */
+  _drawPlain(state, baseCtx, fogCtx) {
+    baseCtx.save();
+    baseCtx.scale(FLOWER_CANVAS_SCALE, FLOWER_CANVAS_SCALE);
+    baseCtx.font = `bold ${Math.round(HEX_FLOWER_SIZE * 0.5)}px monospace`;
+    baseCtx.textAlign = "center";
+    baseCtx.textBaseline = "middle";
+    for (const cell of state.cells) {
+      const g = BIOME_GLYPH[cell.biome] || BIOME_GLYPH.greenlands;
+      const { x, y } = _flowerAxialToPixel(cell.q, cell.r);
+      this._fillHex(baseCtx, x, y, HEX_FLOWER_SIZE, g.bg);
+      baseCtx.fillStyle = g.fg;
+      baseCtx.fillText(g.c, x, y);
     }
-    pts.push(...raw);
-    if (seg.exit !== null && seg.exit !== undefined) {
-      pts.push(_edgePt(seg.exit));
-    }
-
-    // Build single continuous path via Catmull-Rom → cubic Bezier
-    const path2d = new Path2D();
-    path2d.moveTo(pts[0].x, pts[0].y);
-    const tension = 0.5;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const p0 = pts[Math.max(0, i - 1)];
-      const p1 = pts[i];
-      const p2 = pts[i + 1];
-      const p3 = pts[Math.min(pts.length - 1, i + 2)];
-      const cp1x = p1.x + (p2.x - p0.x) / (6 * tension);
-      const cp1y = p1.y + (p2.y - p0.y) / (6 * tension);
-      const cp2x = p2.x - (p3.x - p1.x) / (6 * tension);
-      const cp2y = p2.y - (p3.y - p1.y) / (6 * tension);
-      path2d.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
-    }
-
-    // Per-segment width from endpoint hash
-    const isRiver = seg.type === "river";
-    const sp0 = seg.path[0];
-    const spN = seg.path[seg.path.length - 1];
-    const wh = this._jitterHash(sp0.q + spN.q, sp0.r + spN.r, 31);
-    const wVar = isRiver ? 6 : 4;
-    const wOfs = ((wh % 1000) / 500 - 1) * wVar;
-
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    const baseOutline = isRiver ? 26 : 22;
-    const baseFill = isRiver ? 18 : 14;
-
-    for (let pass = 0; pass < 2; pass++) {
-      const isOutline = pass === 0;
-      if (isRiver) {
-        ctx.strokeStyle = isOutline
-          ? "rgba(15, 40, 100, 0.6)"
-          : "rgba(40, 100, 200, 0.75)";
-      } else {
-        ctx.strokeStyle = isOutline
-          ? "rgba(0, 0, 0, 0.5)"
-          : "rgba(120, 80, 40, 0.7)";
-        if (!isOutline) ctx.setLineDash([12, 10]);
-        else ctx.setLineDash([]);
-      }
-      const baseW = isOutline ? baseOutline : baseFill;
-      ctx.lineWidth = Math.max(2, baseW + wOfs);
-      ctx.stroke(path2d);
-    }
-    ctx.restore();
+    baseCtx.restore();
+    fogCtx.fillStyle = "#d9cfb9";
+    fogCtx.fillRect(0, 0, fogCtx.canvas.width, fogCtx.canvas.height);
   },
 
   /* ---- direction arrows ---- */
@@ -438,14 +307,14 @@ const HexFlower = {
   /* ---- main render ---- */
 
   async render(state) {
+    // Nothing is awaited after this, so that two calls never mix.
+    const draw = await hexSheetDrawer();
     const base = document.getElementById("flower-base-canvas");
     const fog = document.getElementById("flower-fog-canvas");
-    const feat = document.getElementById("flower-feature-canvas");
     const ent = document.getElementById("flower-entity-canvas");
-    if (!base || !fog || !feat || !ent) return;
+    if (!base || !fog || !ent) return;
     const baseCtx = base.getContext("2d");
     const fogCtx = fog.getContext("2d");
-    const featCtx = feat.getContext("2d");
     const entCtx = ent.getContext("2d");
 
     // Flower switch invalidates the static canvases. Detect it
@@ -471,90 +340,22 @@ const HexFlower = {
     this._contentW = pw;
     this._contentH = ph;
 
-    if (!this._staticDrawn) {
+    // The sheet changes, too, when a search uncovers something.
+    if (!this._staticDrawn || this._drawnSheet !== state.sheet) {
       this.resize(pw, ph);
-
-      /* -- base layer: load tile PNGs (reuse hex_map.js globals) -- */
-      const tileLoads = state.cells.map(cell => {
-        // Use major_feature for tile lookup; minor features are
-        const urls = tilePath(cell.biome, cell.tile_slot);
-        return HexMap._loadTile(urls.primary, urls.fallback)
-          .then(img => ({ cell, img }));
-      });
-      if (this._fogTile === undefined) {
-        this._fogTile = null;
-        tileLoads.push(
-          HexMap._loadTile("/hextiles/27-foundation_fog.png")
-            .then(img => { this._fogTile = img; return null; }),
-        );
+      try {
+        if (!draw) throw new Error("no renderer");
+        draw(state.sheet, base, FLOWER_CANVAS_SCALE, "land");
+        draw(state.sheet, fog, FLOWER_CANVAS_SCALE, "fog");
+      } catch (err) {
+        if (draw) console.warn("[hexmap]", err);
+        this._drawPlain(state, baseCtx, fogCtx);
       }
-      const placements = (await Promise.all(tileLoads)).filter(Boolean);
-
-      baseCtx.save();
-      baseCtx.scale(FLOWER_CANVAS_SCALE, FLOWER_CANVAS_SCALE);
-      for (const { cell, img } of placements) {
-        const { x, y } = _flowerAxialToPixel(cell.q, cell.r);
-        if (img) {
-          baseCtx.drawImage(
-            img,
-            x - HEX_FLOWER_WIDTH / 2, y - HEX_FLOWER_HEIGHT / 2,
-            HEX_FLOWER_WIDTH, HEX_FLOWER_HEIGHT,
-          );
-        } else {
-          this._drawGlyphFallback(baseCtx, cell, x, y);
-        }
-      }
-      baseCtx.restore();
-
-      /* -- feature layer: rivers/roads -- */
-      featCtx.save();
-      featCtx.scale(FLOWER_CANVAS_SCALE, FLOWER_CANVAS_SCALE);
-      if (state.edges) {
-        for (const seg of state.edges) {
-          this._drawFlowerEdge(featCtx, seg);
-        }
-      }
-      /* major feature labels removed — tile art is sufficient */
-      featCtx.restore();
-
-      /* -- fog layer -- */
-      fogCtx.save();
-      fogCtx.scale(FLOWER_CANVAS_SCALE, FLOWER_CANVAS_SCALE);
-      fogCtx.fillStyle = "#87CEEB";
-      fogCtx.fillRect(
-        0, 0,
-        fog.width / FLOWER_CANVAS_SCALE,
-        fog.height / FLOWER_CANVAS_SCALE,
-      );
-      for (const { cell } of placements) {
-        const { x, y } = _flowerAxialToPixel(cell.q, cell.r);
-        if (this._fogTile) {
-          fogCtx.drawImage(
-            this._fogTile,
-            x - HEX_FLOWER_WIDTH / 2, y - HEX_FLOWER_HEIGHT / 2,
-            HEX_FLOWER_WIDTH, HEX_FLOWER_HEIGHT,
-          );
-        } else {
-          this._fillHex(fogCtx, x, y, HEX_FLOWER_SIZE, "#5a7a9a");
-        }
-      }
-      fogCtx.restore();
-
       this._staticDrawn = true;
+      this._drawnSheet = state.sheet;
     }
 
-    /* -- fog punch -- always punch every revealed cell.
-     * An earlier version memoised punches in a Set to skip
-     * redundant draws, but state_flower arrives in pairs (one
-     * per user action + a follow-up refresh) which meant two
-     * render() calls ran concurrently. Both entered the static
-     * block before either finished, the first filled the set
-     * and punched, the second redrew fog on top of those
-     * punches but then saw a full set and skipped the
-     * re-punch -- leaving the whole flower fogged. destination-
-     * out on already-transparent pixels is idempotent, so
-     * unconditional punching is both correct and cheap (<= 19
-     * hex fills). */
+    /* -- fog punch: every revealed cell, each time (<= 19) -- */
     fogCtx.save();
     fogCtx.scale(FLOWER_CANVAS_SCALE, FLOWER_CANVAS_SCALE);
     for (const cell of state.cells) {

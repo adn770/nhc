@@ -206,7 +206,6 @@ class SubHexCell:
     encounter_modifier: float = 1.0
     searched: bool = False
     foraged_day: int = 0    # the last day that somebody foraged here
-    tile_slot: int = 0
     # Present only on the flower's feature_cell sub-hex: a copy of
     # the macro's DungeonRef so the sub-hex entry dispatcher can
     # route bespoke generators without reading macro state.
@@ -271,7 +270,6 @@ class HexCell:
     elevation: float = 0.0
     edges: list[EdgeSegment] = field(default_factory=list)
     flower: HexFlower | None = None
-    tile_slot: int = 0
     dressing: dict[str, str] = field(default_factory=dict)
     _feature: HexFeatureType = field(
         default=HexFeatureType.NONE, repr=False,
@@ -289,7 +287,6 @@ class HexCell:
         elevation: float = 0.0,
         edges: "list[EdgeSegment] | None" = None,
         flower: "HexFlower | None" = None,
-        tile_slot: int = 0,
         dressing: "dict[str, str] | None" = None,
     ) -> None:
         self.coord = coord
@@ -299,7 +296,6 @@ class HexCell:
         self.elevation = elevation
         self.edges = edges if edges is not None else []
         self.flower = flower
-        self.tile_slot = tile_slot
         self.dressing = dressing if dressing is not None else {}
         self._feature = feature
         self._dungeon = dungeon

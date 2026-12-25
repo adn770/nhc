@@ -763,7 +763,6 @@ def _attempt_continental(
     from nhc.hexcrawl._rivers import generate_rivers
     from nhc.hexcrawl._paths import generate_paths
     from nhc.hexcrawl._flowers import generate_flowers as _gen_flowers
-    from nhc.hexcrawl.tiles import assign_tile_slot as _assign_slot
 
     mp = pack.map
     cp = mp.continental
@@ -807,14 +806,6 @@ def _attempt_continental(
     # Flowers.
     world_seed = rng.randrange(1 << 30)
     _gen_flowers(cells, world_seed)
-
-    # Tile slots.
-    for coord, cell in cells.items():
-        has_ww = any(e.type == "river" for e in cell.edges)
-        cell.tile_slot = _assign_slot(
-            cell.biome.value, cell.feature.value,
-            coord.q, coord.r, has_ww,
-        )
 
     _roll_hex_dressing(cells, rng)
 

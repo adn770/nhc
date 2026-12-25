@@ -763,9 +763,9 @@ def _assign_macro_offsets(
                 setattr(seg, attr, seen[key])
 ```
 
-**Rendering**: Both JS (`hex_map.js`) and Python
-(`generate_hexmap.py`) renderers convert the offset to a pixel
-displacement along the edge vector:
+**Rendering**: the renderer has its own crossing point for each edge,
+on the drawn border (see `hex_maps.md`), and does not read these
+offsets. As a displacement along the edge vector they would be:
 
 ```python
 # Edge midpoint + offset along edge tangent
@@ -979,8 +979,6 @@ content/testland/
   stages that need noise fields. No changes needed.
 - `nhc/hexcrawl/coords.py` -- hex math, neighbours, distance,
   rings.
-- `nhc/hexcrawl/tiles.py` -- tile slot assignment (runs after
-  the pipeline, same as current).
 - `nhc/hexcrawl/model.py` -- `HexCell`, `HexWorld`,
   `EdgeSegment`, `Biome`, `HexFeatureType` (all preserved).
 
@@ -1017,60 +1015,15 @@ Run the full suite before every commit:
 .venv/bin/pytest -n auto --dist worksteal -m "not slow"
 ```
 
-### 13.2 Three Renderers Must Stay in Sync
+### 13.2 One Renderer
 
-There are three rendering paths for hex maps. Any change to
-edge segment data, sub-hex path format, jitter hashing, or
-spline drawing must be updated in **all three** simultaneously:
-
-| Renderer | File | Role |
-|----------|------|------|
-| JS (web) | `nhc/web/static/js/hex_map.js` | Live game canvas |
-| Python (sample) | `tests/samples/generate_hexmap.py` | Offline PNG for visual QA |
-| Backend (serialiser) | `nhc/rendering/web_client.py` | WebSocket payload shape |
-
-**What must stay in sync:**
-
-- **Edge midpoint formulas** -- the 6 flat-top hex edge midpoints
-  used to anchor river/road curves. Both JS (`mids` array) and
-  Python (`_fallback_curve` midpoints, flower `_edge_midpoints`)
-  must use the identical formula relative to hex radius.
-
-- **Jitter hash** -- `_jitterHash` in JS and `_jitter_hash` in
-  Python must produce the same output for the same `(a, b, c)`
-  inputs. A cross-language test should verify a set of known
-  `(a, b, c) -> hash` pairs.
-
-- **Catmull-Rom spline** -- the `_drawSubPathCurve` function in
-  JS and `_catmull_rom_points` in Python must use the same
-  tension parameter and cubic Bezier conversion so curves look
-  identical in the browser and in sample PNGs.
-
-- **Sub-path projection** -- local flower coords projected into
-  macro hex pixel space at `HEX_SIZE / 2.5` scale. Both
-  renderers must agree on this constant.
-
-- **Segment payload shape** -- the WebSocket `state_hex` and
-  `state_flower` messages define the JSON keys the JS renderer
-  reads (`type`, `entry`, `exit`, `sub_path`, and the new
-  `entry_offset`/`exit_offset`). Changes to `web_client.py`
-  must be mirrored in `hex_map.js`.
-
-**Verification workflow:**
-
-After any rendering change, generate a sample PNG and compare
-against the live web view for the same seed:
+The browser and the sample tool draw hex maps with the same Rust code,
+from the same sheet: see `hex_maps.md`. After a change to the edge
+segments or the sub-hex paths, look at some seeds:
 
 ```bash
-python -m tests.samples.generate_hexmap \
-    --seed 42 --generator continental
-./server
-# Open the game with seed 42, compare visually
+python -m tests.samples.generate_hexmap --seed 42 --flower 5,3
 ```
-
-The `generate_hexmap.py` tool must be extended to support the
-`continental` generator (add `--generator continental`
-choice and wire to `generate_continental_world`).
 
 ### 13.3 Commits at Each Milestone
 

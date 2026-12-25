@@ -1,11 +1,11 @@
 /**
  * Overland hexcrawl renderer.
  *
- * Consumes ``state_hex`` WebSocket payloads and paints a five-layer
- * canvas stack (base → fog → features → entities → debug) above the
- * same map-container used by the dungeon view. Tile art is loaded
- * lazily from /hextiles/<biome>/<slot>-<biome>_<feature>.png; a
- * missing tile falls back to a solid colour cell plus a glyph.
+ * Consumes ``state_hex`` WebSocket payloads and paints a canvas
+ * stack (base → fog → entities → debug) above the same map-container
+ * used by the dungeon view. The land and the fog are drawn by the
+ * Rust renderer from ``state.sheet`` (crates/nhc-render/src/hexmap);
+ * without the WASM bundle, by solid colour cells with a glyph.
  *
  * Conventions:
  * - Flat-top axial coords; q steps SE, r steps S.
@@ -16,44 +16,32 @@
 
 const HEX_SIZE = 36;            // hex radius (centre → corner), logical px
 const HEX_WIDTH = 2 * HEX_SIZE;                 // corner-to-corner
-const HEX_HEIGHT = Math.sqrt(3) * HEX_SIZE;     // edge-to-edge
 const HEX_MARGIN = HEX_SIZE;    // padding on all four sides
 
-// Canvas resolution multiplier. Tile PNGs are 238x207; at
-// HEX_WIDTH=72 that's ~3.3x downscale. Drawing at this factor
-// makes tiles render at their native resolution. The CSS
-// transform compensates so the visual size stays the same.
-const CANVAS_SCALE = 238 / HEX_WIDTH;
+// Canvas pixels to a logical one, so that the map stays sharp when
+// it is zoomed in.
+const CANVAS_SCALE = 3;
 
-/** Slot number to filename stem. The hextiles pack uses literal
- * (and quirky) casing / spelling -- match files on disk exactly.
- * See ls hextiles/greenlands/ for the source of truth. */
-const SLOT_NAME = {
-  1: "vulcano", 2: "forest", 3: "tundra", 4: "trees", 5: "water",
-  6: "hills", 7: "river", 8: "portal", 9: "mountains", 10: "lake",
-  11: "village", 12: "city", 13: "tower", 14: "community",
-  15: "cave", 16: "hole", 17: "dead-Trees", 18: "ruins",
-  19: "graveyard", 20: "swamp", 21: "floating-Island",
-  22: "keep", 23: "wonder", 24: "cristals", 25: "stones",
-  26: "farms", 27: "fog",
-  // forestPack extensions (41-58)
-  41: "dense-Forest", 42: "sparse-Trees", 43: "clearing",
-  44: "rift", 45: "wild-Bushes", 46: "spider-Lair",
-  47: "great-Tree", 48: "mushrooms", 49: "cave-Mouth",
-  50: "hillock", 51: "standing-Stones", 52: "cottage",
-  53: "hamlet", 54: "watchtower", 55: "overgrown-Ruins",
-  56: "blast-Site", 57: "forest-Road", 58: "forest-Temple",
-  // mountainPack extensions (61-80)
-  61: "mountain-Range", 62: "scattered-Peaks", 63: "plateau",
-  64: "active-Vulcano", 65: "mountain-Rift", 66: "foothills",
-  67: "rock-Spikes", 68: "mountain-Gates", 69: "summit",
-  70: "stone-Bridge", 71: "mountain-Cave", 72: "alpine-Forest",
-  73: "obelisk", 74: "mountain-Lodge", 75: "mountain-Village",
-  76: "mountain-Tower", 77: "mountain-Ruins", 78: "mountain-Blast",
-  79: "mountain-Pass", 80: "mountain-Temple",
-};
+let _hexDrawer = null;
 
-/** Fallback glyph when the hextile PNG can't be fetched. */
+/** What draws the hex sheets, for this map and the flower's: null if
+ * the WASM bundle does not load. */
+function hexSheetDrawer() {
+  if (_hexDrawer === null) {
+    const version = document
+      .querySelector('meta[name="static-version"]')
+      ?.getAttribute("content") || "0";
+    _hexDrawer = import(`/static/js/floor_ir_renderer.js?v=${version}`)
+      .then(mod => mod.hexSheetDrawer())
+      .catch(err => {
+        console.warn("[hexmap] no renderer, drawing plain hexes", err);
+        return null;
+      });
+  }
+  return _hexDrawer;
+}
+
+/** Plain hexes, for when the renderer can't be loaded. */
 const BIOME_GLYPH = {
   greenlands: {fg: "#5a8a4e", bg: "#2a3a1e", c: "."},
   drylands:   {fg: "#a08840", bg: "#3a3220", c: "."},
@@ -67,15 +55,6 @@ const BIOME_GLYPH = {
   swamp:      {fg: "#3a4a34", bg: "#141e14", c: "="},
   water:      {fg: "#3c64a0", bg: "#102040", c: "≈"},
 };
-
-/** Build tile URL from biome + slot (assigned by the backend).
- * Tile selection logic lives in nhc/hexcrawl/tiles.py — the
- * frontend just renders the slot it receives. */
-function tilePath(biome, slot) {
-  const stem = SLOT_NAME[slot];
-  const biomeUrl = `/hextiles/${biome}/${slot}-${biome}_${stem}.png`;
-  return {primary: biomeUrl, fallback: null};
-}
 
 /** Raw axial → pixel without any canvas offset. */
 function _rawAxialToPixel(q, r, size = HEX_SIZE) {
@@ -117,12 +96,8 @@ function axialToPixel(q, r, size = HEX_SIZE) {
 }
 
 const HexMap = {
-  /** Image cache keyed by URL; prevents repeated fetches. */
-  _tileCache: {},
-
-  /** Cached fog tile image (27-foundation_fog.png). Loaded once
-   * on first render; used to stamp the fog canvas. */
-  _fogTile: undefined,
+  /** The sheet that is on the canvases. */
+  _drawnSheet: null,
 
   /** Cached DOM references for the 6 direction arrow buttons. */
   _arrows: null,
@@ -143,8 +118,8 @@ const HexMap = {
   _scrolledOnce: false,
   _lastState: null,
 
-  /** True after the static layers (base, features, fog
-   * background) have been drawn for this world. Reset on
+  /** True after the static layers (the land and the fog)
+   * have been drawn for this world. Reset on
    * game restart / dungeon re-entry. */
   _staticDrawn: false,
 
@@ -369,8 +344,7 @@ const HexMap = {
       return;
     }
     this._sizedTo = {lx, ly};
-    // Canvas internal resolution: logical * CANVAS_SCALE so tiles
-    // render at their native PNG resolution.
+    // Canvas internal resolution: logical * CANVAS_SCALE.
     const cx = Math.ceil(lx * CANVAS_SCALE);
     const cy = Math.ceil(ly * CANVAS_SCALE);
     const container = document.getElementById("hex-container");
@@ -379,8 +353,8 @@ const HexMap = {
       container.style.height = `${ly}px`;
     }
     const canvases = [
-      "hex-base-canvas", "hex-fog-canvas", "hex-feature-canvas",
-      "hex-entity-canvas", "hex-debug-canvas",
+      "hex-base-canvas", "hex-fog-canvas", "hex-entity-canvas",
+      "hex-debug-canvas",
     ];
     canvases.forEach(id => {
       const c = document.getElementById(id);
@@ -394,50 +368,15 @@ const HexMap = {
     });
   },
 
-  /** Load and cache an image. Accepts a primary URL and an
-   * optional fallback URL; tries primary first and on error
-   * tries the fallback. The cache is keyed by the primary URL
-   * so a second lookup for the same (biome, feature) hits the
-   * cache regardless of which URL resolved. */
-  _loadTile(primary, fallback = null) {
-    if (primary in this._tileCache) {
-      return Promise.resolve(this._tileCache[primary]);
-    }
-    return new Promise(resolve => {
-      const img = new Image();
-      img.onload = () => {
-        this._tileCache[primary] = img;
-        resolve(img);
-      };
-      img.onerror = () => {
-        if (!fallback || fallback === primary) {
-          this._tileCache[primary] = null;
-          resolve(null);
-          return;
-        }
-        const img2 = new Image();
-        img2.onload = () => {
-          this._tileCache[primary] = img2;
-          resolve(img2);
-        };
-        img2.onerror = () => {
-          this._tileCache[primary] = null;
-          resolve(null);
-        };
-        img2.src = fallback;
-      };
-      img.src = primary;
-    });
-  },
-
   /** Main entry point, called on every state_hex payload.
    *
-   * Static layers (base tiles, features, fog background) are
-   * drawn only once on the first call. Subsequent calls just
-   * punch newly-revealed hexes through the fog and reposition
-   * the player glyph — no full redraw. */
+   * The land and the fog are drawn when the sheet is another.
+   * Other calls just punch newly-revealed hexes through the fog
+   * and reposition the player glyph — no full redraw. */
   async render(state) {
     this._lastState = state;
+    // Nothing is awaited after this, so that two calls never mix.
+    const draw = await hexSheetDrawer();
 
     const base = document.getElementById("hex-base-canvas");
     const fog = document.getElementById("hex-fog-canvas");
@@ -455,107 +394,19 @@ const HexMap = {
     this._contentW = pw;
     this._contentH = ph;
 
-    // ── Static layers: drawn once per world ──
-    if (!this._staticDrawn) {
+    if (!this._staticDrawn || this._drawnSheet !== state.sheet) {
       this.resize(pw, ph);
-
-      const feat = document.getElementById("hex-feature-canvas");
-      const featCtx = feat ? feat.getContext("2d") : null;
-
-      // Load all tile images + fog tile in parallel.
-      const tileLoads = state.cells.map(cell => {
-        const urls = tilePath(cell.biome, cell.tile_slot);
-        return this._loadTile(urls.primary, urls.fallback)
-          .then(img => ({cell, img}));
-      });
-      if (this._fogTile === undefined) {
-        this._fogTile = null;
-        tileLoads.push(
-          this._loadTile("/hextiles/27-foundation_fog.png")
-            .then(img => { this._fogTile = img; return null; }),
-        );
+      try {
+        if (!draw) throw new Error("no renderer");
+        draw(state.sheet, base, CANVAS_SCALE, "land");
+        draw(state.sheet, fog, CANVAS_SCALE, "fog");
+      } catch (err) {
+        if (draw) console.warn("[hexmap]", err);
+        this._drawPlain(state, baseCtx, fogCtx);
       }
-      const placements = (await Promise.all(tileLoads)).filter(Boolean);
-
-      // All drawing uses logical coords (HEX_SIZE-based). The
-      // CANVAS_SCALE transform makes them fill the high-res canvas.
-      baseCtx.save();
-      baseCtx.scale(CANVAS_SCALE, CANVAS_SCALE);
-      for (const {cell, img} of placements) {
-        const {x, y} = axialToPixel(cell.q, cell.r);
-        if (img) {
-          baseCtx.drawImage(
-            img,
-            x - HEX_WIDTH / 2, y - HEX_HEIGHT / 2,
-            HEX_WIDTH, HEX_HEIGHT,
-          );
-        } else {
-          this._drawGlyphFallback(baseCtx, cell, x, y);
-        }
-      }
-      baseCtx.restore();
-
-      // Feature canvas: rivers and paths.
-      if (featCtx) {
-        featCtx.save();
-        featCtx.scale(CANVAS_SCALE, CANVAS_SCALE);
-        for (const {cell} of placements) {
-          if (!cell.edges) continue;
-          const {x, y} = axialToPixel(cell.q, cell.r);
-          // At junction hexes (2+ segments of the same type),
-          // draw secondary segments thinner to reduce clutter.
-          // At overlap hexes (river + road), offset road slightly.
-          const typeCounts = {};
-          for (const seg of cell.edges) {
-            typeCounts[seg.type] = (typeCounts[seg.type] || 0) + 1;
-          }
-          const hasRiver = (typeCounts["river"] || 0) > 0;
-          const hasRoad = (typeCounts["path"] || 0) > 0;
-          const overlap = hasRiver && hasRoad;
-          // Draw rivers first, then roads on top with offset.
-          const sorted = [...cell.edges].sort((a, b) =>
-            a.type === "river" ? -1 : b.type === "river" ? 1 : 0,
-          );
-          const drawn = {};
-          for (const seg of sorted) {
-            drawn[seg.type] = (drawn[seg.type] || 0) + 1;
-            const isJunction = typeCounts[seg.type] > 1;
-            const wScale = isJunction && drawn[seg.type] > 1
-              ? 0.65 : 1.0;
-            // Offset roads at overlap hexes so both are visible.
-            const ox = overlap && seg.type !== "river" ? 3 : 0;
-            const oy = overlap && seg.type !== "river" ? 2 : 0;
-            this._drawEdgeSegment(
-              featCtx, x + ox, y + oy, cell.q, cell.r, seg, wScale,
-              isJunction,
-            );
-          }
-        }
-        featCtx.restore();
-      }
-
-      // Fog canvas: blue fill + fog tile on every hex.
-      fogCtx.save();
-      fogCtx.scale(CANVAS_SCALE, CANVAS_SCALE);
-      fogCtx.fillStyle = "#87CEEB";
-      // fillRect in logical coords covers the full canvas
-      // (scale transform maps it to real pixels).
-      fogCtx.fillRect(0, 0,
-        fog.width / CANVAS_SCALE, fog.height / CANVAS_SCALE);
-      for (const {cell} of placements) {
-        if (this._fogTile) {
-          const {x, y} = axialToPixel(cell.q, cell.r);
-          fogCtx.drawImage(
-            this._fogTile,
-            x - HEX_WIDTH / 2, y - HEX_HEIGHT / 2,
-            HEX_WIDTH, HEX_HEIGHT,
-          );
-        }
-      }
-      fogCtx.restore();
-
       this._punchedHexes.clear();
       this._staticDrawn = true;
+      this._drawnSheet = state.sheet;
     }
 
     // ── Incremental fog: punch only newly-revealed hexes ──
@@ -607,275 +458,17 @@ const HexMap = {
     ctx.restore();
   },
 
-  /** Edge midpoint for flat-top hex, indexed by NEIGHBOR_OFFSETS
-   * direction (0=N, 1=NE, 2=SE, 3=S, 4=SW, 5=NW). Returns {x, y}
-   * relative to hex centre. */
-  _edgeMidpoint(edgeIndex, size) {
-    const R = size;
-    const s3 = Math.sqrt(3);
-    const mids = [
-      [0, -R * s3 / 2],              // 0: N
-      [3 * R / 4, -R * s3 / 4],      // 1: NE
-      [3 * R / 4,  R * s3 / 4],      // 2: SE
-      [0,  R * s3 / 2],              // 3: S
-      [-3 * R / 4,  R * s3 / 4],     // 4: SW
-      [-3 * R / 4, -R * s3 / 4],     // 5: NW
-    ];
-    const [dx, dy] = mids[edgeIndex];
-    return {x: dx, y: dy};
-  },
-
-  /** Draw a single river or path segment as a quadratic Bezier
-   * curve between the entry and exit edge midpoints (or hex centre
-   * for source/sink). Deterministic jitter from (q, r) keeps the
-   * curve stable across repaints. */
-  _drawEdgeSegment(ctx, cx, cy, q, r, seg, widthScale = 1.0,
-                   isJunction = false) {
-    // When sub-hex waypoints are available, use them for smoother
-    // curves. Skip for paths at junctions (flower sub-paths don't
-    // match the junction layout) and at source/sink segments
-    // (would cross over the feature icon).
-    const isPathTerminus = seg.type !== "river"
-        && (seg.entry == null || seg.exit == null);
-    const useSubPath = seg.sub_path && seg.sub_path.length >= 2
-        && !(isJunction && seg.type !== "river")
-        && !isPathTerminus;
-    if (useSubPath) {
-      this._drawSubPathCurve(ctx, cx, cy, seg, widthScale);
-      return;
+  /** The map without the renderer: colours and letters. */
+  _drawPlain(state, baseCtx, fogCtx) {
+    baseCtx.save();
+    baseCtx.scale(CANVAS_SCALE, CANVAS_SCALE);
+    for (const cell of state.cells) {
+      const {x, y} = axialToPixel(cell.q, cell.r);
+      this._drawGlyphFallback(baseCtx, cell, x, y);
     }
-
-    // Fallback: single-control-point quadratic Bezier.
-    let p0, p1;
-    if (seg.entry !== null && seg.entry !== undefined) {
-      const m = this._edgeMidpoint(seg.entry, HEX_SIZE);
-      p0 = {x: cx + m.x, y: cy + m.y};
-    } else {
-      p0 = {x: cx, y: cy};
-    }
-    if (seg.exit !== null && seg.exit !== undefined) {
-      const m = this._edgeMidpoint(seg.exit, HEX_SIZE);
-      p1 = {x: cx + m.x, y: cy + m.y};
-    } else {
-      p1 = {x: cx, y: cy};
-    }
-    // Source/sink: shorten the curve so it stops before the
-    // feature icon. Pull the center-end 40% toward the edge.
-    if (seg.entry === null || seg.entry === undefined) {
-      if (seg.exit !== null && seg.exit !== undefined) {
-        p0 = {x: cx + (p1.x - cx) * 0.40,
-              y: cy + (p1.y - cy) * 0.40};
-      }
-    }
-    if (seg.exit === null || seg.exit === undefined) {
-      if (seg.entry !== null && seg.entry !== undefined) {
-        p1 = {x: cx + (p0.x - cx) * 0.40,
-              y: cy + (p0.y - cy) * 0.40};
-      }
-    }
-
-    const h = ((q * 7919 + r * 104729) & 0x7FFFFFFF);
-    const jx = ((h % 7) - 3) * 0.8;
-    const jy = (((h >> 3) % 7) - 3) * 0.8;
-
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    // Variable-thickness: split the Bezier into 3 sub-segments
-    // with slightly different widths for organic feel.
-    const isRiver = seg.type === "river";
-    const baseOutline = (isRiver ? 7 : 5.5) * widthScale;
-    const baseFill = (isRiver ? 4.5 : 3) * widthScale;
-    const cp = { x: cx + jx, y: cy + jy };
-    const subPts = [p0];
-    for (let t = 1; t <= 3; t++) {
-      const f = t / 3;
-      // Quadratic Bezier interpolation at t=f
-      const x = (1 - f) * (1 - f) * p0.x
-        + 2 * (1 - f) * f * cp.x + f * f * p1.x;
-      const y = (1 - f) * (1 - f) * p0.y
-        + 2 * (1 - f) * f * cp.y + f * f * p1.y;
-      subPts.push({ x, y });
-    }
-
-    for (let pass = 0; pass < 2; pass++) {
-      const isOutline = pass === 0;
-      if (isRiver) {
-        ctx.strokeStyle = isOutline
-          ? "rgba(15, 40, 100, 0.6)"
-          : "rgba(40, 100, 200, 0.75)";
-      } else {
-        ctx.strokeStyle = isOutline
-          ? "rgba(0, 0, 0, 0.6)"
-          : "rgba(120, 80, 40, 0.7)";
-        if (!isOutline) ctx.setLineDash([5, 4]);
-        else ctx.setLineDash([]);
-      }
-      const baseW = isOutline ? baseOutline : baseFill;
-      for (let i = 0; i < subPts.length - 1; i++) {
-        const hw = this._jitterHash(q, r, i * 11 + pass);
-        const v = ((hw % 1000) / 500 - 1) * 1.5;
-        ctx.lineWidth = Math.max(1, baseW + v);
-        const s = new Path2D();
-        s.moveTo(subPts[i].x, subPts[i].y);
-        s.lineTo(subPts[i + 1].x, subPts[i + 1].y);
-        ctx.stroke(s);
-      }
-    }
-    ctx.restore();
-  },
-
-  /**
-   * Deterministic hash for jitter — same inputs always produce
-   * the same pseudo-random value.
-   */
-  _jitterHash(a, b, c) {
-    let h = ((a * 7919 + b * 104729 + c * 34159) & 0x7FFFFFFF);
-    h = ((h >> 16) ^ h) * 0x45d9f3b;
-    return ((h >> 16) ^ h) & 0x7FFFFFFF;
-  },
-
-  /**
-   * Draw a river or road using sub-hex waypoints projected into
-   * the macro hex with deterministic jitter and Catmull-Rom splines
-   * for smooth, C1-continuous curves.
-   */
-  _drawSubPathCurve(ctx, cx, cy, seg, widthScale = 1.0) {
-    const scale = HEX_SIZE / 2.5;
-    const s3 = Math.sqrt(3);
-    const JITTER = HEX_SIZE * 0.20;
-
-    // Edge midpoints for anchoring first/last curve points
-    // so adjacent hex curves meet at hex boundaries.
-    const R = HEX_SIZE;
-    const mids = [
-      [0, -R * s3 / 2],              // 0: N
-      [3 * R / 4, -R * s3 / 4],      // 1: NE
-      [3 * R / 4,  R * s3 / 4],      // 2: SE
-      [0,  R * s3 / 2],              // 3: S
-      [-3 * R / 4,  R * s3 / 4],     // 4: SW
-      [-3 * R / 4, -R * s3 / 4],     // 5: NW
-    ];
-    const last = seg.sub_path.length - 1;
-
-    // Project waypoints with per-point jitter, snapping
-    // first/last to edge midpoints for cross-hex continuity.
-    const pts = seg.sub_path.map((p, i) => {
-      // First point: snap to entry edge midpoint
-      if (i === 0 && seg.entry != null) {
-        const [mx, my] = mids[seg.entry];
-        return { x: cx + mx, y: cy + my };
-      }
-      // Last point: snap to exit edge midpoint
-      if (i === last && seg.exit != null) {
-        const [mx, my] = mids[seg.exit];
-        return { x: cx + mx, y: cy + my };
-      }
-      let bx = cx + scale * 1.5 * p.q;
-      let by = cy + scale * (s3 / 2 * p.q + s3 * p.r);
-      // Source/sink points: no jitter
-      if (i === 0 || i === last) {
-        return { x: bx, y: by };
-      }
-      // Clamp interior points to stay inside the hex (max 60%
-      // of radius from center) so curves don't bulge into
-      // adjacent tiles.
-      const ddx = bx - cx, ddy = by - cy;
-      const dist = Math.sqrt(ddx * ddx + ddy * ddy);
-      const maxR = HEX_SIZE * 0.60;
-      if (dist > maxR) {
-        const ratio = maxR / dist;
-        bx = cx + ddx * ratio;
-        by = cy + ddy * ratio;
-      }
-      const h1 = this._jitterHash(p.q, p.r, i * 2);
-      const h2 = this._jitterHash(p.q, p.r, i * 2 + 1);
-      const jx = ((h1 % 1000) / 500 - 1) * JITTER;
-      const jy = ((h2 % 1000) / 500 - 1) * JITTER;
-      return { x: bx + jx, y: by + jy };
-    });
-    // Drop interior points too close to their neighbour —
-    // they create sharp kinks in the Catmull-Rom spline.
-    const minGap = HEX_SIZE * 0.25;
-    const filtered = pts.filter((pt, j) => {
-      if (j === 0 || j === pts.length - 1) return true;
-      const prev = pts[j - 1], nxt = pts[j + 1];
-      const dPrev = Math.hypot(pt.x - prev.x, pt.y - prev.y);
-      const dNxt = Math.hypot(pt.x - nxt.x, pt.y - nxt.y);
-      return dPrev >= minGap && dNxt >= minGap;
-    });
-    const crPts = filtered.length >= 2 ? filtered : pts;
-    if (crPts.length < 2) return;
-
-    // Build a single continuous path using Catmull-Rom → cubic
-    // Bezier conversion for C1-smooth tangents at each point.
-    const path2d = new Path2D();
-    path2d.moveTo(crPts[0].x, crPts[0].y);
-    const tension = 0.5;
-    for (let i = 0; i < crPts.length - 1; i++) {
-      const p0 = crPts[Math.max(0, i - 1)];
-      const p1 = crPts[i];
-      const p2 = crPts[i + 1];
-      const p3 = crPts[Math.min(crPts.length - 1, i + 2)];
-      const cp1x = p1.x + (p2.x - p0.x) / (6 * tension);
-      const cp1y = p1.y + (p2.y - p0.y) / (6 * tension);
-      const cp2x = p2.x - (p3.x - p1.x) / (6 * tension);
-      const cp2y = p2.y - (p3.y - p1.y) / (6 * tension);
-      path2d.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
-    }
-
-    // Determine per-segment line width from endpoint hash
-    const isRiver = seg.type === "river";
-    const sp0 = seg.sub_path[0];
-    const spN = seg.sub_path[seg.sub_path.length - 1];
-    const wh = this._jitterHash(sp0.q + spN.q, sp0.r + spN.r, 31);
-    const wVar = isRiver ? 1.5 : 1;
-    const wOfs = ((wh % 1000) / 500 - 1) * wVar;
-
-    // Two-pass stroke: outline then fill, single path each
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    const baseOutline = (isRiver ? 7 : 5.5) * widthScale;
-    const baseFill = (isRiver ? 4.5 : 3) * widthScale;
-
-    for (let pass = 0; pass < 2; pass++) {
-      const isOutline = pass === 0;
-      if (isRiver) {
-        ctx.strokeStyle = isOutline
-          ? "rgba(15, 40, 100, 0.6)"
-          : "rgba(40, 100, 200, 0.75)";
-      } else {
-        ctx.strokeStyle = isOutline
-          ? "rgba(0, 0, 0, 0.6)"
-          : "rgba(120, 80, 40, 0.7)";
-        if (!isOutline) ctx.setLineDash([5, 4]);
-        else ctx.setLineDash([]);
-      }
-      const baseW = isOutline ? baseOutline : baseFill;
-      ctx.lineWidth = Math.max(1, baseW + wOfs * widthScale);
-      ctx.stroke(path2d);
-    }
-    ctx.restore();
-  },
-
-  _drawFeatureLabel(ctx, feature, cx, cy) {
-    const label = feature.charAt(0).toUpperCase() + feature.slice(1);
-    ctx.save();
-    ctx.font = "bold 11px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    const metrics = ctx.measureText(label);
-    const pad = 3;
-    const w = Math.ceil(metrics.width) + pad * 2;
-    const h = 16;
-    const labelY = cy + HEX_HEIGHT / 2 - 10;
-    ctx.fillStyle = "rgba(8, 10, 14, 0.78)";
-    ctx.fillRect(cx - w / 2, labelY - h / 2, w, h);
-    ctx.fillStyle = "#f5dea2";
-    ctx.fillText(label, cx, labelY);
-    ctx.restore();
+    baseCtx.restore();
+    fogCtx.fillStyle = "#d9cfb9";
+    fogCtx.fillRect(0, 0, fogCtx.canvas.width, fogCtx.canvas.height);
   },
 
   _drawGlyphFallback(ctx, cell, x, y) {

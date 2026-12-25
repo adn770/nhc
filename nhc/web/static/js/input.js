@@ -577,12 +577,10 @@ const Input = {
       { name: "entity_canvas", el: "#entity-canvas" },
       { name: "debug_canvas",  el: "#debug-canvas" },
       { name: "hex_base",      el: "#hex-base-canvas" },
-      { name: "hex_feature",   el: "#hex-feature-canvas" },
       { name: "hex_fog",       el: "#hex-fog-canvas" },
       { name: "hex_entity",    el: "#hex-entity-canvas" },
       { name: "hex_debug",     el: "#hex-debug-canvas" },
       { name: "flower_base",    el: "#flower-base-canvas" },
-      { name: "flower_feature", el: "#flower-feature-canvas" },
       { name: "flower_fog",     el: "#flower-fog-canvas" },
       { name: "flower_entity",  el: "#flower-entity-canvas" },
       { name: "flower_debug",   el: "#flower-debug-canvas" },
@@ -633,7 +631,6 @@ const Input = {
       if (flowerActive) {
         layerDefs = [
           {sel: "#flower-base-canvas"},
-          {sel: "#flower-feature-canvas"},
           {sel: "#flower-fog-canvas"},
           {sel: "#flower-entity-canvas"},
           {sel: "#flower-debug-canvas"},
@@ -642,7 +639,6 @@ const Input = {
       } else if (hexActive) {
         layerDefs = [
           {sel: "#hex-base-canvas"},
-          {sel: "#hex-feature-canvas"},
           {sel: "#hex-fog-canvas"},
           {sel: "#hex-entity-canvas"},
           {sel: "#hex-debug-canvas"},

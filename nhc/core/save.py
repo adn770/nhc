@@ -55,9 +55,8 @@ _EPHEMERAL_COMPONENTS: frozenset[str] = frozenset({"DailyRoutine"})
 
 DEFAULT_SAVE_DIR = Path.home() / ".nhc" / "saves"
 
-# JSON save schema version. Bumped from 3 -> 4 when tile_slot
-# moved to the backend (each HexCell and SubHexCell now carries
-# its tile slot, assigned during generation).
+# JSON save schema version. Version 4 saves from before the hex maps
+# were drawn also carry a tile slot to each hex, which is ignored.
 SCHEMA_VERSION = 4
 
 
@@ -445,7 +444,6 @@ def _serialize_flower(flower: HexFlower) -> dict[str, Any]:
             "rv": sc.has_river,
             "mc": sc.move_cost_hours,
             "em": sc.encounter_modifier,
-            "ts": sc.tile_slot,
         }
         if sc.searched:
             entry["sd"] = True
@@ -499,7 +497,6 @@ def _deserialize_flower(
             has_river=bool(sc_data.get("rv", False)),
             move_cost_hours=float(sc_data.get("mc", 1.0)),
             encounter_modifier=float(sc_data.get("em", 1.0)),
-            tile_slot=int(sc_data.get("ts", 0)),
             searched=bool(sc_data.get("sd", False)),
             foraged_day=int(sc_data.get("fd", 0)),
             dungeon=dungeon,
@@ -541,7 +538,6 @@ def _serialize_hex_world(hw: HexWorld) -> dict[str, Any]:
             "name_key": cell.name_key,
             "desc_key": cell.desc_key,
             "elevation": cell.elevation,
-            "tile_slot": cell.tile_slot,
         }
         if cell.dungeon is not None:
             cell_data["dungeon"] = _serialize_dungeon_ref(cell.dungeon)
@@ -664,7 +660,6 @@ def _deserialize_hex_world(data: dict[str, Any]) -> HexWorld:
             elevation=float(cd.get("elevation", 0.0)),
             edges=edges,
             flower=flower,
-            tile_slot=int(cd.get("tile_slot", 0)),
             dressing=cd.get("dressing", {}),
         ))
     hw.revealed = {_list_to_coord(c) for c in data.get("revealed", [])}

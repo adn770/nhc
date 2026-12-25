@@ -631,17 +631,11 @@ _EASILY_MISSED = frozenset({
 
 def uncover_minor(cell: SubHexCell, rng: random.Random) -> bool:
     """Bring to light a small place of the land on a bare sub-hex."""
-    from nhc.hexcrawl.tiles import assign_tile_slot
-
     pool = [m for m in _MINOR_POOLS.get(cell.biome, [])
             if m in _EASILY_MISSED]
     if not pool:
         return False
     cell.minor_feature = rng.choice(pool)
-    cell.tile_slot = assign_tile_slot(
-        cell.biome.value, cell.major_feature.value, cell.coord.q,
-        cell.coord.r, cell.has_river or cell.has_road,
-        minor_feature=cell.minor_feature.value)
     return True
 
 
@@ -935,22 +929,6 @@ def generate_flower(
     # driven signpost placement still runs, so crossroads are an
     # additional source rather than a replacement.
     _stamp_crossroad_signposts(cells)
-
-    # 7. Tile slots: assign after rivers/roads so waterway
-    # sub-hexes get lighter tile variants. ``minor_feature`` is
-    # forwarded so featureless sub-cells carrying a minor with
-    # matching art (farm, cairn, mushroom_ring, standing_stone)
-    # render that art instead of a neutral biome tile — otherwise
-    # the flower map hides minor features the player can enter.
-    from nhc.hexcrawl.tiles import assign_tile_slot
-    for c, sc in cells.items():
-        has_ww = sc.has_river or sc.has_road
-        sc.tile_slot = assign_tile_slot(
-            sc.biome.value,
-            sc.major_feature.value,
-            c.q, c.r, has_ww,
-            minor_feature=sc.minor_feature.value,
-        )
 
     # 7. Pre-compute fast-travel costs
     ft_costs = compute_fast_travel_costs(cells)

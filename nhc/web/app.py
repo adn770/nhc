@@ -387,24 +387,6 @@ def create_app(
     def tilesets():
         return jsonify(["classic"])
 
-    # Hex overland tile art. The hextiles/ directory lives at the
-    # project root; it's .gitignored (CC-licensed asset pack that's
-    # too large to check in) and deployed to production manually via
-    # scp. A runtime check at request time falls through to 404 if
-    # the pack is missing so the hex client can render placeholder
-    # glyphs instead of breaking.
-    _HEXTILES_DIR = (
-        Path(__file__).resolve().parents[2] / "hextiles"
-    )
-
-    @app.route("/hextiles/<path:relpath>", methods=["GET"])
-    def hextile(relpath: str):
-        if not _HEXTILES_DIR.is_dir():
-            abort(404)
-        return send_from_directory(
-            _HEXTILES_DIR, relpath, max_age=60 * 60 * 24,
-        )
-
     # WASM bundle for the browser-side rendering path. Built by
     # ``wasm-pack build crates/nhc-render-wasm --target web`` into
     # ``crates/nhc-render-wasm/pkg/`` (see Phase 5.1 of the v5

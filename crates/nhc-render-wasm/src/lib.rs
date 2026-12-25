@@ -163,6 +163,24 @@ pub fn render_ir_to_canvas_profiled(
     Ok(vec![w, h])
 }
 
+/// Draw one layer (`"land"` or `"fog"`) of a hex sheet onto a
+/// Canvas2D context. The caller sizes the canvas to the sheet's
+/// `view` times `scale`; the size expected is returned.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn render_hexmap_to_canvas(
+    sheet: &str,
+    ctx: &web_sys::CanvasRenderingContext2d,
+    scale: f32,
+    layer: &str,
+) -> Result<Vec<u32>, JsValue> {
+    let webctx = web_canvas::WebCanvasCtx::from_ctx(ctx.clone())?;
+    let (w, h) =
+        nhc_render::hexmap::hexmap_to_canvas(sheet, scale, layer, &webctx)
+            .map_err(|e| JsValue::from_str(&e))?;
+    Ok(vec![w, h])
+}
+
 /// Compute the destination canvas dims for an IR buffer + scale
 /// without rendering.
 ///

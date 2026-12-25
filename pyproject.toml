@@ -45,7 +45,7 @@ nhc = "nhc.main:entry"
 [tool.setuptools.packages.find]
 include = ["nhc*"]
 exclude = ["debug*", "design*", "crates*", "target*", "deploy*",
-           "levels*", "content*", "hextiles*", "tests*"]
+           "levels*", "content*", "tests*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
