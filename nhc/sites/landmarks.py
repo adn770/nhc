@@ -1,0 +1,753 @@
+"""Mills, barrows, springs: the places that need more than a stone.
+
+Each is a row of :data:`LANDMARKS`: the scene laid out round its heart
+(as in ``places.py``), the tag of the heart, by which one uses it
+(``FEATURE_THINGS``, ``core/actions/_outdoors.py``), and who may be
+there. To add one: a member of ``MinorFeatureType``, a row here, a
+place in the pools of ``hexcrawl/_flowers.py``, a mark in
+``crates/nhc-render/src/hexmap/marks.rs`` and its texts.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from nhc.dungeon.model import Decor, GroundPatch, Rect
+from nhc.hexcrawl.model import Biome, MinorFeatureType as Minor
+from nhc.sites._ground import fence_round
+from nhc.sites._placement import squares_about
+from nhc.sites._site import Site
+from nhc.sites._types import SiteTier
+from nhc.sites.figures import CUT, draw
+from nhc.sites.places import (
+    Scene, assemble_place, assemble_plot, bare_earth, begin, finish,
+    lie_of_the_land, pave, prints, ring, strewn, track,
+)
+from nhc.sites.wild import Country, Square
+
+SIDES = ("north", "south", "east", "west")
+
+
+@dataclass(frozen=True)
+class Landmark:
+    tag: str
+    scene: Scene | None = None
+    room: int = 4
+    # Or a fenced plot, with what fills it, and its widths and heights.
+    fill: Callable[[Country, Rect], Square] | None = None
+    sizes: tuple[range, range] = (range(14, 22), range(10, 15))
+    beside: str = ""        # "road", "water"
+    theme: str = "wilderness"
+    # Who may be there: friends or foes, never both.
+    folk: tuple[str, ...] = ()
+    foes: tuple[str, ...] = ()
+    chance: float = 0.5
+    most: int = 1
+
+
+def assemble_landmark(
+    site_id: str, rng: random.Random, *, feature: Minor,
+    biome: Biome = Biome.GREENLANDS, tier: SiteTier = SiteTier.SMALL,
+    road: bool = False, water: str = "",
+) -> Site:
+    mark = LANDMARKS[feature]
+    road = road or mark.beside == "road"
+    if mark.beside == "water":
+        water = water or "river"
+    how = {"biome": biome, "tier": tier, "road": road, "water": water,
+           "theme": mark.theme}
+    if feature is Minor.HILL_FIGURE:
+        return _figure(site_id, rng, mark.tag, **how)
+    if mark.fill is not None:
+        return assemble_plot(site_id, rng, kind="landmark", fill=mark.fill,
+                             sizes=mark.sizes, **how)
+    return assemble_place(
+        site_id, rng, kind="landmark", tag=mark.tag, scene=mark.scene,
+        room=mark.room, beside=mark.beside, **how)
+
+
+def landmark_folk(
+    site: Site, rng: random.Random, feature: Minor,
+) -> list[tuple[str, Square]]:
+    """Who is there, near the heart of it, if anybody is."""
+    mark = LANDMARKS[feature]
+    kinds = mark.folk or mark.foes
+    if not kinds or rng.random() >= mark.chance:
+        return []
+    reach = max(3, mark.room)
+    spots = squares_about(site.surface, site.heart, reach)
+    kind = rng.choice(kinds)        # a band is of one kind
+    count = min(len(spots), rng.randint(1, mark.most))
+    return [(kind, at) for at in rng.sample(spots, count)]
+
+
+# ── help for the scenes ──────────────────────────────────────
+
+def _some(c: Country, at: Square, reach: float,
+          *things: tuple[str, float, dict]) -> None:
+    """Each thing by its chance, on a square of its own round another."""
+    spots = ring(c, at, reach, 9)
+    c.rng.shuffle(spots)
+    for (thing, chance, how), spot in zip(things, spots):
+        if c.rng.random() < chance and c.inside(spot, 1):
+            c.put(thing, *spot, **how)
+
+
+def _facing(c: Country) -> str:
+    return c.rng.choice(SIDES)
+
+
+def _field(c: Country, at: Square, kind: str) -> None:
+    """A tilled field near a place, if there is room for it."""
+    w, h = c.rng.randint(6, 10), c.rng.randint(4, 7)
+    free = [(x, y) for x in range(2, c.w - w - 2)
+            for y in range(2, c.h - h - 6)
+            if not any((x + i, y + j) in c.taken
+                       for i in range(w) for j in range(h))]
+    if not free:
+        return
+    x, y = min(c.rng.sample(free, min(12, len(free))),
+               key=lambda s: math.dist((s[0] + w / 2, s[1] + h / 2), at))
+    own = {(x + i, y + j) for i in range(w) for j in range(h)}
+    for patch in c.surface.patches:
+        patch.squares -= own
+    c.surface.patches.append(GroundPatch(kind, own, upright=h > w))
+    c.taken |= own
+
+
+def _pack(c: Country, *some: tuple[str, str]) -> tuple[tuple[str, str], ...]:
+    return (c.rng.choice(some),)
+
+
+# ── people ───────────────────────────────────────────────────
+
+def watchpost(c: Country, at: Square, tag: str) -> None:
+    """A tower of poles inside a stockade."""
+    bare_earth(c, at, 3.6, "dirt")
+    thing = c.rng.choice(("stakes", "stakes", "barricade"))
+    for spot in ring(c, at, 4, 22, gap=0.16):
+        if c.rng.random() < 0.9:
+            c.put(thing, *spot, turn=math.degrees(math.atan2(
+                spot[1] - at[1], spot[0] - at[0])) + 90)
+    _some(c, at, 2.4, ("tent", 0.7, {"size": 2.0, "facing": "south"}),
+          ("cold-campfire", 0.7, {}), ("weapon-rack", 0.5, {}),
+          ("crate", 0.6, {"holds": _pack(c, ("rations", ""), ("arrows", ""),
+                                         ("lamp_oil", ""))}),
+          ("bell", 0.4, {}), ("banner", 0.5, {}))
+
+
+def windmill(c: Country, at: Square, tag: str) -> None:
+    x, y = at
+    bare_earth(c, at, 3.4, "dirt")
+    c.taken |= {(x + i, y + j) for i in (-1, 0, 1) for j in (-1, 0, 1)}
+    _some(c, at, 3.2, ("sack-pile", 0.9, {}), ("cart", 0.6, {
+        "facing": "east", "size": 1.5}), ("millstone", 0.5, {}),
+          ("sack", 0.6, {}), ("horse", 0.3, {"facing": "west"}))
+    for _ in range(c.rng.randint(1, 3)):
+        _field(c, at, c.rng.choice(("wheat", "wheat", "stubble")))
+    track(c, (x, min(y + 3, c.h - 1)))
+
+
+def vines(c: Country, plot: Rect) -> Square:
+    """Rows of vines, with a lane across, where the vat stands."""
+    lane = plot.y + plot.height // 2
+    own = {(x, y) for x in range(plot.x + 1, plot.x2 - 1)
+           for y in range(plot.y + 1, plot.y2 - 1)}
+    c.ground("grass", {(x, y) for x in range(plot.x, plot.x2)
+                       for y in range(plot.y, plot.y2)})
+    for rows in ({s for s in own if s[1] < lane},
+                 {s for s in own if s[1] > lane}):
+        c.surface.patches.append(GroundPatch("vineyard", rows))
+    heart = (plot.x + c.rng.randint(4, plot.width - 5), lane)
+    c.surface.tile_at(*heart).feature = "vat"
+    for thing in c.rng.sample(("basket", "basket", "cart", "barrel",
+                               "ladder", "scarecrow"), 4):
+        c.put(thing, plot.x + c.rng.randint(1, plot.width - 2), lane)
+    _enclose(c, plot, c.rng.choice(("stone-wall", "stone-wall", "hedge")))
+    return heart
+
+
+def flock(c: Country, plot: Rect) -> Square:
+    heart = (plot.x + plot.width // 2, plot.y + plot.height // 2)
+    c.surface.tile_at(*heart).feature = "manger"
+    c.ground("grass" if c.rng.random() < 0.5 else "meadow",
+             {(x, y) for x in range(plot.x, plot.x2)
+              for y in range(plot.y, plot.y2)})
+    c.taken.add(heart)
+    beasts = c.rng.choice((("sheep",), ("sheep", "goat"), ("goat",),
+                           ("cow",), ("sheep",), ("pig",)))
+    for _ in range(c.rng.randint(4, 10)):
+        c.put(c.rng.choice(beasts), c.rng.randint(plot.x + 1, plot.x2 - 2),
+              c.rng.randint(plot.y + 1, plot.y2 - 2), facing=_facing(c))
+    c.put("hayrick", plot.x + 1, plot.y + 1, size=1.5)
+    if c.rng.random() < 0.6:
+        c.put("kennel", plot.x2 - 2, plot.y + 1)
+    _enclose(c, plot, c.rng.choice(("stone-wall", "fence", "fence")))
+    return heart
+
+
+def _enclose(c: Country, plot: Rect, thing: str) -> None:
+    fence_round(c.surface, plot, gap="south",
+                gap_at=plot.x + plot.width // 2, thing=thing)
+
+
+def apiary(c: Country, at: Square, tag: str) -> None:
+    c.ground("meadow", c.blob(at, c.rng.uniform(4.5, 6)))
+    rows, wide = c.rng.choice(((1, 3), (2, 2), (2, 3), (3, 2)))
+    for j in range(rows):
+        for i in range(-wide, wide + 1):
+            c.put("beehive", at[0] + i * 2,
+                  at[1] - 2 * j, jitter=0.1)
+    strewn(c, at, ("flowers",), 16, 3)
+    _some(c, at, 3.4, ("bench", 0.6, {"facing": "south"}),
+          ("jar", 0.5, {"holds": (("honeycomb", ""),)}))
+
+
+def felled_wood(c: Country, at: Square, tag: str) -> None:
+    """Where there was a wood, stumps."""
+    c.ground("forest-floor", c.blob(at, 6))
+    for spot in sorted(c.blob(at, 6.5)):
+        if c.rng.random() < 0.15:
+            c.put("stump", *spot, jitter=0.25, size=c.rng.uniform(0.9, 1.4))
+    _some(c, at, 3, ("logs", 0.9, {"size": 1.6, "facing": _facing(c)}),
+          ("tent", 0.8, {"size": 2.2, "facing": "south"}),
+          ("cold-campfire", 0.7, {}), ("grindstone", 0.6, {}),
+          ("fallen-tree", 0.7, {"size": 2.2, "facing": _facing(c)}),
+          ("cart", 0.5, {"facing": "east", "size": 1.4}))
+
+
+def charcoal(c: Country, at: Square, tag: str) -> None:
+    """Heaps of wood under turf, that smoulder for days."""
+    c.ground("ash", c.blob(at, c.rng.uniform(4, 5.5)))
+    spots = ring(c, at, 4, 7)
+    for spot in c.rng.sample(spots, c.rng.randint(0, 2)):
+        c.put("charcoal-kiln", *spot, size=c.rng.uniform(1.8, 2.4))
+    _some(c, at, 3, ("woodpile", 0.9, {"long": 2}), ("logs", 0.8, {
+        "size": 1.4}), ("sack-pile", 0.7, {}), ("basket", 0.5, {}),
+          ("tent", 0.5, {"size": 2.0, "facing": "south"}))
+
+
+def quarry(c: Country, at: Square, tag: str) -> None:
+    """A face of rock to the north, and what was cut from it."""
+    x, y = at
+    c.ground("gravel", c.blob(at, 5.5))
+    for deep, reach in enumerate((4.6, 3.6)):
+        for turn in range(200, 341, 11 if deep else 9):
+            a = math.radians(turn + c.rng.uniform(-3, 3))
+            c.put("boulder", x + round(reach * 1.3 * math.cos(a)),
+                  y + round(reach * math.sin(a)),
+                  size=c.rng.uniform(1.0, 1.7 - 0.5 * deep), jitter=0.15,
+                  facing=_facing(c))
+    strewn(c, (x, y + 1), ("rubble", "small-boulder", "small-boulder"),
+           c.rng.randint(5, 10), 2.4)
+    _some(c, at, 2.4, ("cart", 0.6, {"facing": "west", "size": 1.5}),
+          ("ore", 0.6, {}), ("ladder", 0.5, {}), ("crate", 0.5, {}),
+          ("square-pillar", 0.6, {"facing": "east"}))
+
+
+def hanging_place(c: Country, at: Square, tag: str) -> None:
+    bare_earth(c, at, 2.4, "dirt")
+    x, y = at
+    for i in c.rng.sample((-3, 3), c.rng.randint(0, 2)):
+        c.put("gallows", x + i, y, size=1.8)
+    strewn(c, (x, y + 1), ("bones", "skull", "rope"),
+           c.rng.randint(1, 5), 1.8)
+    _some(c, at, 3, ("cage", 0.6, {}), ("dead-tree", 0.6, {"size": 2.2}),
+          ("grave-mound", 0.7, {}), ("grave-mound", 0.5, {}),
+          ("stocks", 0.4, {}))
+
+
+def wagon(c: Country, at: Square, tag: str) -> None:
+    """It went no further, and somebody has been through it since."""
+    bare_earth(c, at, 2.6, "dirt")
+    strewn(c, at, ("crate", "barrel", "sack", "basket", "rubble"),
+           c.rng.randint(4, 8), 2, _pack(
+               c, ("gold", "3d6"), ("rope", ""), ("potion_healing", ""),
+               ("rations", "")))
+    if c.rng.random() < 0.6:
+        strewn(c, at, ("bones", "skull", "bloodstain"), 3, 2)
+    if c.rng.random() < 0.5:
+        prints(c, at)
+
+
+def outlaws(c: Country, at: Square, tag: str) -> None:
+    """Tents behind a barricade, and a chest that is not theirs."""
+    x, y = at
+    bare_earth(c, at, 4.4)
+    for spot in ring(c, at, 5, 20, gap=0.3):
+        if c.rng.random() < 0.6:
+            c.put(c.rng.choice(("barricade", "stakes", "boulder")), *spot,
+                  turn=math.degrees(math.atan2(spot[1] - y, spot[0] - x)) + 90)
+    for i, j, facing in c.rng.sample(
+            ((-3, 0, "east"), (3, 0, "west"), (0, -3, "south")),
+            c.rng.randint(2, 3)):
+        c.put("tent", x + i, y + j, size=2.2, facing=facing)
+    c.put("chest", x + c.rng.choice((-2, 2)), y - 2, facing="south",
+          holds=(("gold", c.rng.choice(("4d6", "6d6"))),) + _pack(
+              c, ("potion_healing", ""), ("gem_garnet", ""),
+              ("ring_protection", ""), ("short_sword", ""),
+              ("scroll_sleep", "")))
+    _some(c, at, 2, ("logs", 0.7, {}), ("cask", 0.6, {}),
+          ("cage", 0.3, {}), ("sack-pile", 0.5, {}))
+
+
+# ── what others left ─────────────────────────────────────────
+
+def barrow(c: Country, at: Square, tag: str) -> None:
+    """A mound edged with stones, and a passage in from the south."""
+    x, y = at
+    mound = c.blob((x, y - 1), 5, flat=1.0)
+    c.ground("heath" if c.biome is not Biome.MOUNTAIN else "grass", mound)
+    for spot in ring(c, (x, y - 1), 4.6, 22, gap=0.12):
+        if c.rng.random() < 0.85:
+            c.put(c.rng.choice(("small-boulder", "boulder")), *spot,
+                  jitter=0.15)
+    for j in range(0, 3):
+        for i in (-1, 1):
+            c.put("boulder" if j else "monolith", x + i, y + j, size=1.1)
+    for i in (-1, 1):
+        if c.rng.random() < 0.7:
+            c.put("urn", x + i, y - 1, holds=_pack(
+                c, ("gold", "2d6"), ("gem_garnet", ""), ("candles", "")))
+    if c.rng.random() < 0.5:
+        c.put("skull", x, y - 1)
+
+
+def battlefield(c: Country, at: Square, tag: str) -> None:
+    c.ground("mud", c.blob(at, 6))
+    for spot in sorted(c.blob(at, 7.5)):
+        if c.rng.random() < 0.13:
+            c.put(c.rng.choice(("bones", "bones", "skull", "stakes",
+                                "rubble")), *spot, jitter=0.25)
+    line = c.rng.choice((-3, 3))
+    for i in range(-5, 6, 2):
+        if c.rng.random() < 0.55:
+            c.put("barricade", at[0] + i, at[1] + line)
+    _some(c, at, 4, ("catapult", 0.4, {"size": 2.0, "facing": _facing(c)}),
+          ("cart", 0.5, {"turn": 25.0}),
+          ("banner", 0.6, {"turn": c.rng.uniform(-40, 40)}),
+          ("grave-mound", 0.6, {}), ("grave-mound", 0.5, {}))
+    for _ in range(2):
+        if (spot := c.spot(0)) is not None:
+            c.surface.tile_at(*spot).buried = [c.rng.choice(
+                ("shield", "sword", "helmet", "gold", "mace"))]
+
+
+def colossus(c: Country, at: Square, tag: str) -> None:
+    """The head lies where it fell; the feet still stand."""
+    x, y = at
+    side = c.rng.choice((-1, 1))
+    pave(c, {(x + i - 6 * side, y + j) for i in range(-1, 2)
+             for j in range(-1, 2) if c.rng.random() < 0.8}
+         - {(c.w // 2, j) for j in range(c.h)})
+    for j in (-1, 1):
+        c.put("pedestal", x - 6 * side, y + j, size=1.8)
+    # The body, in pieces between them.
+    for i, thing, size in ((-4, "boulder", 1.7), (-3, "rubble", 1.4),
+                           (-2, "boulder", 1.9)):
+        c.put(thing, x + i * side, y + c.rng.randint(-1, 1), size=size)
+    strewn(c, at, ("rubble", "small-boulder"), c.rng.randint(5, 10), 3)
+    for spot in c.rng.sample(ring(c, at, 5, 8), c.rng.randint(0, 3)):
+        c.put("pillar", *spot)
+
+
+def stone_people(c: Country, at: Square, tag: str) -> None:
+    """Statues that nobody carved: running, or with a hand up."""
+    if c.rng.random() < 0.5:
+        pave(c, {s for s in c.blob(at, 4) if c.rng.random() < 0.6})
+    for _ in range(c.rng.randint(6, 11)):
+        near = (at[0] + round(c.rng.gauss(0, 3)),
+                at[1] + round(c.rng.gauss(0, 2.4)))
+        c.put("statue", *near, jitter=0.15, size=c.rng.uniform(0.9, 1.2),
+              holds=_pack(c, ("gold", "2d6"), ("dagger", ""), ("torch", ""))
+              if c.rng.random() < 0.3 else ())
+    strewn(c, at, ("rubble", "small-boulder", "bones"), 6, 3)
+    if c.rng.random() < 0.6:
+        prints(c, at)
+
+
+def witches(c: Country, at: Square, tag: str) -> None:
+    bare_earth(c, at, 3.2)
+    lights = c.rng.choice((3, 5, 6, 7))
+    for spot in ring(c, at, 2.6, lights):
+        c.put(c.rng.choice(("candelabrum", "candelabrum", "skull")), *spot)
+    for spot in ring(c, at, 4.4, c.rng.randint(5, 9)):
+        c.put(c.rng.choice(("dead-tree", "rune-stone", "monolith")), *spot,
+              size=1.4, jitter=0.2)
+    _some(c, at, 3.6, ("cauldron", 0.8, {}), ("jar", 0.5, {}),
+          ("cage", 0.4, {}), ("mushroom", 0.8, {}), ("mushroom", 0.8, {}))
+
+
+def hedge_maze(c: Country, at: Square, tag: str) -> None:
+    """One way in, from the south, and one way to the middle."""
+    wide = tall = 4         # cells to each side of the middle, by twos
+    x0, y0 = at[0] - wide, at[1] - tall
+    n = wide + 1            # cells in a row, two squares apart
+    cells = {(i, j) for i in range(n) for j in range(n)}
+    middle = (n // 2, n // 2)
+    shut = {(x, y) for x in range(-1, 2 * n) for y in range(-1, 2 * n)}
+    todo, seen = [middle], {middle}
+    shut.discard((2 * middle[0], 2 * middle[1]))
+    far, deepest = middle, 0
+    while todo:
+        i, j = todo[-1]
+        near = [(i + a, j + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                if (i + a, j + b) in cells - seen]
+        # The middle has one door.
+        if not near or ((i, j) == middle and len(seen) > 1):
+            todo.pop()
+            continue
+        nxt = c.rng.choice(near)
+        shut -= {(i + nxt[0], j + nxt[1]), (2 * nxt[0], 2 * nxt[1])}
+        seen.add(nxt)
+        todo.append(nxt)
+        if nxt[1] == n - 1 and len(todo) > deepest:
+            far, deepest = nxt, len(todo)
+    shut.discard((2 * far[0], 2 * n - 1))
+    hedge = {(x0 + i, y0 + j) for i, j in shut}
+    inside = {(x0 + i, y0 + j) for i in range(-2, 2 * n + 1)
+              for j in range(-2, 2 * n + 1)}
+    own = {s for s in inside if c.inside(s)}
+    c.drain((own & (c.water | c.way)) - {at})
+    c.surface.decor = [d for d in c.surface.decor if (d.x, d.y) not in own]
+    for spot in own - {at}:
+        c.surface.tile_at(*spot).feature = None
+    c.ground("gravel", own - hedge)
+    c.taken |= own
+    for spot in hedge:
+        if c.inside(spot):
+            c.surface.tile_at(*spot).blocked = True
+    c.surface.decor += _hedges(hedge & own)
+    dead_ends = [s for s in sorted(own - hedge - {at}) if sum(
+        (s[0] + a, s[1] + b) in hedge
+        for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))) == 3]
+    for spot in c.rng.sample(dead_ends, min(2, len(dead_ends))):
+        c.surface.decor.append(Decor("urn", *spot, holds=_pack(
+            c, ("gold", "3d6"), ("gem_topaz", ""), ("potion_healing", ""),
+            ("scroll_teleportation", ""))))
+
+
+def _hedges(squares: set[Square]) -> list[Decor]:
+    """Hedges along rows and columns, of eight squares at most."""
+    out: list[Decor] = []
+    done: set[Square] = set()
+    for flat in (True, False):
+        a, b = (1, 0) if flat else (0, 1)
+        for x, y in sorted(squares):
+            if (x - a, y - b) in squares and (x - a, y - b) not in done:
+                continue
+            run = [(x, y)]
+            while (run[-1][0] + a, run[-1][1] + b) in squares and (
+                    len(run) < 8):
+                run.append((run[-1][0] + a, run[-1][1] + b))
+            if len(run) < 2 and (flat or run[0] in done):
+                continue
+            if run[0] in done and run[-1] in done and len(run) == 2:
+                continue
+            middle, half = (len(run) - 1) // 2, (len(run) - 1) % 2 / 2
+            i, j = run[middle]
+            out.append(Decor(
+                "hedge", i, j, facing="" if flat else "east", long=len(run),
+                dx=half * a, dy=half * b))
+            if flat:
+                done |= set(run)
+    return out
+
+
+def _figure(site_id: str, rng: random.Random, tag: str, *, biome: Biome,
+            tier: SiteTier, road: bool, water: str, theme: str) -> Site:
+    """A hillside with a horse, a giant or a sun cut into its turf."""
+    land = begin(site_id, rng, biome, tier, road, water, theme)
+    kind = {Biome.SANDLANDS: "gravel", Biome.ICELANDS: "gravel",
+            Biome.DRYLANDS: "sand"}.get(biome, "snow")
+    heart = None
+    for name in rng.sample(sorted(CUT), len(CUT)):
+        if heart := draw(land, CUT[name], kind):
+            break
+    if heart is None:
+        heart = land.room_for(2)
+        own = land.blob(heart, 1.6) | {heart}
+        land.surface.patches.append(GroundPatch(kind, own, soft=True))
+        land.taken |= own
+    else:       # the tag draws it
+        land.surface.decor = [d for d in land.surface.decor
+                              if (d.x, d.y) != heart]
+    land.surface.tile_at(*heart).feature = tag
+    cut = land.surface.patches[-1]
+    lie_of_the_land(land, set(), water)
+    for patch in land.surface.patches:
+        if patch is not cut:
+            patch.squares -= cut.squares
+    return finish(land, site_id, "landmark", heart)
+
+
+# ── nature ───────────────────────────────────────────────────
+
+def hot_spring(c: Country, at: Square, tag: str) -> None:
+    c.taken |= {(at[0] + i, at[1] + j) for i in (-1, 0, 1)
+                for j in (-1, 0, 1)}
+    c.ground("grass" if c.biome is Biome.ICELANDS else "gravel",
+             c.blob(at, 4))
+    for spot in ring(c, at, 2.4, 14):
+        if c.rng.random() < 0.65:
+            c.put("small-boulder", *spot, jitter=0.2,
+                  size=c.rng.uniform(0.9, 1.4))
+    for spot in c.rng.sample(ring(c, at, 4, 8), c.rng.randint(1, 3)):
+        c.put("hot-spring", *spot, size=c.rng.uniform(1.0, 1.7))
+    strewn(c, at, ("fern", "flowers"), 5, 3)
+
+
+def great_tree(c: Country, at: Square, tag: str) -> None:
+    """Nothing else grows in its shade but mushrooms."""
+    c.ground("forest-floor", c.blob(at, 4.4))
+    c.taken |= {(at[0] + i, at[1] + j) for i in (-1, 0, 1)
+                for j in (-1, 0, 1)}
+    strewn(c, at, ("mushroom", "fern", "flowers"), c.rng.randint(6, 12), 3)
+    kept = c.rng.choice(("offerings", "bench", "graves", "none"))
+    if kept == "offerings":
+        _some(c, at, 2.8, *((thing, 0.8, {}) for thing in (
+            "candelabrum", "urn", "candelabrum", "idol")))
+    elif kept == "bench":
+        _some(c, at, 2.8, ("bench", 1, {"facing": "south"}),
+              ("table", 0.6, {}))
+    elif kept == "graves":
+        _some(c, at, 3, *[("gravestone", 0.7, {})] * 4)
+
+
+def crater(c: Country, at: Square, tag: str) -> None:
+    """Burnt earth, a rim of stones, and what was near thrown outwards."""
+    x, y = at
+    reach = c.rng.uniform(3.2, 4.4)
+    c.ground("dirt", c.blob(at, reach + 1.4))
+    c.ground("ash", c.blob(at, reach - 0.8))
+    for spot in ring(c, at, reach, 26):
+        if c.rng.random() < 0.6:
+            c.put(c.rng.choice(("small-boulder", "small-boulder", "boulder",
+                                "rubble")), *spot, jitter=0.25)
+    thrown = "fallen-tree" if c.biome in (
+        Biome.FOREST, Biome.GREENLANDS, Biome.HILLS) else "rubble"
+    for spot in c.rng.sample(ring(c, at, reach + 2, 12), 5):
+        c.put(thrown, *spot, size=1.6, facing="south", turn=math.degrees(
+            math.atan2(spot[1] - y, spot[0] - x)))
+    strewn(c, at, ("crystal", "rubble"), c.rng.randint(1, 4), 1.4)
+
+
+def skeleton(c: Country, at: Square, tag: str) -> None:
+    """A skull, a spine and ribs, longer than a house."""
+    x, y = at
+    side = c.rng.choice((-1, 1))
+    if x + 9 * side not in range(1, c.w - 1):
+        side = -side
+    lean = c.rng.choice((-1, 0, 1))
+    for n, size in enumerate((2.6, 3.2, 3.2, 2.6, 1.8)):
+        c.put("ribs", x + (2 + 2 * n) * side, y + round(lean * n / 2),
+              size=size)
+    strewn(c, at, ("bones", "small-boulder"), c.rng.randint(3, 7), 2.6)
+    if c.rng.random() < 0.5:    # somebody sleeps under the ribs
+        _some(c, at, 3, ("cold-campfire", 0.9, {}), ("sack", 0.8, {
+            "holds": _pack(c, ("gold", "3d6"), ("rations", ""))}))
+
+
+def oasis(c: Country, at: Square, tag: str) -> None:
+    x, y = at
+    c.ground("grass", c.blob((x, y - 2), 6.5))
+    pool = c.blob((x + c.rng.randint(-1, 1), y - 3), c.rng.uniform(2, 2.8))
+    c.flood({s for s in pool if s[1] < y - 1})
+    if not c.water:
+        c.flood({(x, y - 3), (x + 1, y - 3)})
+    c.grow(set(c.shore()), 0.45, trees=0.85)
+    c.grow([s for s in ring(c, at, 5, 14) if c.inside(s)], 0.4, trees=0.9)
+    if not any(t.feature == "tree" for t in c.surface.iter_tiles()):
+        c.grow([s for s in ring(c, at, 3, 9) if c.inside(s)], 1.0, trees=1.0)
+    c.reeds(0.3)
+    _some(c, at, 2.2, ("tent", 0.7, {"size": 2.0, "facing": "south"}),
+          ("rug", 0.5, {}), ("amphora", 0.7, {}), ("sack-pile", 0.5, {}))
+
+
+def tar_pits(c: Country, at: Square, tag: str) -> None:
+    c.ground("mud", c.blob(at, 5))
+    c.taken |= {(at[0] + i, at[1] + j) for i in (-1, 0, 1)
+                for j in (-1, 0, 1)}
+    for spot in c.rng.sample(ring(c, at, 4, 9), c.rng.randint(2, 4)):
+        c.put("tar-pool", *spot, size=c.rng.uniform(1.2, 2.0),
+              turn=c.rng.uniform(0, 90))
+    strewn(c, at, ("bones", "skull", "bones", "dead-tree"),
+           c.rng.randint(4, 8), 3)
+    if c.rng.random() < 0.4:
+        c.put("ribs", at[0] + c.rng.choice((-3, 3)), at[1] - 2, size=1.8)
+
+
+def frozen_pool(c: Country, at: Square, tag: str) -> None:
+    c.taken |= {(at[0] + i, at[1] + j) for i in (-1, 0, 1)
+                for j in (-1, 0, 1)}
+    c.ground("gravel", c.blob(at, 3.6))
+    strewn(c, at, ("small-boulder", "reeds", "small-boulder"), 7, 2.8)
+    _some(c, at, 2.8, ("stool", 0.7, {}), ("basket", 0.5, {
+        "holds": (("fish", ""),)}), ("fishing-net", 0.5, {}),
+          ("crystal", 0.6, {"size": 1.3}), ("crystal", 0.5, {}))
+
+
+def webs(c: Country, at: Square, tag: str) -> None:
+    """Trees with webs between them, and bundles in the webs."""
+    c.ground("forest-floor", c.blob(at, 5))
+    for spot in ring(c, at, 4, 16, gap=0.15):
+        if c.rng.random() < 0.6:
+            c.grow({spot} if c.inside(spot) else (), 1.0, trees=0.8)
+    for _ in range(c.rng.randint(6, 10)):
+        near = (at[0] + round(c.rng.gauss(0, 2.4)),
+                at[1] + round(c.rng.gauss(0, 2)))
+        c.put("cobweb", *near, size=c.rng.uniform(1.2, 1.9),
+              facing=_facing(c))
+    for spot in c.rng.sample(ring(c, at, 2.4, 8), c.rng.randint(1, 3)):
+        c.put("cocoon", *spot, turn=c.rng.uniform(-50, 50))
+    strewn(c, at, ("bones", "skull"), 3, 2)
+
+
+# ── on the river ─────────────────────────────────────────────
+
+def _bed(c: Country, at: Square) -> tuple[int, int]:
+    """The first and the last wet square of a column, about one."""
+    x, top = at
+    bottom = top
+    while (x, top - 1) in c.water:
+        top -= 1
+    while (x, bottom + 1) in c.water:
+        bottom += 1
+    return top, bottom
+
+
+def _nearest_water(c: Country, at: Square) -> Square:
+    return min(sorted(c.water), key=lambda s: math.dist(s, at))
+
+
+def watermill(c: Country, at: Square, tag: str) -> None:
+    x, y = at
+    c.taken |= {(x + i, y + j) for i in (-1, 0, 1) for j in (-1, 0, 1)}
+    bare_earth(c, at, 3, "dirt")
+    _some(c, at, 3, ("sack-pile", 0.9, {}), ("millstone", 0.7, {}),
+          ("cart", 0.6, {"facing": "east", "size": 1.5}),
+          ("woodpile", 0.5, {"long": 2}), ("goat", 0.4, {}))
+    _field(c, at, c.rng.choice(("wheat", "vegetables")))
+
+
+def beavers(c: Country, at: Square, tag: str) -> None:
+    """A dam of trunks, a pond behind it, and gnawed stumps."""
+    x, y = at
+    near = _nearest_water(c, at)
+    top, bottom = _bed(c, near)
+    middle = (near[0] + 4 * c.rng.choice((-1, 1)), (top + bottom) // 2)
+    c.flood(c.blob(middle, 3.4) - {(x, y)})
+    for wet in range(top, bottom + 1):
+        c.surface.decor.append(Decor(
+            "logs", near[0], wet, facing="east", size=1.4,
+            turn=c.rng.uniform(-20, 20)))
+    for spot in sorted(c.blob(at, 4)):
+        if c.rng.random() < 0.16:
+            c.put(c.rng.choice(("stump", "stump", "fallen-tree")), *spot,
+                  jitter=0.2, facing=_facing(c))
+    c.reeds(0.3)
+
+
+def ferry(c: Country, at: Square, tag: str) -> None:
+    """A rope over the water, a raft on it, and a bell to call with."""
+    x, y = at
+    bare_earth(c, at, 2, "dirt")
+    near = _nearest_water(c, at)
+    bed = _bed(c, near)
+    middle = (bed[0] + bed[1]) // 2
+    c.surface.decor.append(Decor(
+        "jetty", near[0], bed[1] if y > bed[1] else bed[0],
+        facing="south" if y > bed[1] else "north", deep=2))
+    if (near[0] + 1, middle) in c.water:
+        c.surface.decor.append(Decor("raft", near[0] + 1, middle, size=1.8))
+    if (near[0] - 2, middle) in c.water and c.rng.random() < 0.6:
+        c.surface.decor.append(Decor("boat", near[0] - 2, middle, size=1.7))
+    _some(c, at, 2.2, ("bench", 0.7, {"facing": "south"}),
+          ("rope", 0.6, {}), ("crate", 0.6, {}), ("sign", 0.7, {}),
+          ("fishing-net", 0.5, {}))
+
+
+def waterfall(c: Country, at: Square, tag: str) -> None:
+    """The river drops between rocks, and there is a cleft beside it."""
+    x, y = at
+    near = _nearest_water(c, at)
+    bed = _bed(c, near)
+    tall = min(8, bed[1] - bed[0] + 1)
+    c.surface.decor.append(Decor(
+        "cascade", near[0], (2 * bed[0] + tall - 1) // 2, facing="east",
+        long=tall, dy=0.0 if tall % 2 else 0.5))
+    for i in range(-3, 4):
+        for j in (bed[0] - 1, bed[1] + 1, bed[0] - 2, bed[1] + 2):
+            if c.rng.random() < 0.6 - 0.12 * abs(i):
+                c.put("boulder", near[0] + i, j, jitter=0.2,
+                      size=c.rng.uniform(1.1, 1.8), facing=_facing(c))
+    for spot in ring(c, at, 1.5, 8, gap=0.4):
+        c.put("boulder", *spot, size=1.2, facing=_facing(c))
+    strewn(c, at, ("fern", "small-boulder", "fern"), 7, 3)
+
+
+LANDMARKS: dict[Minor, Landmark] = {
+    Minor.WATCHPOST: Landmark(
+        "watchtower", watchpost, 5, folk=("town_guard",), most=2),
+    Minor.WINDMILL: Landmark(
+        "windmill", windmill, theme="settlement", folk=("farmhand",
+                                                        "villager")),
+    Minor.VINEYARD: Landmark(
+        "vat", fill=vines, theme="settlement", folk=("farmhand",), most=2),
+    Minor.APIARY: Landmark("beehive", apiary, folk=("villager", "hermit")),
+    Minor.SHEEPFOLD: Landmark("manger", fill=flock, folk=("farmhand",)),
+    Minor.WOODCUTTERS: Landmark(
+        "woodpile", felled_wood, folk=("farmhand",), most=3),
+    Minor.CHARCOAL_KILN: Landmark(
+        "charcoal_kiln", charcoal, folk=("villager",)),
+    Minor.QUARRY: Landmark("ore", quarry, 5, folk=("farmhand",), most=2,
+                           chance=0.35),
+    Minor.GALLOWS: Landmark(
+        "gallows", hanging_place, 3, beside="road",
+        foes=("ill_omen_bird", "zombie"), chance=0.3),
+    Minor.BROKEN_WAGON: Landmark(
+        "wagon", wagon, 3, beside="road", foes=("bandit", "wolf", "goblin"),
+        chance=0.35, most=2),
+    Minor.OUTLAW_CAMP: Landmark(
+        "campfire", outlaws, 5, foes=("bandit", "bandit", "goblin", "orc"),
+        chance=0.9, most=4),
+    Minor.BARROW: Landmark(
+        "barrow", barrow, 5, theme="crypt", foes=("skeleton", "zombie"),
+        most=2),
+    Minor.BATTLEFIELD: Landmark(
+        "standard", battlefield, 5, foes=("skeleton", "zombie", "ghoul"),
+        most=3),
+    Minor.FALLEN_COLOSSUS: Landmark(
+        "stone_head", colossus, 5, folk=("pilgrim",), chance=0.3),
+    Minor.LABYRINTH: Landmark("maze_heart", hedge_maze, 6),
+    Minor.HILL_FIGURE: Landmark("turf_eye", folk=("pilgrim",), chance=0.3),
+    Minor.STONE_GARDEN: Landmark(
+        "stone_one", stone_people, 5, foes=("cockatrice",), chance=0.3),
+    Minor.WITCH_CIRCLE: Landmark(
+        "witch_circle", witches, 5, theme="sacred", foes=("witch",),
+        chance=0.35),
+    Minor.HOT_SPRING: Landmark("hot_spring", hot_spring,
+                               folk=("campsite_traveller",), chance=0.3),
+    Minor.GREAT_TREE: Landmark("great_tree", great_tree,
+                               folk=("hermit", "pilgrim"), chance=0.3),
+    Minor.FALLEN_STAR: Landmark("fallen_star", crater, 5,
+                                foes=("gray_ooze",), chance=0.25),
+    Minor.GIANT_BONES: Landmark("giant_skull", skeleton),
+    Minor.OASIS: Landmark("campfire", oasis, 6,
+                          folk=("campsite_traveller",), chance=0.6),
+    Minor.TAR_PIT: Landmark("tar_pool", tar_pits),
+    Minor.FROZEN_POOL: Landmark("ice_hole", frozen_pool,
+                                folk=("hermit",), chance=0.3),
+    Minor.WEB_THICKET: Landmark("cocoon", webs, 5,
+                                foes=("giant_tarantula",), chance=0.4),
+    Minor.WATERMILL: Landmark(
+        "watermill", watermill, 2, beside="water", theme="settlement",
+        folk=("villager", "farmhand")),
+    Minor.BEAVER_DAM: Landmark("beaver_lodge", beavers, 3, beside="water"),
+    Minor.FERRY: Landmark("ferry_bell", ferry, 2, beside="water",
+                          folk=("campsite_traveller",), chance=0.6),
+    Minor.WATERFALL: Landmark("cleft", waterfall, 2, beside="water"),
+}

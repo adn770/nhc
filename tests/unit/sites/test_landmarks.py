@@ -1,0 +1,164 @@
+"""The places of the flowers that are more than a stone or a well."""
+
+from __future__ import annotations
+
+import random
+
+import pytest
+
+from nhc.dungeon.model import Terrain
+from nhc.dungeon.settle import settle
+from nhc.entities.registry import EntityRegistry
+from nhc.hexcrawl.model import Biome, MinorFeatureType as Minor
+from nhc.rendering.things import FEATURE_THINGS, THINGS
+from nhc.sites.landmarks import (
+    LANDMARKS, assemble_landmark, landmark_folk,
+)
+
+LANDS = [b for b in Biome if b is not Biome.WATER]
+every_kind = pytest.mark.parametrize(
+    "feature", list(LANDMARKS), ids=[k.value for k in LANDMARKS])
+
+
+def _site(feature, seed=1, biome=Biome.HILLS, **how):
+    return assemble_landmark(
+        f"l{seed}", random.Random(seed), feature=feature, biome=biome, **how)
+
+
+def _reached(level) -> set:
+    start = (level.width // 2, level.height - 2)
+    assert level.tile_at(*start).walkable
+    seen, todo = {start}, [start]
+    while todo:
+        x, y = todo.pop()
+        for at in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            tile = level.tile_at(*at)
+            if at not in seen and tile is not None and tile.walkable:
+                seen.add(at)
+                todo.append(at)
+    return seen
+
+
+@every_kind
+@pytest.mark.parametrize("water", ["", "river", "lake"])
+def test_one_can_get_to_the_heart_of_it(feature, water):
+    for seed, biome in enumerate(LANDS):
+        site = _site(feature, seed, biome, water=water, road=seed % 2 == 0)
+        level = site.surface
+        assert level.tile_at(*site.heart).feature == LANDMARKS[feature].tag
+        assert level.tile_at(*site.heart).terrain is not Terrain.WATER
+        settle(level)
+        reached = _reached(level)
+        near = {(site.heart[0] + i, site.heart[1] + j)
+                for i in (-1, 0, 1) for j in (-1, 0, 1)}
+        assert near & reached, (seed, water)
+        for d in level.decor:
+            assert d.thing in THINGS and level.in_bounds(d.x, d.y)
+
+
+@every_kind
+def test_no_two_are_alike(feature):
+    looks = {tuple((d.thing, d.x, d.y) for d in _site(feature, n).surface.decor)
+             for n in range(8)}
+    assert len(looks) == 8
+
+
+@every_kind
+def test_there_is_something_to_do_at_the_heart(feature):
+    thing, _ = FEATURE_THINGS[LANDMARKS[feature].tag]
+    assert THINGS[thing].use
+
+
+@every_kind
+def test_whoever_is_there_stands_on_free_ground(feature):
+    EntityRegistry.discover_all()
+    mark = LANDMARKS[feature]
+    for kind in mark.folk + mark.foes:
+        assert EntityRegistry.get_creature(kind)
+    met = 0
+    for seed in range(25):
+        site = _site(feature, seed)
+        settle(site.surface)
+        there = landmark_folk(site, random.Random(seed), feature)
+        met += bool(there)
+        entry = (site.surface.width // 2, site.surface.height - 2)
+        assert len({at for _, at in there}) == len(there)
+        for kind, (x, y) in there:
+            assert kind in mark.folk + mark.foes
+            tile = site.surface.tile_at(x, y)
+            assert tile.walkable and tile.terrain is not Terrain.WATER
+            assert max(abs(x - entry[0]), abs(y - entry[1])) > 3
+    if mark.folk or mark.foes:
+        assert met
+    else:
+        assert not met
+
+
+def test_there_are_places_with_friends_and_places_with_foes():
+    assert sum(bool(m.folk) for m in LANDMARKS.values()) >= 8
+    assert sum(bool(m.foes) for m in LANDMARKS.values()) >= 8
+
+
+@pytest.mark.parametrize("feature", [
+    Minor.WATERMILL, Minor.BEAVER_DAM, Minor.FERRY, Minor.WATERFALL])
+def test_what_needs_a_river_stands_by_one(feature):
+    for seed in range(12):
+        site = _site(feature, seed, Biome.GREENLANDS)
+        wet = [(x, y) for x, y, t in site.surface.iter_world()
+               if t.terrain is Terrain.WATER]
+        assert min(max(abs(x - site.heart[0]), abs(y - site.heart[1]))
+                   for x, y in wet) <= 4, seed
+
+
+def test_a_maze_keeps_one_walking():
+    """Its hedges stop one, and the heart is not straight ahead."""
+    for seed in range(12):
+        site = _site(Minor.LABYRINTH, seed, Biome.GREENLANDS)
+        level, (hx, hy) = site.surface, site.heart
+        hedge = {(x, y) for x, y, t in level.iter_world() if t.blocked}
+        assert len(hedge) > 60
+        # Steps from the heart to open country.
+        far, edge, seen = 0, {(hx, hy)}, {(hx, hy)}
+        while edge and not any(
+                max(abs(x - hx), abs(y - hy)) > 9 for x, y in edge):
+            edge = {at for x, y in edge
+                    for at in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))
+                    if at not in seen and level.in_bounds(*at)
+                    and level.tile_at(*at).walkable}
+            seen |= edge
+            far += 1
+        assert edge and far >= 14, (seed, far)
+
+
+def test_an_oasis_has_water_and_palms():
+    from nhc.sites._ground import lay_biome_ground
+    for seed in range(8):
+        level = _site(Minor.OASIS, seed, Biome.SANDLANDS).surface
+        lay_biome_ground(level, Biome.SANDLANDS)
+        assert any(t.terrain is Terrain.WATER for t in level.iter_tiles())
+        assert any(t.feature == "tree" for t in level.iter_tiles())
+
+
+def test_a_figure_is_cut_into_the_turf():
+    for seed in range(8):
+        level = _site(Minor.HILL_FIGURE, seed).surface
+        assert any(p.shape is not None for p in level.patches), seed
+
+
+def test_a_waterfall_is_no_wider_than_its_river():
+    """A pond in the same column is no part of it."""
+    from nhc.dungeon.placing import covered
+    for seed in range(30):
+        level = _site(Minor.WATERFALL, seed, Biome.FOREST).surface
+        falls = [d for d in level.decor if d.thing == "cascade"]
+        assert len(falls) == 1
+        for at in covered(falls[0]):
+            assert level.tile_at(*at).terrain is Terrain.WATER, seed
+
+
+def test_no_other_ground_lies_over_a_figure():
+    for seed in range(12):
+        patches = _site(Minor.HILL_FIGURE, seed).surface.patches
+        n = next(i for i, p in enumerate(patches) if p.shape is not None)
+        for later in patches[n + 1:]:
+            assert not later.squares & patches[n].squares, seed

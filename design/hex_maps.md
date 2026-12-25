@@ -35,6 +35,11 @@ hexes with a letter.
 - **Marks** (`marks.rs`, `MARKS`) are the places: small paths in the
   letters of SVG, each part with a tone.
 
+- **Bridges** stand wherever a road crosses a river.
+- **Fields** lie about the places in `TILLERS` (villages, farms,
+  mills), in the lands where something grows, off the ways.
+- A mark looks to the left or to the right, by the seed of its hex.
+
 The flower is drawn by the same code, with more and smaller signs.
 
 ## Adding a biome or a feature

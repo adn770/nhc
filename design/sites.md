@@ -41,6 +41,7 @@ nhc/sites/
   farm.py           # assemble_farm (sub-hex TINY + macro SMALL)
   graveyard.py      # assemble_graveyard + pick_undead_population
   keep.py           # assemble_keep (macro)
+  landmarks.py      # LANDMARKS, assemble_landmark: thirty more small places
   mage_residence.py # assemble_mage_residence (macro)
   mansion.py        # assemble_mansion (macro)
   orchard.py        # assemble_orchard (sub-hex)
@@ -52,6 +53,24 @@ nhc/sites/
   wayside.py        # assemble_wayside (well / signpost)
 ```
 
+## Landmarks
+
+Mills, barrows, springs, camps of outlaws: thirty kinds of small place
+share one kind of site, `landmark`. Each is a row of `LANDMARKS` in
+`landmarks.py`: the scene about its heart (or what fills its fenced
+plot), the tag of the heart, whether it stands by a road or by water,
+and who may be there, friends or foes. What one does at the heart is in
+`nhc/core/actions/_outdoors.py`.
+
+`nhc/hexcrawl/_flowers.py` says where they are: `_MINOR_POOLS` by the
+land of each sub-hex, `_RIVERSIDE` on rivers and `_ROADSIDE` on roads.
+A flower does not repeat a kind oftener than its pool names it.
+
+To add one: a member of `MinorFeatureType`, a row in `LANDMARKS`, its
+place in a pool, its mark (`design/hex_maps.md`), and its texts
+(`hex.minor.<id>`, `leave_site.exit_<id>`). The tests fail until all of
+them are there.
+
 ## Tiers
 
 `SiteTier` is the canonical scale for a site's footprint. Five
@@ -60,7 +79,7 @@ values, each with a default dim in `SITE_TIER_DIMS`:
 | tier   | dims    | typical kinds                                                |
 |--------|---------|--------------------------------------------------------------|
 | TINY   |  15×10  | wayside, clearing, sub-hex farm, cottage, ruin, tower, mage_residence |
-| SMALL  |  30×22  | sacred (shrine / cairn / crystals), den, graveyard, campsite, orchard, macro farm, temple |
+| SMALL  |  30×22  | sacred (shrine / cairn / crystals), den, graveyard, campsite, orchard, landmark, macro farm, temple |
 | MEDIUM |  48×44  | mansion, keep, town/hamlet                                   |
 | LARGE  |  72×58  | town/village                                                 |
 | HUGE   | 104×86  | town/city (and the middle "town" size_class)                 |

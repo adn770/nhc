@@ -8,7 +8,7 @@ four possible outcomes:
   a surface site (towns, keeps, mansions, towers, farms, cottages,
   ruins, temples, mage_residences, plus the sub-hex families
   wayside / clearing / sacred / den / graveyard / campsite /
-  orchard). The caller routes through ``Game.enter_site``.
+  orchard / landmark). The caller routes through ``Game.enter_site``.
 - ``("dungeon", template)`` — cave / hole. No surface site; the
   caller routes straight into the cellular dungeon system via
   ``Game.enter_dungeon``. Cave clusters share Floor 2 the same
@@ -27,6 +27,7 @@ from nhc.hexcrawl.model import (
     SubHexCell,
 )
 from nhc.sites._types import SiteTier
+from nhc.sites.landmarks import LANDMARKS
 
 
 # Cave / hole features dispatch to the dungeon system directly --
@@ -108,6 +109,8 @@ _MINOR_KIND: dict[MinorFeatureType, str] = {
     MinorFeatureType.LAIR: "den",
     MinorFeatureType.NEST: "den",
     MinorFeatureType.BURROW: "den",
+    # All the rest have a row of their own there
+    **dict.fromkeys(LANDMARKS, "landmark"),
 }
 
 _MINOR_TIER: dict[MinorFeatureType, SiteTier] = {
@@ -127,6 +130,7 @@ _MINOR_TIER: dict[MinorFeatureType, SiteTier] = {
     MinorFeatureType.LAIR: SiteTier.SMALL,
     MinorFeatureType.NEST: SiteTier.SMALL,
     MinorFeatureType.BURROW: SiteTier.SMALL,
+    **dict.fromkeys(LANDMARKS, SiteTier.SMALL),
 }
 
 

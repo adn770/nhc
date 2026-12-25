@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import pytest
 
+from nhc.hexcrawl.model import MinorFeatureType
 from nhc.i18n import init, t
 
 
@@ -54,22 +55,8 @@ _FEATURE_KEYS = [
 
 
 _MINOR_KEYS = [
-    "hex.minor.farm",
-    "hex.minor.well",
-    "hex.minor.shrine",
-    "hex.minor.signpost",
-    "hex.minor.campsite",
-    "hex.minor.orchard",
-    "hex.minor.cairn",
-    "hex.minor.animal_den",
-    "hex.minor.hollow_log",
-    "hex.minor.mushroom_ring",
-    "hex.minor.herb_patch",
-    "hex.minor.bone_pile",
-    "hex.minor.standing_stone",
-    "hex.minor.lair",
-    "hex.minor.nest",
-    "hex.minor.burrow",
+    f"hex.minor.{m.value}" for m in MinorFeatureType
+    if m is not MinorFeatureType.NONE
 ]
 
 

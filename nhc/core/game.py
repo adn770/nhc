@@ -984,7 +984,7 @@ class Game:
 
         Recognised kinds: sub-hex families (``wayside``,
         ``clearing``, ``sacred``, ``den``, ``graveyard``,
-        ``campsite``, ``orchard``) and macro kinds (``farm``,
+        ``campsite``, ``orchard``, ``landmark``) and macro kinds (``farm``,
         ``tower``, ``mansion``, ``keep``, ``town``, ``temple``,
         ``cottage``, ``ruin``). Unknown kinds return ``False`` so
         the caller can emit "nothing to enter".
@@ -1124,6 +1124,34 @@ class Game:
                 feature_tags=("tomb_entrance",),
                 build_population=_populate,
                 faction="undead",
+                tier=tier,
+            )
+
+        if kind == "landmark":
+            from nhc.sites.landmarks import (
+                LANDMARKS, assemble_landmark, landmark_folk,
+            )
+
+            if feature not in LANDMARKS:
+                return False
+
+            def _populate(rng, site, feature_xy):
+                from nhc.sites._types import SubHexPopulation
+
+                return SubHexPopulation(creatures=landmark_folk(
+                    site, rng, feature))
+
+            return await self._enter_sub_hex_assembled(
+                macro, sub,
+                kind="landmark",
+                seed_template=f"bespoke:{feature.value}",
+                site_id_suffix=feature.value,
+                assemble=lambda site_id, rng: assemble_landmark(
+                    site_id, rng, feature=feature, tier=tier,
+                    **country,
+                ),
+                feature_tags=(LANDMARKS[feature].tag,),
+                build_population=_populate,
                 tier=tier,
             )
 

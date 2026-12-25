@@ -111,3 +111,18 @@ def smallest_leaf_door(
     if adjacent:
         return sorted(adjacent)[0]
     return sorted(door_candidates)[0]
+
+
+def squares_about(
+    surface: Level, at: tuple[int, int], reach: int,
+) -> list[tuple[int, int]]:
+    """Free ground round a square, not too near to where one comes in."""
+    solid = {(d.x, d.y) for d in surface.decor}
+    way_in = (surface.width // 2, surface.height - 2)
+    return [
+        (x, y) for x in range(at[0] - reach, at[0] + reach + 1)
+        for y in range(at[1] - reach, at[1] + reach + 1)
+        if (tile := surface.tile_at(x, y)) is not None and tile.walkable
+        and tile.terrain is not Terrain.WATER
+        and (x, y) not in solid and (x, y) != at
+        and max(abs(x - way_in[0]), abs(y - way_in[1])) > 4]

@@ -151,16 +151,18 @@ class Country:
                        for i in range(-reach, reach + 1)
                        for j in range(-reach, reach + 1))
 
-    def room_for(self, reach: int, by_road: bool = False) -> Square:
+    def room_for(self, reach: int,
+                 beside: set[Square] | None = None) -> Square:
         """The middle of ``reach`` free squares each way; of fewer if
-        there is no such place, and made if there is none at all."""
+        there is no such place, and made if there is none at all. With
+        some of the squares ``beside`` them, if there are any."""
         for near in range(reach, 0, -1):
             free = [(x, y) for x in range(near + 1, self.w - near - 1)
                     for y in range(near + 1, self.h - near - 1)
                     if self.is_free(x, y, near)]
-            if by_road and self.way:
+            if beside:
                 free = [(x, y) for x, y in free if any(
-                    (x + i, y + j) in self.way
+                    (x + i, y + j) in beside
                     for i, j in ((0, near + 1), (0, -near - 1),
                                  (near + 1, 0), (-near - 1, 0)))]
             if free:

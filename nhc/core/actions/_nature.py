@@ -18,6 +18,7 @@ from nhc.core.actions import _devices as devices
 from nhc.core.actions import _fittings as fittings
 from nhc.core.actions import _wonders as wonders
 from nhc.core.actions import _household as household
+from nhc.core.actions import _outdoors as outdoors
 from nhc.core.actions._furniture import FINDS, rummage
 from nhc.core.actions._spot import (
     DIRECTIONS, Outcome, Spot, bearing, found, point_out,
@@ -28,6 +29,7 @@ from nhc.core.events import (
 from nhc.dungeon.model import Level, Terrain
 from nhc.i18n import t
 from nhc.rendering.things import FEATURE_THINGS, THINGS
+from nhc.sites._placement import squares_about
 from nhc.utils.rng import d20, get_rng, roll_dice
 
 if TYPE_CHECKING:
@@ -57,15 +59,7 @@ def den_dwellers(surface: Level, rng: random.Random,
         return []
     kind = rng.choice(DENIZENS.get(
         surface.metadata.faction or "", DENIZENS[""]))
-    solid = {(d.x, d.y) for d in surface.decor}
-    way_in = (surface.width // 2, surface.height - 2)
-    spots = [
-        (x, y) for x in range(den[0] - 3, den[0] + 4)
-        for y in range(den[1] - 3, den[1] + 4)
-        if (tile := surface.tile_at(x, y)) is not None and tile.walkable
-        and tile.terrain is not Terrain.WATER
-        and (x, y) not in solid and (x, y) != den
-        and max(abs(x - way_in[0]), abs(y - way_in[1])) > 4]
+    spots = squares_about(surface, den, 3)
     count = min(len(spots), rng.choice((1, 1, 2)))
     return [(kind, at) for at in rng.sample(spots, count)]
 
@@ -178,6 +172,7 @@ WORKS: dict[str, Callable[[Spot], Outcome]] = {
     **fittings.WORKS,
     **wonders.WORKS,
     **devices.WORKS,
+    **outdoors.WORKS,
     "fire": cook_or_warm_up,
 }
 

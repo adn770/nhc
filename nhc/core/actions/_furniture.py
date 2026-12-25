@@ -51,6 +51,10 @@ FINDS: dict[str, list[tuple]] = {
     # What lies or grows outdoors (``_nature.py``).
     "berries": [("berries", 0.75)],
     "cairn": [("gold", 0.30, "2d6"), ("chalk", 0.10), ("rations", 0.10)],
+    "mill": [("bread", 0.5), ("sack", 0.2), ("gold", 0.2, "2d6")],
+    "kiln": [("torch", 0.4), ("tinderbox", 0.15), ("lamp_oil", 0.1)],
+    "lodge": [("club", 0.2), ("fish", 0.35), ("twine", 0.1),
+              ("gem_garnet", 0.03)],
     "gems": [("gem_amethyst", 0.12), ("gem_topaz", 0.06),
              ("gem_sapphire", 0.03)],
     "herbs": [("healing_herbs", 0.12), ("garlic", 0.06),

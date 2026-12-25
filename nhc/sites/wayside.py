@@ -40,5 +40,5 @@ def assemble_wayside(
     tag = _WAYSIDE_TAGS.get(feature, "landmark")
     return assemble_place(
         site_id, rng, kind="wayside", tag=tag, scene=_SCENES[tag],
-        room=2, theme="wayside", biome=biome, tier=tier, road=True,
+        room=2, theme="wayside", beside="road", biome=biome, tier=tier, road=True,
         water=water)

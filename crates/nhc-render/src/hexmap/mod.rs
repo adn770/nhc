@@ -149,6 +149,21 @@ fn dashes(line: &[Vec2], on: f32, off: f32) -> PathOps {
     path
 }
 
+/// Where land is tilled near these, and how many fields they have.
+const TILLERS: &[(&str, usize)] = &[
+    ("city", 3), ("village", 3), ("community", 2), ("farm", 2),
+    ("mansion", 2), ("cottage", 1), ("windmill", 2), ("watermill", 1),
+    ("orchard", 1), ("vineyard", 1),
+];
+const TILLED: &[&str] = &["greenlands", "hills", "drylands", "forest"];
+
+/// A field: where it lies, how it is turned and what grows on it.
+struct Field {
+    at: Vec2,
+    turn: f32,
+    crop: Color,
+}
+
 struct Map<'a> {
     sheet: &'a Sheet,
     /// How large the signs and the marks are.
@@ -378,8 +393,122 @@ impl<'a> Map<'a> {
                 &stroke(1.7 * wide),
             );
         }
+        for (at, along) in self.bridges(&rivers, &roads) {
+            self.bridge(p, at, along, wide);
+        }
         self.signs(p, &rivers, &roads);
-        self.places(p);
+        self.places(p, &rivers, &roads);
+    }
+
+    /// Where the roads go over the rivers, and which way.
+    fn bridges(&self, rivers: &[Line], roads: &[Line]) -> Vec<(Vec2, Vec2)> {
+        let mut out: Vec<(Vec2, Vec2)> = Vec::new();
+        for road in roads.iter().flat_map(|l| l.windows(2)) {
+            for river in rivers.iter().flat_map(|l| l.windows(2)) {
+                let (a, b) = (road[0], river[0]);
+                let (dx, dy) = (road[1].x - a.x, road[1].y - a.y);
+                let (ex, ey) = (river[1].x - b.x, river[1].y - b.y);
+                let (long, wide) = (dx.hypot(dy), ex.hypot(ey));
+                let turn = dx * ey - dy * ex;
+                // Side by side they do not cross.
+                if turn.abs() <= 0.2 * long * wide {
+                    continue;
+                }
+                let t = ((b.x - a.x) * ey - (b.y - a.y) * ex) / turn;
+                let u = ((b.x - a.x) * dy - (b.y - a.y) * dx) / turn;
+                if !(0.0..=1.0).contains(&t) || !(0.0..=1.0).contains(&u) {
+                    continue;
+                }
+                let at = mix(a, road[1], t);
+                if out.iter().all(|(p, _)| far(*p, at) > self.sheet.size * 0.4) {
+                    out.push((at, Vec2::new(dx / long, dy / long)));
+                }
+            }
+        }
+        out
+    }
+
+    fn bridge(&self, p: &mut dyn Painter, at: Vec2, along: Vec2, k: f32) {
+        let on = |a: f32, b: f32| {
+            Vec2::new(
+                at.x + (a * along.x - b * along.y) * k,
+                at.y + (a * along.y + b * along.x) * k,
+            )
+        };
+        let mut deck = traced(&[on(-6., -3.), on(6., -3.), on(6., 3.), on(-6., 3.)]);
+        deck.close();
+        p.fill_path(
+            &deck,
+            &Paint::solid(Color::rgb(0xc9, 0xa8, 0x78)),
+            FillRule::Winding,
+        );
+        let ink = Paint::solid(INK);
+        for x in [-3.0, 0.0, 3.0] {
+            p.stroke_path(&traced(&[on(x, -3.), on(x, 3.)]), &ink, &stroke(0.5 * k));
+        }
+        for y in [-3.2f32, 3.2] {
+            let out = y.signum() * 1.6;
+            let rail = [on(-7.5, y + out), on(-6., y), on(6., y), on(7.5, y + out)];
+            p.stroke_path(&traced(&rail), &ink, &stroke(1.2 * k));
+        }
+    }
+
+    /// The fields about a hex where people live, off the ways.
+    fn fields(&self, at: At, ways: &[Vec2]) -> Vec<Field> {
+        let Some((name, large)) = self.mark(at) else { return Vec::new() };
+        let many = TILLERS.iter().find(|(id, _)| *id == name).map_or(0, |t| t.1);
+        if many == 0 || !TILLED.contains(&self.land(at).unwrap().id) {
+            return Vec::new();
+        }
+        let (c, size, k) = (self.centre(at), self.sheet.size, self.signs);
+        let mut dice = Dice::new(self.sheet.seed, &[8, at.0, at.1]);
+        let crops = [(0xe6, 0xcd, 0x7d), (0xb9, 0xc9, 0x82), (0xcd, 0xb0, 0x86)];
+        let first = dice.between(0.0, 6.0);
+        let reach = (15.0 * large + 5.0 * k).max(size * 0.6).min(size * 0.7);
+        let mut out: Vec<Field> = Vec::new();
+        for n in 0..12 {
+            let a = first + n as f32 * 2.4 + dice.between(-0.2, 0.2);
+            let spot = Vec2::new(c.x + reach * a.cos(), c.y + reach * a.sin());
+            if out.len() < many
+                && ways.iter().all(|w| far(*w, spot) > 10.0 * k)
+                && out.iter().all(|f| far(f.at, spot) > 15.0 * k)
+            {
+                let (r, g, b) = crops[(dice.unit() * 3.0) as usize % 3];
+                out.push(Field {
+                    at: spot,
+                    turn: dice.between(-0.5, 0.5),
+                    crop: Color::rgb(r, g, b),
+                });
+            }
+        }
+        out
+    }
+
+    fn field(&self, p: &mut dyn Painter, field: &Field) {
+        let k = self.signs;
+        let (sin, cos) = field.turn.sin_cos();
+        let on = |a: f32, b: f32| {
+            Vec2::new(
+                field.at.x + (a * cos - b * sin) * k,
+                field.at.y + (a * sin + b * cos) * k,
+            )
+        };
+        let mut plot =
+            traced(&[on(-5., -4.), on(7., -4.), on(5., 4.), on(-7., 4.)]);
+        plot.close();
+        p.fill_path(&plot, &Paint::solid(field.crop), FillRule::Winding);
+        let ink = Paint::solid(FAINT);
+        for y in [-2.0, 0.0, 2.0] {
+            let lean = -y / 4.0;
+            let row = [on(lean - 5.0, y), on(lean + 5.0, y)];
+            p.stroke_path(&traced(&row), &ink, &stroke(0.5 * k));
+        }
+        p.stroke_path(&plot, &ink, &stroke(0.8 * k));
+    }
+
+    /// Whether the mark of a hex has its left to the right.
+    fn mirrored(&self, at: At) -> bool {
+        Dice::new(self.sheet.seed, &[9, at.0, at.1]).unit() < 0.5
     }
 
     /// The colours of the land, and the coasts between them.
@@ -486,6 +615,12 @@ impl<'a> Map<'a> {
             }
         }
         let ways: Vec<Vec2> = rivers.iter().chain(roads).flatten().copied().collect();
+        for &at in self.sheet.hexes.keys() {
+            for field in self.fields(at, &ways) {
+                self.field(p, &field);
+                clear.entry(at).or_default().push((field.at, 9.0 * k));
+            }
+        }
         let mut standing: Vec<(Vec2, Sign, &Land, i32)> = Vec::new();
         for &at in self.sheet.hexes.keys() {
             let land = self.land(at).unwrap();
@@ -547,16 +682,21 @@ impl<'a> Map<'a> {
         }
     }
 
-    fn places(&self, p: &mut dyn Painter) {
+    fn places(&self, p: &mut dyn Painter, rivers: &[Line], roads: &[Line]) {
         for &at in self.sheet.hexes.keys() {
             let Some((name, k)) = self.mark(at) else { continue };
             let c = self.centre(at);
+            let flip = self.mirrored(at);
             let ground = self.land(at).unwrap().wash;
-            for (r, alpha) in [(15.0, 0.45), (12.5, 0.6)] {
+            // On paler ground, unless a way would fade with it.
+            let crossed =
+                rivers.iter().chain(roads).flatten().any(|w| far(*w, c) < 15.0 * k);
+            let pale = if crossed { &[][..] } else { &[(15.0, 0.45), (12.5, 0.6)] };
+            for &(r, alpha) in pale {
                 p.fill_circle(c.x, c.y - k, r * k, &Paint::solid(ground.with_alpha(alpha)));
             }
             for (tone, d) in marks::mark(name).unwrap_or(&[]) {
-                let path = marks::path(d, c.x, c.y, k);
+                let path = marks::path(d, c.x, c.y, k, flip);
                 if let Some(color) = tone.color() {
                     p.fill_path(&path, &Paint::solid(color), FillRule::Winding);
                 }

@@ -126,7 +126,7 @@ def test_minor_features_in_density_range_greenlands() -> None:
 
 
 def test_minor_features_in_density_range_mountain() -> None:
-    """Mountain: 1-3 minor features."""
+    """Mountain: 3-5 minor features."""
     cells = _make_sub_cells(Biome.MOUNTAIN)
     rng = random.Random(42)
     place_flower_features(
@@ -137,7 +137,7 @@ def test_minor_features_in_density_range_mountain() -> None:
         1 for cell in cells.values()
         if cell.minor_feature is not MinorFeatureType.NONE
     )
-    assert 1 <= count <= 3, f"mountain: got {count} minor features"
+    assert 3 <= count <= 5, f"mountain: got {count} minor features"
 
 
 def test_minor_features_avoid_feature_cell() -> None:

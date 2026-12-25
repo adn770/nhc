@@ -227,3 +227,47 @@ fn a_hex_shows_all_the_kinds_its_land_has() {
         .count();
     assert!((1..8).contains(&trees), "{trees}");
 }
+
+#[test]
+fn a_road_crosses_a_river_by_a_bridge() {
+    let s = sheet(
+        "hex 0 0 greenlands\nway river 0 0 0 3\nway road 0 0 5 2\n",
+    );
+    let map = Map::new(&s);
+    let over = map.bridges(&map.ways(true), &map.ways(false));
+    assert_eq!(over.len(), 1);
+    assert!(far(over[0].0, map.centre((0, 0))) < 25.0);
+    assert!((over[0].1.x.hypot(over[0].1.y) - 1.0).abs() < 1e-3);
+    let apart = map.bridges(&map.ways(true), &[]);
+    assert!(apart.is_empty());
+}
+
+#[test]
+fn fields_lie_about_where_people_live() {
+    let fields = |what: &str| {
+        let s = sheet(&format!("hex 0 0 {what}"));
+        let map = Map::new(&s);
+        let found = map.fields((0, 0), &[]);
+        for f in &found {
+            assert!(far(f.at, map.centre((0, 0))) < s.size * 0.9);
+        }
+        found.len()
+    };
+    assert!(fields("greenlands village") >= 2);
+    assert!(fields("greenlands none farm") >= 1);
+    assert_eq!(fields("greenlands cave"), 0);
+    assert_eq!(fields("greenlands"), 0);
+    assert_eq!(fields("icelands village"), 0);
+}
+
+#[test]
+fn a_mark_may_look_either_way() {
+    let ways: Vec<bool> = (0..20)
+        .map(|seed| {
+            let mut s = sheet("hex 0 0 hills none gallows");
+            s.seed = seed;
+            Map::new(&s).mirrored((0, 0))
+        })
+        .collect();
+    assert!(ways.contains(&true) && ways.contains(&false));
+}

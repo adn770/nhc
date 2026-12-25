@@ -436,63 +436,97 @@ def route_road_through_flower(
 # Biome → (min, max) minor features per flower.
 _MINOR_DENSITY: dict[Biome, tuple[int, int]] = {
     Biome.GREENLANDS: (3, 6),
-    Biome.FOREST: (2, 5),
-    Biome.DRYLANDS: (2, 4),
-    Biome.HILLS: (2, 4),
-    Biome.MARSH: (2, 4),
-    Biome.SWAMP: (2, 4),
-    Biome.MOUNTAIN: (1, 3),
-    Biome.SANDLANDS: (1, 3),
-    Biome.DEADLANDS: (1, 3),
-    Biome.ICELANDS: (1, 2),
+    Biome.FOREST: (3, 6),
+    Biome.DRYLANDS: (3, 5),
+    Biome.HILLS: (3, 5),
+    Biome.MARSH: (3, 5),
+    Biome.SWAMP: (3, 5),
+    Biome.MOUNTAIN: (3, 5),
+    Biome.SANDLANDS: (2, 5),
+    Biome.DEADLANDS: (3, 5),
+    Biome.ICELANDS: (2, 4),
     Biome.WATER: (0, 0),
 }
 
-# Biome → pool of eligible minor feature types.
-_MINOR_POOLS: dict[Biome, list[MinorFeatureType]] = {
-    Biome.GREENLANDS: [
-        MinorFeatureType.FARM, MinorFeatureType.WELL,
-        MinorFeatureType.SHRINE, MinorFeatureType.SIGNPOST,
-        MinorFeatureType.CAMPSITE, MinorFeatureType.ORCHARD,
-    ],
-    Biome.FOREST: [
-        MinorFeatureType.HERB_PATCH, MinorFeatureType.MUSHROOM_RING,
-        MinorFeatureType.HOLLOW_LOG, MinorFeatureType.CAIRN,
-        MinorFeatureType.STANDING_STONE,
-    ],
-    Biome.MOUNTAIN: [
-        MinorFeatureType.CAIRN, MinorFeatureType.BONE_PILE,
-        MinorFeatureType.STANDING_STONE,
-    ],
-    Biome.HILLS: [
-        MinorFeatureType.CAIRN, MinorFeatureType.CAMPSITE,
-        MinorFeatureType.STANDING_STONE, MinorFeatureType.HERB_PATCH,
-    ],
-    Biome.DRYLANDS: [
-        MinorFeatureType.WELL, MinorFeatureType.CAIRN,
-        MinorFeatureType.CAMPSITE, MinorFeatureType.SIGNPOST,
-    ],
-    Biome.SANDLANDS: [
-        MinorFeatureType.CAIRN, MinorFeatureType.BONE_PILE,
-        MinorFeatureType.WELL,
-    ],
-    Biome.ICELANDS: [
-        MinorFeatureType.CAIRN, MinorFeatureType.STANDING_STONE,
-    ],
-    Biome.DEADLANDS: [
-        MinorFeatureType.BONE_PILE, MinorFeatureType.STANDING_STONE,
-        MinorFeatureType.CAIRN,
-    ],
-    Biome.MARSH: [
-        MinorFeatureType.HOLLOW_LOG, MinorFeatureType.MUSHROOM_RING,
-        MinorFeatureType.HERB_PATCH,
-    ],
-    Biome.SWAMP: [
-        MinorFeatureType.HOLLOW_LOG, MinorFeatureType.MUSHROOM_RING,
-        MinorFeatureType.BONE_PILE,
-    ],
-    Biome.WATER: [],
-}
+def _kinds(
+    names: dict[Biome, str],
+) -> dict[Biome, list[MinorFeatureType]]:
+    return {biome: [MinorFeatureType[n] for n in some.split()]
+            for biome, some in names.items()}
+
+
+# Biome → its small places. A flower has none of them oftener than it
+# is named here.
+_MINOR_POOLS: dict[Biome, list[MinorFeatureType]] = _kinds({
+    Biome.GREENLANDS: (
+        "FARM FARM WELL SHRINE SIGNPOST CAMPSITE ORCHARD "
+        "WINDMILL VINEYARD APIARY SHEEPFOLD LABYRINTH "
+        "GREAT_TREE BARROW BATTLEFIELD"),
+    Biome.FOREST: (
+        "HERB_PATCH MUSHROOM_RING HOLLOW_LOG CAIRN "
+        "STANDING_STONE WOODCUTTERS CHARCOAL_KILN "
+        "GREAT_TREE WEB_THICKET WITCH_CIRCLE OUTLAW_CAMP "
+        "APIARY"),
+    Biome.MOUNTAIN: (
+        "CAIRN BONE_PILE STANDING_STONE QUARRY HOT_SPRING "
+        "WATCHPOST STONE_GARDEN FALLEN_STAR GIANT_BONES"),
+    Biome.HILLS: (
+        "CAIRN CAMPSITE STANDING_STONE HERB_PATCH BARROW "
+        "HILL_FIGURE SHEEPFOLD QUARRY WATCHPOST VINEYARD "
+        "HOT_SPRING OUTLAW_CAMP WINDMILL CHARCOAL_KILN"),
+    Biome.DRYLANDS: (
+        "WELL CAIRN CAMPSITE SIGNPOST BROKEN_WAGON "
+        "FALLEN_COLOSSUS STONE_GARDEN GIANT_BONES "
+        "FALLEN_STAR OUTLAW_CAMP TAR_PIT VINEYARD"),
+    Biome.SANDLANDS: (
+        "CAIRN BONE_PILE WELL OASIS OASIS FALLEN_COLOSSUS "
+        "GIANT_BONES FALLEN_STAR BROKEN_WAGON STONE_GARDEN"),
+    Biome.ICELANDS: (
+        "CAIRN STANDING_STONE FROZEN_POOL HOT_SPRING BARROW "
+        "GIANT_BONES FALLEN_STAR CAMPSITE"),
+    Biome.DEADLANDS: (
+        "BONE_PILE STANDING_STONE CAIRN BATTLEFIELD GALLOWS "
+        "WITCH_CIRCLE FALLEN_COLOSSUS TAR_PIT BARROW"),
+    Biome.MARSH: (
+        "HOLLOW_LOG MUSHROOM_RING HERB_PATCH WITCH_CIRCLE "
+        "BATTLEFIELD SHRINE BARROW TAR_PIT"),
+    Biome.SWAMP: (
+        "HOLLOW_LOG MUSHROOM_RING BONE_PILE TAR_PIT "
+        "WEB_THICKET WITCH_CIRCLE BARROW STANDING_STONE"),
+    Biome.WATER: "",
+})
+
+# Biome → what stands on its rivers.
+_RIVERSIDE: dict[Biome, list[MinorFeatureType]] = _kinds({
+    Biome.GREENLANDS: "WATERMILL FERRY BEAVER_DAM",
+    Biome.FOREST: "BEAVER_DAM WATERFALL WATERMILL",
+    Biome.HILLS: "WATERFALL WATERMILL FERRY",
+    Biome.MOUNTAIN: "WATERFALL",
+    Biome.DRYLANDS: "FERRY WATERMILL",
+    Biome.SANDLANDS: "FERRY",
+    Biome.ICELANDS: "WATERFALL",
+    Biome.MARSH: "BEAVER_DAM FERRY",
+    Biome.SWAMP: "BEAVER_DAM FERRY",
+    Biome.DEADLANDS: "FERRY WATERFALL",
+})
+
+# Biome → what one comes across on its roads.
+_ROADSIDE: dict[Biome, list[MinorFeatureType]] = _kinds({
+    Biome.GREENLANDS: "WELL SHRINE BROKEN_WAGON GALLOWS CAMPSITE",
+    Biome.FOREST: "CAMPSITE BROKEN_WAGON OUTLAW_CAMP SHRINE",
+    Biome.HILLS: "WATCHPOST GALLOWS BROKEN_WAGON SHRINE",
+    Biome.MOUNTAIN: "WATCHPOST SHRINE CAMPSITE",
+    Biome.DRYLANDS: "WELL BROKEN_WAGON GALLOWS WATCHPOST CAMPSITE",
+    Biome.SANDLANDS: "WELL BROKEN_WAGON CAMPSITE",
+    Biome.ICELANDS: "CAMPSITE WATCHPOST",
+    Biome.MARSH: "BROKEN_WAGON SHRINE",
+    Biome.SWAMP: "BROKEN_WAGON GALLOWS",
+    Biome.DEADLANDS: "GALLOWS BROKEN_WAGON WATCHPOST",
+})
+
+# How many flowers with a river, or a road, have something on it.
+_RIVERSIDE_CHANCE = 0.55
+_ROADSIDE_CHANCE = 0.45
 
 # Biome → probability of placing a lair.
 _LAIR_CHANCE: dict[Biome, float] = {
@@ -536,9 +570,8 @@ def place_flower_features(
     # --- Minor features ---
     lo, hi = _MINOR_DENSITY.get(biome, (0, 0))
     count = rng.randint(lo, hi) if hi > 0 else 0
-    pool = _MINOR_POOLS.get(biome, [])
-    if count > 0 and pool:
-        _place_minors(cells, count, pool, feature_cell, rng)
+    if count > 0:
+        _place_minors(cells, count, feature_cell, rng)
 
     # --- Lair ---
     lair_prob = _LAIR_CHANCE.get(biome, 0.0)
@@ -599,11 +632,14 @@ def _stamp_crossroad_signposts(
 def _place_minors(
     cells: dict[HexCoord, SubHexCell],
     count: int,
-    pool: list[MinorFeatureType],
     feature_cell: HexCoord | None,
     rng: random.Random,
 ) -> None:
-    """Scatter minor features, avoiding feature cell and rivers/roads."""
+    """Scatter minor features, avoiding feature cell and rivers/roads.
+
+    A sub-hex has what its own land has, and no kind comes back before
+    the land has run out of others.
+    """
     eligible = [
         c for c in FLOWER_COORDS
         if c != feature_cell
@@ -612,12 +648,42 @@ def _place_minors(
         and cells[c].minor_feature is MinorFeatureType.NONE
     ]
     rng.shuffle(eligible)
-    placed = 0
+    here: list[MinorFeatureType] = []
     for c in eligible:
-        if placed >= count:
+        if len(here) >= count:
             break
-        cells[c].minor_feature = rng.choice(pool)
-        placed += 1
+        pool = list(_MINOR_POOLS.get(cells[c].biome, ()))
+        for kind in here:
+            if kind in pool:
+                pool.remove(kind)
+        if pool:
+            cells[c].minor_feature = rng.choice(pool)
+            here.append(cells[c].minor_feature)
+
+
+def _place_on_the_way(
+    cells: dict[HexCoord, SubHexCell],
+    river: bool,
+    rng: random.Random,
+) -> None:
+    """Perhaps one place on the river of a flower, or on its road, that
+    lives off it."""
+    pools, chance = ((_RIVERSIDE, _RIVERSIDE_CHANCE) if river
+                     else (_ROADSIDE, _ROADSIDE_CHANCE))
+    # Where a road crosses a river there is a bridge.
+    free = [
+        c for c in FLOWER_COORDS
+        if (sc := cells[c]).has_river is river and sc.has_road is not river
+        and sc.major_feature is HexFeatureType.NONE
+        and sc.minor_feature is MinorFeatureType.NONE
+        and pools.get(sc.biome)
+    ]
+    if free and rng.random() < chance:
+        there = cells[rng.choice(free)]
+        known = {sc.minor_feature for sc in cells.values()}
+        pool = pools[there.biome]
+        there.minor_feature = rng.choice(
+            [m for m in pool if m not in known] or pool)
 
 
 # What can lie in a land without the map showing it.
@@ -626,6 +692,11 @@ _EASILY_MISSED = frozenset({
     MinorFeatureType.MUSHROOM_RING, MinorFeatureType.HERB_PATCH,
     MinorFeatureType.BONE_PILE, MinorFeatureType.STANDING_STONE,
     MinorFeatureType.SHRINE, MinorFeatureType.CAMPSITE,
+    MinorFeatureType.BARROW, MinorFeatureType.HILL_FIGURE,
+    MinorFeatureType.STONE_GARDEN, MinorFeatureType.WITCH_CIRCLE,
+    MinorFeatureType.HOT_SPRING, MinorFeatureType.FALLEN_STAR,
+    MinorFeatureType.GIANT_BONES, MinorFeatureType.WEB_THICKET,
+    MinorFeatureType.FROZEN_POOL, MinorFeatureType.OUTLAW_CAMP,
 })
 
 
@@ -929,6 +1000,10 @@ def generate_flower(
     # driven signpost placement still runs, so crossroads are an
     # additional source rather than a replacement.
     _stamp_crossroad_signposts(cells)
+
+    # 6c. And what stands by the water and by the road.
+    for river in (True, False):
+        _place_on_the_way(cells, river, rng)
 
     # 7. Pre-compute fast-travel costs
     ft_costs = compute_fast_travel_costs(cells)

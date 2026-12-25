@@ -75,8 +75,9 @@ PRESSED: dict[str, Figure] = {
 }
 
 
-def draw(c: Country, figure: Figure, kind: str) -> bool:
-    """Lay the figure where it spoils the least; False if nowhere can."""
+def draw(c: Country, figure: Figure, kind: str) -> Square | None:
+    """Lay the figure where it spoils the least, and return the square
+    of its heart; None if nowhere can."""
     rng = c.rng
     drawn = parse_shapes(figure.shapes)
     heart = affinity.translate(box(0, 0, 0.01, 0.01), *figure.heart).centroid
@@ -102,7 +103,7 @@ def draw(c: Country, figure: Figure, kind: str) -> bool:
         if best is None or spoilt < best[0]:
             best = spoilt, own, dx, dy
     if best is None or best[0] > 14:
-        return False
+        return None
     _, own, dx, dy = best
     at = (math.floor(heart.x + dx), math.floor(heart.y + dy))
     entry = own & c.taken
@@ -113,7 +114,7 @@ def draw(c: Country, figure: Figure, kind: str) -> bool:
         kind, own, shape=affinity.translate(drawn, dx, dy)))
     c.surface.decor.append(Decor("glyph", *at, size=1.2))
     c.taken |= own | {at}
-    return True
+    return at
 
 
 def _squares(drawn) -> set[Square]:

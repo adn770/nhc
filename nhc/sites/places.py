@@ -33,12 +33,14 @@ ROUND = ((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0),
 def assemble_place(
     site_id: str, rng: random.Random, *, kind: str, tag: str, scene: Scene,
     biome: Biome, tier: SiteTier, room: int = 3, road: bool = False,
-    water: str = "", theme: str = "wilderness",
+    water: str = "", theme: str = "wilderness", beside: str = "",
 ) -> Site:
     """Lay out some country with ``tag`` on one square and a scene of
-    ``room`` squares each way about it."""
+    ``room`` squares each way about it, ``beside`` the "road" or the
+    "water" if it says so."""
     land = begin(site_id, rng, biome, tier, road, water, theme)
-    heart = land.room_for(room, by_road=kind == "wayside")
+    heart = land.room_for(room, {
+        "road": land.way, "water": land.water}.get(beside))
     kept = {(heart[0] + i, heart[1] + j) for i in range(-room, room + 1)
             for j in range(-room, room + 1)} - land.taken
     lie_of_the_land(land, kept, water)
