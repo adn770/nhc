@@ -67,6 +67,7 @@ from nhc.core.actions._items import (
 
 # -- Ranged actions --
 from nhc.core.actions._ranged import (
+    ShootAction,
     ThrowAction,
     ZapAction,
 )
@@ -180,6 +181,7 @@ __all__ = [
     "UnequipAction",
     "UseItemAction",
     # Ranged
+    "ShootAction",
     "ThrowAction",
     "ZapAction",
     # Henchman

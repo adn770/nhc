@@ -1637,10 +1637,18 @@ door:
 missile:
   not_in_hand: "You would need to have it in your hands to shoot."
   no_arrows: "You have no arrows left."
-  shoot: "You shoot at {target}."
-  last_arrow: "That was your last arrow."
+  shoot: "{actor} shoots at {target}."
+  you_shoot: "You shoot at {target}."
+  last_arrow: "{actor} has no arrows left."
+  you_last_arrow: "That was your last arrow."
   holy: "The holy water burns {target} for {damage} damage!"
   splash: "The flask breaks. It is only water to the living."
+  shoots_arrow: "{actor} lets fly an arrow at {target}!"
+  shoots_arrow_you: "{actor} lets fly an arrow at you!"
+  shoots_stone: "{actor} lets fly a stone at {target}!"
+  shoots_stone_you: "{actor} lets fly a stone at you!"
+  shoots_rock: "{actor} lets fly a rock at {target}!"
+  shoots_rock_you: "{actor} lets fly a rock at you!"
 
 gear:
   nothing_to_ward: "There is nothing here that would mind it."

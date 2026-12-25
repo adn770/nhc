@@ -2,6 +2,7 @@
 
 from nhc.entities.components import (
     AI, BlocksMovement, Health, LootTable, Renderable, Stats, Weapon,
+    Shoots,
 )
 from nhc.entities.registry import EntityRegistry, creature_desc
 
@@ -15,6 +16,7 @@ def create_centaur() -> dict:
                        wisdom=2),
         "Health": Health(current=18, maximum=18),
         "Weapon": Weapon(damage="1d8"),
+        "Shoots": Shoots(damage="1d6", shots=6, reach=8),
         "AI": AI(behavior="guard", morale=8, faction="neutral"),
         "BlocksMovement": BlocksMovement(),
         "LootTable": LootTable(entries=[("gold", 0.6, "3d6"),

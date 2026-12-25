@@ -1711,10 +1711,18 @@ door:
 missile:
   not_in_hand: "Para disparar, tienes que tenerlo en las manos."
   no_arrows: "No te quedan flechas."
-  shoot: "Disparas. Tu blanco: {target}."
-  last_arrow: "Era la última flecha."
+  shoot: "{actor} dispara contra {target}."
+  you_shoot: "Disparas contra {target}."
+  last_arrow: "{actor} se ha quedado sin flechas."
+  you_last_arrow: "Era la última flecha."
   holy: "El agua bendita abrasa a tu blanco, {target}: {damage} de daño."
   splash: "El frasco se rompe. Para los vivos solo es agua."
+  shoots_arrow: "¡{actor} lanza una flecha contra {target}!"
+  shoots_arrow_you: "¡{actor} te lanza una flecha!"
+  shoots_stone: "¡{actor} lanza una piedra contra {target}!"
+  shoots_stone_you: "¡{actor} te lanza una piedra!"
+  shoots_rock: "¡{actor} lanza una roca contra {target}!"
+  shoots_rock_you: "¡{actor} te lanza una roca!"
 
 gear:
   nothing_to_ward: "Aquí no hay nada que huya de eso."

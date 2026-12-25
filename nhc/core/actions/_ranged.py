@@ -54,13 +54,14 @@ def launcher(world: "World", item: int) -> str:
     return kind if kind in LAUNCHERS else ""
 
 
-def _strikes(world: "World", actor: int, target: int, item: int,
+def _strikes(world: "World", actor: int, target: int, item: int | None,
              die: str) -> int:
     """The harm that a missile does, none if it goes wide."""
     mine = world.get_component(actor, "Stats")
     theirs = world.get_component(target, "Stats")
     status = world.get_component(actor, "StatusEffect")
-    weapon = world.get_component(item, "Weapon")
+    weapon = (world.get_component(item, "Weapon")
+              if item is not None else None)
     magic = weapon.magic_bonus if weapon else 0
     roll = d20()
     total = (roll + magic + (mine.dexterity if mine else 0)
@@ -89,10 +90,10 @@ def _fly(world: "World", level: "Level", actor: int, item: int,
         quiver = None if shot == "sling" else spot.carried(("arrows",))
         if quiver is None and shot != "sling":
             return [MessageEvent(text=t("missile.no_arrows"))]
-        said.append(t("missile.shoot", target=_entity_name(world, target)))
+        said.append(_msg("missile.shoot", world, actor=actor, target=target))
         if quiver and get_rng().random() < LAST_ARROW:
             spot.use_up(quiver[0])
-            said.append(t("missile.last_arrow"))
+            said.append(_msg("missile.last_arrow", world, actor=actor))
     else:
         said.append(t("ui.throw_at", item=_entity_name(world, item),
                       target=_entity_name(world, target)))
@@ -109,7 +110,6 @@ def _fly(world: "World", level: "Level", actor: int, item: int,
     if ai is not None and not world.has_component(target, "Henchman"):
         ai.heard = (here.x, here.y)
 
-    ward = world.get_component(target, "StatusEffect")
     if kind == "holy_water":
         world.destroy_entity(item)
         if not world.has_component(target, "Undead"):
@@ -118,23 +118,54 @@ def _fly(world: "World", level: "Level", actor: int, item: int,
             world.get_component(target, "Health"), roll_dice(HOLY_WATER))
         events.append(MessageEvent(text=_msg(
             "missile.holy", world, target=target, damage=harm)))
-    elif ward is not None and ward.prot_missiles > 0:
-        events.append(MessageEvent(text=_msg(
-            "hindered.missiles", world, actor=target)))
     else:
         die = weapon.damage if weapon else BLUNT.get(kind, IMPROVISED)
-        harm = _strikes(world, actor, target, item, die)
-        if harm and kind == "torch":
-            harm = tempered(world, target, harm, "fire")
-        if harm:
-            harm = apply_damage(world.get_component(target, "Health"), harm)
-        events.append(CreatureAttacked(
-            attacker=actor, target=target, damage=harm, hit=harm > 0))
-        events.append(MessageEvent(text=_msg(
-            "combat.hit" if harm else "combat.miss", world,
-            actor=actor, target=target, damage=harm)))
+        _land(world, actor, target, item, die, events, kind == "torch")
     _bury(world, target, actor, events)
     return events
+
+
+def _land(world: "World", actor: int, target: int, item: int | None,
+          die: str, events: list[Event], burns: bool = False) -> None:
+    """What comes of a missile once it is in the air."""
+    ward = world.get_component(target, "StatusEffect")
+    if ward is not None and ward.prot_missiles > 0:
+        events.append(MessageEvent(text=_msg(
+            "hindered.missiles", world, actor=target)))
+        return
+    harm = _strikes(world, actor, target, item, die)
+    if harm and burns:
+        harm = tempered(world, target, harm, "fire")
+    if harm:
+        harm = apply_damage(world.get_component(target, "Health"), harm)
+    events.append(CreatureAttacked(
+        attacker=actor, target=target, damage=harm, hit=harm > 0))
+    events.append(MessageEvent(text=_msg(
+        "combat.hit" if harm else "combat.miss", world,
+        actor=actor, target=target, damage=harm)))
+
+
+class ShootAction(Action):
+    """A creature lets fly at someone, by its ``Shoots``."""
+
+    def __init__(self, actor: int, target: int) -> None:
+        super().__init__(actor)
+        self.target = target
+
+    async def validate(self, world: "World", level: "Level") -> bool:
+        shoots = world.get_component(self.actor, "Shoots")
+        return (shoots is not None and shoots.shots > 0
+                and world.has_component(self.target, "Health"))
+
+    async def execute(self, world: "World", level: "Level") -> list[Event]:
+        shoots = world.get_component(self.actor, "Shoots")
+        shoots.shots -= 1
+        events: list[Event] = [MessageEvent(text=_msg(
+            f"missile.shoots_{shoots.what}", world, actor=self.actor,
+            target=self.target))]
+        _land(world, self.actor, self.target, None, shoots.damage, events)
+        _bury(world, self.target, self.actor, events)
+        return events
 
 
 class ThrowAction(Action):

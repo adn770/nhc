@@ -335,6 +335,15 @@ class Ring:
 
 
 @dataclass
+class Shoots:
+    """A creature that attacks from afar, while it has what to."""
+    damage: str = "1d4"
+    shots: int = 3
+    reach: int = 6
+    what: str = "arrow"     # or "stone" or "rock"
+
+
+@dataclass
 class Throwable:
     """Tag: item can be thrown at a target."""
     pass

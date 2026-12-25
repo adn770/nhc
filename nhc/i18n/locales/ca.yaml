@@ -1780,10 +1780,18 @@ door:
 missile:
   not_in_hand: "Per disparar, l'has de tenir a les mans."
   no_arrows: "No et queden fletxes."
-  shoot: "Dispares contra {target}."
-  last_arrow: "Era l'última fletxa."
+  shoot: "{actor} dispara contra {target}."
+  you_shoot: "Dispares contra {target}."
+  last_arrow: "{actor} s'ha quedat sense fletxes."
+  you_last_arrow: "Era l'última fletxa."
   holy: "L'aigua beneïda crema {target}: {damage} de dany!"
   splash: "L'ampolla es trenca. Per als vius només és aigua."
+  shoots_arrow: "{actor} llança una fletxa contra {target}!"
+  shoots_arrow_you: "{actor} et llança una fletxa!"
+  shoots_stone: "{actor} llança una pedra contra {target}!"
+  shoots_stone_you: "{actor} et llança una pedra!"
+  shoots_rock: "{actor} llança un pedrot contra {target}!"
+  shoots_rock_you: "{actor} et llança un pedrot!"
 
 gear:
   nothing_to_ward: "Aquí no hi ha res que en fugi."

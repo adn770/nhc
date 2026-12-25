@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+from nhc.ai.behavior import PEACEFUL_BEHAVIORS
 from nhc.ai.pathfinding import astar
 from nhc.ai.retreat import best_retreat_step
 from nhc.utils.rng import get_rng, roll_dice_max
@@ -25,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 # Henchman will follow when player is farther than this
 FOLLOW_DISTANCE = 6
+SHOT_REACH = 8
 
 # Tile features an unhired wanderer will not willingly step onto.
 # Descending stairs is how the player transitions levels, and the
@@ -114,12 +116,40 @@ def _find_hostile_adjacent(
         hench = world.get_component(eid, "Henchman")
         if hench and hench.hired:
             continue
-        # Skip non-aggressive creatures
-        if ai.behavior == "idle":
+        if ai.behavior in PEACEFUL_BEHAVIORS:
             continue
         if adjacent(pos.x, pos.y, epos.x, epos.y):
             return eid
     return None
+
+
+def _shot(entity_id: int, world: "World", level: "Level",
+          pos: object) -> "Action | None":
+    """Shoot at the nearest enemy in sight, with a bow in hand."""
+    from nhc.core.actions import ThrowAction
+    from nhc.core.actions._ranged import launcher
+
+    equip = world.get_component(entity_id, "Equipment")
+    inv = world.get_component(entity_id, "Inventory")
+    bow = equip.weapon if equip else None
+    kind = launcher(world, bow) if bow is not None else ""
+    if not kind or inv is None or bow not in inv.slots:
+        return None
+    if kind != "sling" and not any(
+            known.item_id == "arrows" for i in inv.slots
+            if (known := world.get_component(i, "RegistryId"))):
+        return None
+    near = []
+    for eid, ai, at in world.query("AI", "Position"):
+        tile = level.tile_at(at.x, at.y)
+        away = chebyshev(pos.x, pos.y, at.x, at.y)
+        if (away <= SHOT_REACH and tile is not None and tile.visible
+                and ai.behavior not in PEACEFUL_BEHAVIORS
+                and not world.has_component(eid, "Henchman")):
+            near.append((away, eid))
+    if not near:
+        return None
+    return ThrowAction(actor=entity_id, item=bow, target=min(near)[1])
 
 
 def _find_potion_healing(world: "World", entity_id: int) -> int | None:
@@ -228,6 +258,9 @@ def decide_henchman_action(
         return MeleeAttackAction(actor=entity_id, target=hostile)
 
     dist = chebyshev(pos.x, pos.y, player_pos.x, player_pos.y)
+    if dist <= FOLLOW_DISTANCE and (
+            shot := _shot(entity_id, world, level, pos)):
+        return shot
 
     # 3. Follow player if too far away
     if dist > FOLLOW_DISTANCE:

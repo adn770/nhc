@@ -2,6 +2,7 @@
 
 from nhc.entities.components import (
     AI, Health, LootTable, Renderable, Stats, Weapon,
+    Shoots,
 )
 from nhc.entities.registry import EntityRegistry, creature_desc
 
@@ -12,6 +13,7 @@ def create_ogre() -> dict:
         "Stats": Stats(strength=4, dexterity=4, constitution=3),
         "Health": Health(current=19, maximum=19),
         "Renderable": Renderable(glyph="O", color="bright_red", render_order=2),
+        "Shoots": Shoots(damage="1d8", shots=1, reach=5, what="rock"),
         "AI": AI(behavior="aggressive_melee", morale=10, faction="giant"),
         "Weapon": Weapon(damage="1d10"),
         "LootTable": LootTable(entries=[("gold", 0.8, "4d6"), ("sword", 0.15)]),

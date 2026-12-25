@@ -43,6 +43,7 @@ PEACEFUL_BEHAVIORS: frozenset[str] = frozenset({
 })
 
 # Maximum chase distance per behavior type
+SHOOTS_AT = 0.5         # how often an archer shoots rather than come nearer
 NOISE_STEPS = 1500      # how far afield to look for a way to a noise
 
 CHASE_RADIUS: dict[str, int] = {
@@ -589,6 +590,7 @@ def decide_action(
         HoldAction,
         MeleeAttackAction,
         MoveAction,
+        ShootAction,
         ShriekAction,
     )
 
@@ -758,6 +760,13 @@ def decide_action(
         if h_dist < chase_dist:
             chase_dist = h_dist
             chase_target_pos = hpos
+
+    shoots = world.get_component(entity_id, "Shoots")
+    if shoots is not None and shoots.shots > 0:
+        at = level.tile_at(pos.x, pos.y)
+        if (dist <= min(shoots.reach, chase_radius) and at and at.visible
+                and get_rng().random() < SHOOTS_AT):
+            return ShootAction(actor=entity_id, target=player_id)
 
     # Within chase range: pathfind toward nearest target, or else
     # go and see what made a noise.
