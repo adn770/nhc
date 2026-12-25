@@ -6,9 +6,10 @@ import logging
 from typing import TYPE_CHECKING
 
 from nhc.core.actions._base import Action, _closed_door_blocks
+from nhc.core.actions._death import strike_dead
 from nhc.core.actions._helpers import (
-    _emit_henchman_died, _entity_name, _get_armor_magic, _msg,
-    has_ring_effect,
+    _emit_henchman_died, _entity_name, armor_bonus, _msg,
+    has_ring_effect, tempered,
 )
 from nhc.core.actions._household import HONED_DAMAGE
 from nhc.core.events import (
@@ -37,6 +38,8 @@ from nhc.utils.spatial import adjacent
 if TYPE_CHECKING:
     from nhc.core.ecs import World
     from nhc.dungeon.model import Level
+
+BLIND_PENALTY = 4       # to hit
 
 logger = logging.getLogger(__name__)
 
@@ -96,47 +99,6 @@ def _check_hp_morale_break(
         ))
 
 
-def _drop_henchman_inventory(
-    world: "World",
-    target: int,
-    tpos: "Position",
-    events: list[Event],
-) -> None:
-    """Drop all inventory items of a dead henchman on the ground."""
-    inv = world.get_component(target, "Inventory")
-    if not inv:
-        return
-    dropped_names: list[str] = []
-    for item_id in list(inv.slots):
-        desc = world.get_component(item_id, "Description")
-        if desc:
-            dropped_names.append(desc.name)
-        # Place item on the ground
-        item_pos = world.get_component(item_id, "Position")
-        if item_pos:
-            item_pos.x = tpos.x
-            item_pos.y = tpos.y
-            item_pos.level_id = tpos.level_id
-        else:
-            world.add_component(item_id, "Position", Position(
-                x=tpos.x, y=tpos.y, level_id=tpos.level_id,
-            ))
-    inv.slots.clear()
-    # Clear equipment references
-    equip = world.get_component(target, "Equipment")
-    if equip:
-        equip.weapon = None
-        equip.armor = None
-        equip.shield = None
-        equip.helmet = None
-        equip.ring_left = None
-        equip.ring_right = None
-    if dropped_names:
-        events.append(MessageEvent(
-            text=_msg("combat.drops", world,
-                      target=target,
-                      items=", ".join(dropped_names)),
-        ))
 
 
 class MeleeAttackAction(Action):
@@ -218,18 +180,23 @@ class MeleeAttackAction(Action):
                     weapon_magic = wpn.magic_bonus
 
         # Target armor magic bonus
-        armor_magic = _get_armor_magic(world, self.target)
+        armor = armor_bonus(world, self.target)
 
         # Ring of accuracy: +2 attack bonus
         ring_attack = 0
         if has_ring_effect(world, self.actor, "accuracy"):
             ring_attack = 2
 
+        # Who cannot see strikes wide
+        unseeing = world.get_component(self.actor, "StatusEffect")
+        if unseeing and unseeing.blinded > 0:
+            ring_attack -= BLIND_PENALTY
+
         hit, damage = resolve_melee_attack(
             a_stats, t_stats, weapon_damage,
             attack_bonus=weapon_magic + ring_attack,
             damage_bonus=weapon_magic,
-            armor_bonus=armor_magic,
+            armor_bonus=armor,
         )
         logger.debug(
             "Melee: %s->%s wpn=%s hit=%s dmg=%d",
@@ -356,8 +323,7 @@ class MeleeAttackAction(Action):
             fb = world.get_component(self.actor, "FrostBreath")
             if fb:
                 cold = roll_dice(fb.dice)
-                if has_ring_effect(world, self.target, "elements"):
-                    cold = cold // 2
+                cold = tempered(world, self.target, cold, "cold")
                 cold_actual = apply_damage(t_health, cold)
                 events.append(MessageEvent(
                     text=_msg("combat.frost_breath", world,
@@ -417,92 +383,14 @@ class MeleeAttackAction(Action):
             # On failure the creature flips into fleeing state.
             _check_hp_morale_break(world, self.target, events)
 
-            if is_dead(t_health):
-                # Player death is handled by the game loop (god mode
-                # restores HP there).  Skip corpse/loot/destroy for
-                # the player entirely.
-                is_player = world.has_component(self.target, "Player")
-
-                if not is_player:
-                    logger.info(
-                        "%s killed %s (actor=%d, target=%d)",
-                        attacker_name, target_name,
-                        self.actor, self.target,
-                    )
-                    events.append(CreatureDied(
-                        entity=self.target, killer=self.actor,
-                        max_hp=t_health.maximum,
-                    ))
-                    events.append(MessageEvent(
-                        text=_msg("combat.slain", world,
-                                  actor=self.actor, target=self.target),
-                    ))
-
-                    # Report hired henchman death to the player
-                    _emit_henchman_died(
-                        world, self.target, events,
-                    )
-
-                    # Drop loot / inventory before destroying
-                    tpos = world.get_component(self.target, "Position")
-                    is_henchman = world.has_component(
-                        self.target, "Henchman",
-                    )
-
-                    if is_henchman and tpos:
-                        # Henchmen drop their inventory, not LootTable
-                        _drop_henchman_inventory(
-                            world, self.target, tpos, events,
-                        )
-                    elif not is_henchman:
-                        loot = world.get_component(
-                            self.target, "LootTable",
-                        )
-                        if loot and tpos:
-                            dropped = generate_loot(
-                                world, loot, tpos.x, tpos.y,
-                                tpos.level_id,
-                            )
-                            if dropped:
-                                names = []
-                                for did in dropped:
-                                    d = world.get_component(
-                                        did, "Description",
-                                    )
-                                    if d:
-                                        names.append(d.name)
-                                if names:
-                                    events.append(MessageEvent(
-                                        text=_msg(
-                                            "combat.drops", world,
-                                            target=self.target,
-                                            items=", ".join(names),
-                                        ),
-                                    ))
-
-                    # Leave a corpse marker, then destroy
-                    if tpos:
-                        corpse_name = t("combat.corpse", name=target_name)
-                        corpse_plural = t(
-                            "combat.corpse_plural", name=target_name,
-                        )
-                        world.create_entity({
-                            "Position": Position(
-                                x=tpos.x, y=tpos.y,
-                                level_id=tpos.level_id,
-                            ),
-                            "Renderable": Renderable(
-                                glyph="%", color="bright_red",
-                                render_order=0,
-                            ),
-                            "Description": Description(
-                                name=corpse_name,
-                                short=corpse_name,
-                                plural=corpse_plural,
-                            ),
-                        })
-
-                    world.destroy_entity(self.target)
+            # The game loop sees to the player (god mode restores HP).
+            if is_dead(t_health) and not world.has_component(
+                    self.target, "Player"):
+                logger.info(
+                    "%s killed %s (actor=%d, target=%d)",
+                    attacker_name, target_name, self.actor, self.target,
+                )
+                strike_dead(world, self.target, self.actor, events)
         else:
             events.append(CreatureAttacked(
                 attacker=self.actor, target=self.target,

@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 from nhc.ai.tactics import morale_check
 from nhc.core.actions import _household as household
-from nhc.core.actions._helpers import _msg
+from nhc.core.actions._helpers import _msg, tempered
 from nhc.core.actions._spot import Spot
 from nhc.core.events import Event, MessageEvent, TrapTriggered
 from nhc.entities.components import (
@@ -123,7 +123,10 @@ def spring(world: "World", victim: int, eid: int, trap: Trap,
         "gear.caught", world, actor=victim, trap=name))]
     health = world.get_component(victim, "Health")
     if snare.damage and health is not None:
-        hurt = apply_damage(health, roll_dice(snare.damage))
+        harm = roll_dice(snare.damage)
+        if snare.burns:
+            harm = tempered(world, victim, harm, "fire")
+        hurt = apply_damage(health, harm)
         events += [
             TrapTriggered(entity=victim, damage=hurt, trap_name=name),
             MessageEvent(text=_msg("gear.hurt", world, actor=victim,

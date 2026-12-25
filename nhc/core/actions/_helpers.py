@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from nhc.core.events import CreatureDied, Event, MessageEvent
+from nhc.core.events import Event, MessageEvent
 from nhc.i18n import t
 
 if TYPE_CHECKING:
@@ -47,19 +47,40 @@ def has_ring_effect(world: "World", entity_id: int, effect: str) -> bool:
     return False
 
 
-def _get_armor_magic(world: "World", entity_id: int) -> int:
-    """Sum magic_bonus from all equipped armor pieces on an entity."""
-    equip = world.get_component(entity_id, "Equipment")
-    if not equip:
-        return 0
+UNARMOURED = 10         # what the defense of body armour starts from
+SHIELD_SPELL = 2
+
+
+def armor_bonus(world: "World", entity_id: int) -> int:
+    """What armour, rings and spells add to the armour class, over ten
+    and dexterity."""
     total = 0
-    for slot in ("armor", "shield", "helmet"):
+    equip = world.get_component(entity_id, "Equipment")
+    for slot in ("armor", "shield", "helmet") if equip else ():
         eid = getattr(equip, slot)
-        if eid is not None:
-            armor = world.get_component(eid, "Armor")
-            if armor:
-                total += armor.magic_bonus
+        piece = (world.get_component(eid, "Armor")
+                 if eid is not None else None)
+        if piece:
+            total += piece.defense + piece.magic_bonus
+            if slot == "armor" and piece.defense:
+                total -= UNARMOURED
+    if equip:
+        total += has_ring_effect(world, entity_id, "protection")
+        total += 2 * has_ring_effect(world, entity_id, "evasion")
+    status = world.get_component(entity_id, "StatusEffect")
+    if status is not None:
+        total += SHIELD_SPELL * (status.shielded > 0)
+        total += status.protected > 0
     return total
+
+
+def tempered(world: "World", target: int, damage: int, kind: str) -> int:
+    """What is left of the harm of ``"fire"`` or ``"cold"``."""
+    status = world.get_component(target, "StatusEffect")
+    if has_ring_effect(world, target, "elements") or (
+            status is not None and getattr(status, f"resist_{kind}") > 0):
+        return damage // 2
+    return damage
 
 
 def _entity_name(world: "World", eid: int) -> str:
@@ -266,19 +287,6 @@ def _emit_henchman_died(
     desc = world.get_component(entity, "Description")
     name = desc.name if desc else "henchman"
     events.append(MessageEvent(text=t("henchman.died", name=name)))
-
-
-def strike_dead(
-    world: "World", entity: int, killer: int | None, events: list[Event],
-) -> None:
-    """Take a creature that has no hit points left out of the world."""
-    health = world.get_component(entity, "Health")
-    events.append(CreatureDied(
-        entity=entity, killer=killer, max_hp=health.maximum))
-    events.append(MessageEvent(text=_msg(
-        "combat.slain", world, actor=killer, target=entity)))
-    _emit_henchman_died(world, entity, events)
-    world.destroy_entity(entity)
 
 
 def _announce_ground_items(

@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any
 import nhc_render
 
 from nhc.core.actions._gear import gear_kind
+from nhc.core.actions._helpers import armor_bonus
 from nhc.dungeon.model import (
     CircleShape,
     HybridShape,
@@ -634,18 +635,7 @@ class WebClient(GameClient):
             weapon = _name(equip.weapon)
 
         dex = stats.dexterity if stats else 0
-        ac = 10 + dex
-        if equip:
-            if equip.armor is not None:
-                a = world.get_component(equip.armor, "Armor")
-                if a:
-                    ac = a.defense + a.magic_bonus + dex
-            for slot in ("shield", "helmet"):
-                eid = getattr(equip, slot)
-                if eid is not None:
-                    a = world.get_component(eid, "Armor")
-                    if a:
-                        ac += a.defense + a.magic_bonus
+        ac = 10 + dex + armor_bonus(world, player_id)
 
         ac_label = tr("ui.ac")
 

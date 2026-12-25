@@ -1668,6 +1668,7 @@ encounter:
 
 # ── What one can do outdoors ──
 nature:
+  dive: "Et capbusses fins al fons, i en surts amb alguna cosa a la mà."
   worth_a_look: "Val la pena mirar-s'ho de prop: {thing}. (busca)"
   pray_blessed: "T'agenolles i pregues. Una escalfor et reconforta: tens la benedicció."
   pray_healed: "T'agenolles i pregues, i els mals s'alleugen. (+{hp} PV)"
@@ -1812,6 +1813,12 @@ fit:
   sit: "Seus una estona i recuperes l'alè. (+{hp} PV)"
   sit_no: "Ara no és moment de seure."
   pat: "Li passes la mà pel llom ({thing}). Sembla que li agrades."
+
+hindered:
+  charmed: "Algú altre et mana. No pots fer el que vols."
+  webbed: "Estires la teranyina, però aguanta."
+  missiles: "El projectil es desvia abans de tocar {entity}."
+  you_missiles: "El projectil es desvia abans de tocar-te."
 
 # ── What wears off ──
 status_ends:

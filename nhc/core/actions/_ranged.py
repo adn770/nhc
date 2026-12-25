@@ -6,19 +6,30 @@ import random
 from typing import TYPE_CHECKING
 
 from nhc.core.actions._base import Action
-from nhc.core.actions._helpers import _entity_name
+from nhc.core.actions._death import strike_dead
+from nhc.core.actions._helpers import _entity_name, tempered
 from nhc.core.events import (
-    CreatureDied, DoorOpened, Event, ItemUsed, MessageEvent,
+    DoorOpened, Event, ItemUsed, MessageEvent,
 )
 from nhc.dungeon.model import SurfaceType, Terrain
 from nhc.entities.components import Poison, StatusEffect
 from nhc.i18n import t
-from nhc.rules.combat import apply_damage, heal as do_heal
+from nhc.rules.combat import apply_damage, heal as do_heal, is_dead
 from nhc.utils.rng import get_rng, roll_dice
 
 if TYPE_CHECKING:
     from nhc.core.ecs import World
     from nhc.dungeon.model import Level
+
+
+def _bury(
+    world: "World", target: int, killer: int, events: list[Event],
+) -> None:
+    """See to who was hit from afar, if that was the end of them."""
+    health = world.get_component(target, "Health")
+    if (health is not None and is_dead(health)
+            and not world.has_component(target, "Player")):
+        strike_dead(world, target, killer, events)
 
 
 class ThrowAction(Action):
@@ -80,17 +91,13 @@ class ThrowAction(Action):
             ))
 
         elif effect == "fireball" and health:
-            damage = roll_dice(consumable.dice)
+            damage = tempered(world, self.target,
+                              roll_dice(consumable.dice), "fire")
             actual = apply_damage(health, damage)
             events.append(MessageEvent(
                 text=t("item.fireball_hits", target=target_name,
                        damage=actual),
             ))
-            if health.current <= 0:
-                events.append(CreatureDied(
-                    entity=self.target, killer=self.actor,
-                    max_hp=health.maximum,
-                ))
 
         elif effect == "sleep":
             total_hd = roll_dice(consumable.dice)
@@ -129,11 +136,6 @@ class ThrowAction(Action):
                 text=t("item.lightning_strike", item=item_name,
                        target=target_name, damage=actual),
             ))
-            if health.current <= 0:
-                events.append(CreatureDied(
-                    entity=self.target, killer=self.actor,
-                    max_hp=health.maximum,
-                ))
 
         elif effect == "confusion":
             try:
@@ -176,11 +178,6 @@ class ThrowAction(Action):
                 text=t("item.acid_hits", target=target_name,
                        damage=actual),
             ))
-            if health.current <= 0:
-                events.append(CreatureDied(
-                    entity=self.target, killer=self.actor,
-                    max_hp=health.maximum,
-                ))
 
         elif effect == "sickness":
             world.add_component(
@@ -223,6 +220,7 @@ class ThrowAction(Action):
             inv.slots.remove(self.item)
         world.destroy_entity(self.item)
 
+        _bury(world, self.target, self.actor, events)
         return events
 
 
@@ -258,17 +256,13 @@ class ZapAction(Action):
         effect = wand.effect
 
         if effect == "firebolt" and health:
-            damage = roll_dice("2d6")
+            damage = tempered(
+                world, self.target, roll_dice("2d6"), "fire")
             actual = apply_damage(health, damage)
             events.append(MessageEvent(
                 text=t("item.fireball_hits", target=target_name,
                        damage=actual),
             ))
-            if health.current <= 0:
-                events.append(CreatureDied(
-                    entity=self.target, killer=self.actor,
-                    max_hp=health.maximum,
-                ))
 
         elif effect == "lightning" and health:
             damage = roll_dice("3d4")
@@ -277,11 +271,6 @@ class ZapAction(Action):
                 text=t("item.lightning_strike", item="wand",
                        target=target_name, damage=actual),
             ))
-            if health.current <= 0:
-                events.append(CreatureDied(
-                    entity=self.target, killer=self.actor,
-                    max_hp=health.maximum,
-                ))
 
         elif effect == "magic_missile" and health:
             damage = roll_dice("1d6+1")
@@ -290,11 +279,6 @@ class ZapAction(Action):
                 text=t("item.missile_hits", target=target_name,
                        damage=actual),
             ))
-            if health.current <= 0:
-                events.append(CreatureDied(
-                    entity=self.target, killer=self.actor,
-                    max_hp=health.maximum,
-                ))
 
         elif effect == "disintegrate" and health:
             damage = roll_dice("3d6")
@@ -303,11 +287,6 @@ class ZapAction(Action):
                 text=t("item.fireball_hits", target=target_name,
                        damage=actual),
             ))
-            if health.current <= 0:
-                events.append(CreatureDied(
-                    entity=self.target, killer=self.actor,
-                    max_hp=health.maximum,
-                ))
 
         elif effect == "teleport":
             # Move target to a random floor tile
@@ -359,17 +338,13 @@ class ZapAction(Action):
             ))
 
         elif effect == "cold" and health:
-            damage = roll_dice("2d6")
+            damage = tempered(
+                world, self.target, roll_dice("2d6"), "cold")
             actual = apply_damage(health, damage)
             events.append(MessageEvent(
                 text=t("item.cold_hits", target=target_name,
                        damage=actual),
             ))
-            if health.current <= 0:
-                events.append(CreatureDied(
-                    entity=self.target, killer=self.actor,
-                    max_hp=health.maximum,
-                ))
 
         elif effect == "death":
             ai = world.get_component(self.target, "AI")
@@ -383,10 +358,6 @@ class ZapAction(Action):
                 health.current = 0
                 events.append(MessageEvent(
                     text=t("item.death_ray", target=target_name),
-                ))
-                events.append(CreatureDied(
-                    entity=self.target, killer=self.actor,
-                    max_hp=health.maximum,
                 ))
 
         elif effect == "cancellation":
@@ -454,4 +425,5 @@ class ZapAction(Action):
             item_id=real_id,
         ))
 
+        _bury(world, self.target, self.actor, events)
         return events

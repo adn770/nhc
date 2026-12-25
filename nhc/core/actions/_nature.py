@@ -34,6 +34,9 @@ if TYPE_CHECKING:
     from nhc.hexcrawl.model import HexWorld
 
 BLESSED_TURNS = 60
+# What lies at the bottom of the water.
+SUNKEN = [("gold", 1.0, "3d6"), ("gem_sapphire", 0.10),
+          ("ring_elements", 0.01)]
 FAR = 6         # hexes that an old map in stone reaches
 # What wakes in a den, by the faction of the place.
 DENIZENS: dict[str, tuple[str, ...]] = {
@@ -68,7 +71,7 @@ def den_dwellers(surface: Level, rng: random.Random,
 WORDS = tuple(f"nature.{k}" for k in (
     "worth_a_look", "pray_blessed", "pray_healed", "pray_silence",
     "runes_place", "runes_worn", "hive_stung", "hive_smoked", "hive_calm",
-    "fire_warm", "fire_lit", "fire_no_light", "fish_none", "fish_caught",
+    "fire_warm", "fire_lit", "fire_no_light", "fish_none", "fish_caught", "dive",
     "den_awake", "den_empty", "portal_hum",
     "portal_shows", "portal_through",
 )) + tuple(f"direction.{d}" for d in DIRECTIONS)
@@ -249,6 +252,11 @@ def fish(world: "World", level: Level, actor: int) -> list[Event]:
                     or at in level.spent):
                 continue
             spot = Spot(world, level, actor, "boat", *at)
+            if spot.status().water_breathing > 0:
+                spot.drop(SUNKEN if d20() >= 6 else [("fish", 1.0)])
+                level.spent.add(at)
+                return [MessageEvent(text=t("nature.dive")),
+                        FurnitureUsed(entity=actor, x=at[0], y=at[1])]
             if not spot.carries("fishing_rod"):
                 return []
             if d20() + spot.stat("wisdom") < 13:

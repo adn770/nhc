@@ -1599,6 +1599,7 @@ encounter:
 
 # ── What one can do outdoors ──
 nature:
+  dive: "Buceas hasta el fondo y sales con algo en la mano."
   worth_a_look: "Merece una mirada de cerca: {thing}. (buscar)"
   pray_blessed: "Te arrodillas y rezas. Un calor te reconforta: tienes la bendición."
   pray_healed: "Te arrodillas y rezas, y tus males se alivian. (+{hp} PV)"
@@ -1743,6 +1744,12 @@ fit:
   sit: "Te sientas un rato y recuperas el aliento. (+{hp} PV)"
   sit_no: "No es momento de sentarse."
   pat: "Le pasas la mano por el lomo ({thing}). Parece que le gustas."
+
+hindered:
+  charmed: "Alguien te gobierna. No puedes hacer lo que quieres."
+  webbed: "Tiras de la telaraña, pero aguanta."
+  missiles: "El proyectil se desvía antes de alcanzar su blanco: {entity}."
+  you_missiles: "El proyectil se desvía antes de tocarte."
 
 # ── What wears off ──
 status_ends:

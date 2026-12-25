@@ -46,7 +46,8 @@ class TestThrowPotion:
         })
         w.get_component(pid, "Inventory").slots.append(pot)
         await ThrowAction(pid, pot, mob).execute(w, l)
-        assert w.get_component(mob, "Health").current < 8
+        health = w.get_component(mob, "Health")
+        assert health is None or health.current < 8
 
     @pytest.mark.asyncio
     async def test_throw_consumes_potion(self):

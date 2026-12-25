@@ -1525,6 +1525,7 @@ encounter:
 
 # ── What one can do outdoors ──
 nature:
+  dive: "You dive to the bottom, and come up with something in your hand."
   worth_a_look: "Worth a closer look: {thing}. (search)"
   pray_blessed: "You kneel and pray. A warmth settles on you: you are blessed."
   pray_healed: "You kneel and pray, and your pains ease. (+{hp} HP)"
@@ -1669,6 +1670,12 @@ fit:
   sit: "You sit down and get your breath back. (+{hp} HP)"
   sit_no: "This is no time to sit down."
   pat: "You pat the {thing}. It seems to like you."
+
+hindered:
+  charmed: "Somebody has your will in their hands. You do as you are bid."
+  webbed: "You tug at the web, but it holds."
+  missiles: "The missile swerves away from {entity}."
+  you_missiles: "The missile swerves away from you."
 
 # ── What wears off ──
 status_ends:

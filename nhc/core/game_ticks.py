@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from nhc.core.actions._death import strike_dead
 from nhc.i18n import t
 from nhc.rules.combat import apply_damage, heal, is_dead
 
@@ -42,7 +43,7 @@ def tick_poison(game: Game) -> None:
             if eid == game.player_id:
                 game.killed_by = "poison"
             else:
-                game.world.destroy_entity(eid)
+                strike_dead(game.world, eid, None, [])
         else:
             poison.turns_remaining -= 1
             if poison.turns_remaining <= 0:

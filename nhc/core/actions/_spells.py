@@ -5,8 +5,9 @@ from __future__ import annotations
 import random
 from typing import TYPE_CHECKING
 
-from nhc.core.actions._helpers import _emit_henchman_died, _entity_name, _msg
-from nhc.core.events import CreatureDied, Event, ItemUsed, MessageEvent
+from nhc.core.actions._death import strike_dead
+from nhc.core.actions._helpers import _entity_name, _msg, tempered
+from nhc.core.events import Event, ItemUsed, MessageEvent
 from nhc.dungeon.model import Terrain
 from nhc.entities.components import Detected, Poison, StatusEffect
 from nhc.i18n import t
@@ -122,16 +123,7 @@ def _use_magic_missile(
             text=t("item.missile_hits", target=target_name, damage=actual),
         ))
         if is_dead(target_health):
-            events.append(CreatureDied(
-                entity=best_eid, killer=actor,
-                max_hp=target_health.maximum,
-            ))
-            events.append(MessageEvent(
-                text=_msg("combat.slain", world,
-                          actor=actor, target=best_eid),
-            ))
-            _emit_henchman_died(world, best_eid, events)
-            world.destroy_entity(best_eid)
+            strike_dead(world, best_eid, actor, events)
 
     return events
 
@@ -213,7 +205,7 @@ def _use_fireball(
         return events
 
     base_damage = roll_dice(consumable.dice)
-    dead_eids: list[tuple[int, int]] = []  # (eid, max_hp)
+    dead_eids: list[int] = []
 
     for eid in targets:
         health = world.get_component(eid, "Health")
@@ -223,25 +215,19 @@ def _use_fireball(
         dex_bonus = stats.dexterity if stats else 0
         dmg = (max(1, base_damage // 2)
                if d20() + dex_bonus >= 12 else base_damage)
+        dmg = tempered(world, eid, dmg, "fire")
         actual = apply_damage(health, dmg)
         name = _entity_name(world, eid)
         events.append(MessageEvent(
             text=t("item.fireball_hits", target=name, damage=actual),
         ))
         if is_dead(health):
-            dead_eids.append((eid, health.maximum))
+            dead_eids.append(eid)
 
     events.append(ItemUsed(entity=actor, item=item, effect="fireball"))
 
-    for eid, max_hp in dead_eids:
-        events.append(CreatureDied(
-            entity=eid, killer=actor, max_hp=max_hp,
-        ))
-        events.append(MessageEvent(
-            text=_msg("combat.slain", world, actor=actor, target=eid),
-        ))
-        _emit_henchman_died(world, eid, events)
-        world.destroy_entity(eid)
+    for eid in dead_eids:
+        strike_dead(world, eid, actor, events)
 
     return events
 
@@ -293,15 +279,7 @@ def _use_damage_nearest(
         ))
 
         if is_dead(target_health):
-            events.append(CreatureDied(
-                entity=best_eid, killer=actor,
-                max_hp=target_health.maximum,
-            ))
-            events.append(MessageEvent(
-                text=_msg("combat.destroyed", world,
-                          actor=actor, target=best_eid),
-            ))
-            world.destroy_entity(best_eid)
+            strike_dead(world, best_eid, actor, events, "combat.destroyed")
 
     return events
 
@@ -703,12 +681,15 @@ def _use_remove_fear(
     actor: int,
     item: int,
 ) -> list[Event]:
-    """Remove paralysis and fear effects from the player."""
+    """Rid the reader of poison and of whatever hinders them."""
     events: list[Event] = []
     status = world.get_component(actor, "StatusEffect")
     if status:
-        status.paralyzed = 0
-        status.sleeping = 0
+        for ill in ("paralyzed", "sleeping", "webbed", "charmed",
+                    "confused", "blinded", "silenced"):
+            setattr(status, ill, 0)
+    if world.has_component(actor, "Poison"):
+        world.remove_component(actor, "Poison")
 
     events.append(MessageEvent(text=t("item.remove_fear_cast")))
     events.append(MessageEvent(text=t("item.remove_fear_active")))

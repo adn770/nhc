@@ -12,7 +12,8 @@ from typing import TYPE_CHECKING
 
 from nhc.core.actions._base import _closed_door_blocks
 from nhc.core.actions._furniture import rummage
-from nhc.core.actions._helpers import _msg, strike_dead
+from nhc.core.actions._death import strike_dead
+from nhc.core.actions._helpers import _msg, tempered
 from nhc.core.actions._household import _done, _rested, in_danger
 from nhc.core.actions._spot import Outcome, Spot, found
 from nhc.core.events import Event, MessageEvent
@@ -126,7 +127,8 @@ def tip_coals(spot: Spot) -> Outcome:
             damage = max(1, damage // 2)
         spot.events.append(MessageEvent(text=_msg(
             "fit.coals_burn", spot.world, target=eid,
-            damage=apply_damage(health, damage))))
+            damage=apply_damage(
+                health, tempered(spot.world, eid, damage, "fire")))))
         if is_dead(health):
             strike_dead(spot.world, eid, spot.actor, spot.events)
     return [], True

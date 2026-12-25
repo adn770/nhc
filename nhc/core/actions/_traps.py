@@ -6,8 +6,9 @@ import logging
 from typing import TYPE_CHECKING
 
 from nhc.core.actions import _gear as gear
+from nhc.core.actions._death import strike_dead
 from nhc.core.actions._helpers import (
-    _msg, has_ring_effect, strike_dead,
+    _msg, tempered,
 )
 from nhc.core.events import Event, MessageEvent, TrapTriggered
 from nhc.entities.components import Poison, Position, StatusEffect
@@ -37,6 +38,12 @@ def _check_traps(
         # Levitating creatures float over traps
         status = world.get_component(entity_id, "StatusEffect")
         if status and (status.levitating > 0 or status.flying > 0):
+            continue
+
+        if (status and status.prot_missiles > 0
+                and trap.effect in ("arrow", "darts")):
+            events.append(MessageEvent(text=_msg(
+                "hindered.missiles", world, actor=entity_id)))
             continue
 
         if trap.owner is not None:
@@ -93,9 +100,8 @@ def _apply_trap_effect(
     # -- Damage traps (pit, fire, gripping) --
     if trap.damage and trap.damage != "0":
         damage = roll_dice(trap.damage)
-        # Ring of elements: halve fire damage
-        if effect == "fire" and has_ring_effect(world, entity_id, "elements"):
-            damage = damage // 2
+        if effect == "fire":
+            damage = tempered(world, entity_id, damage, "fire")
         if health:
             actual = apply_damage(health, damage)
             events.append(TrapTriggered(

@@ -10,7 +10,7 @@ from nhc.core.actions import (
     GiveItemAction,
     SearchAction,
 )
-from nhc.core.actions._combat import _drop_henchman_inventory
+from nhc.core.actions._death import _drop_henchman_inventory
 from nhc.core.actions._henchman import (
     HIRE_COST_PER_LEVEL,
     MAX_HENCHMEN,

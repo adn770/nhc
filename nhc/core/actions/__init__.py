@@ -26,7 +26,7 @@ from nhc.core.actions._helpers import (
     _count_slots_used,
     _det_name,
     _entity_name,
-    _get_armor_magic,
+    armor_bonus,
     _is_player,
     _item_slot_cost,
     _items_at,

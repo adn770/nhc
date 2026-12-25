@@ -13,6 +13,7 @@ from nhc.core import game_input, game_ticks
 from nhc.core.death import DeathHandler
 from nhc.core.hex_session import HexSession
 from nhc.core.npc_interactions import NpcInteractions
+from nhc.core.actions._hindered import hinder, stagger
 from nhc.core.actions import (
     AscendStairsAction,
     BumpAction,
@@ -115,6 +116,7 @@ if TYPE_CHECKING:
     from nhc.utils.llm import LLMBackend
 
 FOV_RADIUS = 5
+LIGHT_BONUS = 4         # with magical light, or eyes for the dark
 # Outdoor site surfaces (town, keep, ruin, cottage, temple courtyards
 # and sub-hex family sites) use a substantially larger sight radius so
 # wandering villagers don't pop in and out of the dungeon-scale FOV
@@ -152,6 +154,14 @@ def _build_macro_kind_tier() -> dict:
 
 
 _MACRO_KIND_TIER = _build_macro_kind_tier()
+
+
+def sight_radius(level, status) -> int:
+    """How far the hero sees, by the place and by what they suffer."""
+    if status is not None and status.blinded > 0:
+        return 1
+    light = status is not None and status.infravision > 0
+    return _fov_radius_for_level(level) + (LIGHT_BONUS if light else 0)
 
 
 def _fov_radius_for_level(level) -> int:
@@ -3874,7 +3884,8 @@ class Game:
         # for the purposes of this cast. Subtract the shadow set
         # after so rooms behind a wall stay invisible instead of
         # partially revealed.
-        radius = _fov_radius_for_level(self.level)
+        radius = sight_radius(self.level, self.world.get_component(
+            self.player_id, "StatusEffect"))
         edge_shadow: set[tuple[int, int]] = set()
         if self.level.interior_edges:
             from nhc.dungeon.edges import edge_shadow_tiles
@@ -3999,21 +4010,12 @@ class Game:
             if not actions:
                 continue
 
-            # Take only the first action for status-effect override
+            # What holds or confuses the hero has its say first.
+            actions = self._hinder(actions)
             action = actions[0]
-
-            # Status effects override player action
             player_status = self.world.get_component(
                 self.player_id, "StatusEffect",
             )
-            if player_status and player_status.paralyzed > 0:
-                player_status.paralyzed -= 1
-                self.renderer.add_message(t("combat.paralyzed_turn"))
-                action = WaitAction(actor=self.player_id)
-            elif player_status and player_status.sleeping > 0:
-                player_status.sleeping -= 1
-                self.renderer.add_message(t("combat.sleeping_turn"))
-                action = WaitAction(actor=self.player_id)
 
             # Resolve player action(s)
             events = []
@@ -4193,6 +4195,16 @@ class Game:
             if self.turn % 10 == 0:
                 _autosave(self, self.save_dir, blocking=False)
 
+    def _hinder(self, actions: list["Action"]) -> list["Action"]:
+        """What the hero does this turn, given what they suffer from."""
+        action, said = hinder(
+            self.world, self.level, self.player_id, actions[0])
+        if said:
+            self.renderer.add_message(said)
+        if action is not actions[0]:
+            return [action]
+        return actions
+
     async def _collect_creature_actions(self) -> list:
         """Schedule AI turns for the current level.
 
@@ -4253,6 +4265,7 @@ class Game:
             ai_action = decide_action(
                 eid, self.world, self.level, self.player_id,
             )
+            ai_action = stagger(self.world, eid, ai_action)
             if ai_action:
                 creature_actions.append(
                     (ai_action,

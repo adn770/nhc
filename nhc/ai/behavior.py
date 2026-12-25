@@ -686,14 +686,15 @@ def decide_action(
 
     # Shrieker: stationary; screams when player enters detection range
     if ai.behavior == "shrieker":
-        if dist <= chase_radius:
+        if dist <= chase_radius and not (status and status.silenced > 0):
             return ShriekAction(actor=entity_id)
         return None
 
     # Banshee: wail when player is in range, then also attack if adjacent
     shadows = has_ring_effect(world, player_id, "shadows")
+    mute = status is not None and status.silenced > 0
     death_wail = world.get_component(entity_id, "DeathWail")
-    if death_wail:
+    if death_wail and not mute:
         wail_range = death_wail.radius // 2 if shadows else death_wail.radius
         if dist <= wail_range:
             return BansheeWailAction(actor=entity_id, player_id=player_id)
@@ -717,7 +718,7 @@ def decide_action(
     # CharmSong: force player toward creature each turn (skip player turn)
     charm_song = world.get_component(entity_id, "CharmSong")
     charm_range = charm_song.radius // 2 if charm_song and shadows else (charm_song.radius if charm_song else 0)
-    if charm_song and dist <= charm_range:
+    if charm_song and not mute and dist <= charm_range:
         p_stats = world.get_component(player_id, "Stats")
         if p_stats:
             player_status = world.get_component(player_id, "StatusEffect")
