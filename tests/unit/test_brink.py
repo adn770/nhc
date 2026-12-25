@@ -113,3 +113,22 @@ def test_who_falls_does_not_land_behind_a_lock_or_in_a_vault():
     for _ in range(30):
         assert Game._place_player_random_floor(game)
         assert world.get_component(hero, "Position").x in (1, 2)
+
+
+@pytest.mark.parametrize("middle", [Terrain.WALL, Terrain.LAVA])
+def test_with_no_stairs_one_still_stands_on_the_floor(middle):
+    """The middle of a cave or of a round hall may be rock, or lava."""
+    level = Level.create_empty("d", "d", 2, 9, 9)
+    for x in range(1, 8):
+        for y in range(1, 8):
+            level.set_tile(x, y, Tile(
+                middle if 2 <= x <= 6 and 2 <= y <= 6 else Terrain.FLOOR))
+    level.rooms = [Room("a", Rect(1, 1, 7, 7), tags=["entry"])]
+    world = World()
+    hero = world.create_entity({"Position": Position(x=0, y=0, level_id="")})
+    game = SimpleNamespace(level=level, world=world, player_id=hero)
+    game._place_player_random_floor = (
+        lambda: Game._place_player_random_floor(game))
+    assert Game._place_player_in_entry_room(game)
+    pos = world.get_component(hero, "Position")
+    assert level.tile_at(pos.x, pos.y).walkable and pos.level_id == "d"

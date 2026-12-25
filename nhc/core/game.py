@@ -5192,20 +5192,7 @@ class Game:
                         break
 
         if not placed:
-            # Fallback: entry room center
-            entry = next(
-                (r for r in self.level.rooms if "entry" in r.tags),
-                self.level.rooms[0] if self.level.rooms else None,
-            )
-            if entry:
-                px, py = entry.rect.center
-                pos = self.world.get_component(
-                    self.player_id, "Position",
-                )
-                if pos:
-                    pos.x = px
-                    pos.y = py
-                    pos.level_id = self.level.id
+            self._place_player_in_entry_room()
 
         # Spawn items that fell with the player (dig-floor hole)
         fallen_items = getattr(event, "fallen_items", [])
@@ -5328,6 +5315,27 @@ class Game:
             pos.x = fx
             pos.y = fy
             pos.level_id = self.level.id
+        return True
+
+    def _place_player_in_entry_room(self) -> bool:
+        """Stand the player as near the middle of the first room as one
+        can: the middle itself may be rock, water or a chasm."""
+        entry = next(
+            (r for r in self.level.rooms if "entry" in r.tags),
+            self.level.rooms[0] if self.level.rooms else None)
+        if entry is None:
+            return self._place_player_random_floor()
+        cx, cy = entry.rect.center
+        free = [
+            (x, y) for x, y in entry.floor_tiles()
+            if (tile := self.level.tile_at(x, y)) is not None
+            and tile.walkable and tile.terrain is not Terrain.WATER]
+        pos = self.world.get_component(self.player_id, "Position")
+        if not free or pos is None:
+            return self._place_player_random_floor()
+        pos.x, pos.y = min(free, key=lambda s: (
+            (s[0] - cx) ** 2 + (s[1] - cy) ** 2, s))
+        pos.level_id = self.level.id
         return True
 
     def _place_henchmen_near_player(self) -> None:
