@@ -215,6 +215,48 @@ def wash_gold(spot: Spot) -> Outcome:
     return found(spot, spot.drop([("gold", 1.0, "2d6")])), True
 
 
+def rub_toad(spot: Spot) -> Outcome:
+    """One rubs its back and hopes; one never knows with toads."""
+    roll = d20()
+    if roll <= 5:
+        return [t("outdoors.toad_croak")], True
+    if roll <= 12:
+        names = spot.drop([("gold", 1.0, "2d6")])
+        return [t("outdoors.toad_coins", items=", ".join(names))], True
+    status = spot.status()
+    status.blessed = max(status.blessed, 80)
+    return [t("outdoors.toad_luck")], True
+
+
+def touch_cube(spot: Spot) -> Outcome:
+    """It shows the way, gives one other eyes, or is too much."""
+    status, roll = spot.status(), d20()
+    if roll <= 6:
+        status.confused = max(status.confused, 8)
+        return [t("outdoors.cube_dizzy")], True
+    place = point_out(spot.hex_world, 2 * FAR) if roll > 12 else None
+    if place is None:
+        status.infravision = max(status.infravision, 200)
+        return [t("outdoors.cube_eyes")], True
+    return [t("outdoors.cube_shows", **place)], True
+
+
+def crawl_in(spot: Spot) -> Outcome:
+    return _tomb(spot, 5)
+
+
+def catch_frog(spot: Spot) -> Outcome:
+    return [t("outdoors.frog")], True
+
+
+def pick_up_toad(spot: Spot) -> Outcome:
+    return [t("outdoors.toad")], True
+
+
+def catch_lizard(spot: Spot) -> Outcome:
+    return [t("outdoors.lizard")], True
+
+
 WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "lookout": look_out, "climb": climb, "bathe": bathe,
     "star": chip_star, "tar": reach_in_tar, "ice": look_under_ice,
@@ -224,7 +266,9 @@ WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "beacon": light_beacon, "hut": rest_in_hut, "hold": look_in_hold,
     "bier": rob_bier, "amber": pry_amber, "geyser": stand_by_geyser,
     "pitcher": reach_in_pitcher, "ice block": break_ice,
-    "gold": wash_gold,
+    "gold": wash_gold, "stone toad": rub_toad, "cube": touch_cube,
+    "naveta": crawl_in, "frog": catch_frog, "toad": pick_up_toad,
+    "lizard": catch_lizard,
 }
 WORDS = tuple(f"outdoors.{k}" for k in (
     "tower_view", "tower_known", "tree_fall", "tree_leaves", "tree_view",
@@ -233,4 +277,6 @@ WORDS = tuple(f"outdoors.{k}" for k in (
     "barrow_turf", "barrow_fall", "mine_dark", "mine_wakes", "mine_falls",
     "beacon_cold", "beacon_alone", "beacon_answer", "hut", "hold_rats",
     "bier_wakes", "amber_hard", "geyser_scalds", "geyser_warm",
-    "pitcher_shuts", "block_hard", "block_wakes", "gold_none"))
+    "pitcher_shuts", "block_hard", "block_wakes", "gold_none",
+    "toad_croak", "toad_coins", "toad_luck", "cube_dizzy", "cube_eyes",
+    "cube_shows", "frog", "toad", "lizard"))

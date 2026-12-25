@@ -12824,6 +12824,56 @@
       "op": {
         "__type": "FixtureOpT",
         "regionRef": "",
+        "kind": "Prop",
+        "anchors": [
+          {
+            "__type": "AnchorT",
+            "x": 54,
+            "y": 14,
+            "variant": 24,
+            "orientation": 0,
+            "scale": 0,
+            "cxOff": 154,
+            "groupId": 1,
+            "cyOff": 154,
+            "pad0": 0
+          }
+        ],
+        "seed": 42,
+        "scale": 0.6200000047683716
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
+        "kind": "Prop",
+        "anchors": [
+          {
+            "__type": "AnchorT",
+            "x": 31,
+            "y": 31,
+            "variant": 25,
+            "orientation": 0,
+            "scale": 0,
+            "cxOff": 154,
+            "groupId": 1,
+            "cyOff": 154,
+            "pad0": 0
+          }
+        ],
+        "seed": 42,
+        "scale": 0.6200000047683716
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
         "kind": "Bush",
         "anchors": [
           {

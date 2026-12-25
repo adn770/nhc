@@ -20,6 +20,7 @@ import html
 import io
 import os
 import random
+import math
 import re
 import sys
 import traceback
@@ -498,12 +499,36 @@ def authored(path: str, nth: int, scale: float = 1.0) -> Image.Image:
         draw_level(level, scale=scale, labels=False).svg))
 
 
+# Drawn over more squares than the one they stand on.
+BROAD = {"well": 2, "square-well": 2, "tree": 2}
+
+
+def pair(name: str, outdoors: bool) -> Level:
+    """A thing from near, and turned and smaller beside it."""
+    span = THINGS[name].span
+    own = max(span, BROAD.get(name, 1))
+    near, far = (1.6, 1.0) if own > 1 else (
+        2.0 if THINGS[name].spills else 2.6, 1.4)
+    wide, less = (math.ceil(own * k) + (own > 1) for k in (near, far))
+    level, _ = _chamber(wide + less + 1, max(4, wide), outdoors=outdoors,
+                        floor="ashlar", wear=())
+
+    def middle(first: int, squares: int) -> tuple[int, float]:
+        """The middle of some squares: things are placed by theirs."""
+        at = first + squares / 2 - 0.5
+        return int(at), at - int(at)
+
+    for first, squares, size, facing in (
+            (1, wide, near, "south"), (wide + 2, less, far, "east")):
+        x, dx = middle(first, squares)
+        y, dy = middle(1, level.height - 2)
+        level.decor.append(Decor(name, x, y, dx=dx, dy=dy, size=size,
+                                 facing=facing))
+    return level
+
+
 def thing(name: str, outdoors: bool) -> Image.Image:
-    """From near, and turned and smaller."""
-    level, _ = _chamber(6, 4, outdoors=outdoors, floor="ashlar", wear=())
-    level.decor = [Decor(name, 2, 2, size=2.6),
-                   Decor(name, 5, 2, facing="east", size=1.4)]
-    return _plate(level, 1.6)
+    return _plate(pair(name, outdoors), 1.6)
 
 
 def bridge(name: str) -> Image.Image:

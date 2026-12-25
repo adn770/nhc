@@ -50,6 +50,39 @@ def thing_use(thing):
     return THINGS[thing].use
 
 
+@pytest.mark.parametrize("roll, key", [
+    (2, "toad_croak"), (9, "toad_coins"), (18, "toad_luck")])
+def test_one_never_knows_with_a_toad_of_stone(monkeypatch, roll, key):
+    rolls(monkeypatch, roll)
+    room = Room("stone-toad")
+    said, spent = work(room, "stone-toad")
+    assert spent and len(said) == 1
+    start = t(f"outdoors.{key}", items="@").split("@")[0]
+    assert said[0].startswith(start)
+    status = room.world.get_component(room.hero, "StatusEffect")
+    assert (status is not None and status.blessed > 0) == (
+        key == "toad_luck")
+
+
+def test_the_cube_shows_a_place_or_gives_eyes_or_is_too_much(monkeypatch):
+    hw = _world()
+    hw.cells[HexCoord(3, 0)].feature = HexFeatureType.CITY
+    rolls(monkeypatch, 20)
+    work(Room("black-cube"), "black-cube", hw)
+    assert HexCoord(3, 0) in hw.revealed
+    for roll, what in ((9, "infravision"), (2, "confused")):
+        rolls(monkeypatch, roll)
+        room = Room("black-cube")
+        assert work(room, "black-cube", hw)[1]
+        status = room.world.get_component(room.hero, "StatusEffect")
+        assert getattr(status, what) > 0
+
+
+@pytest.mark.parametrize("beast", ["frog", "toad", "lizard"])
+def test_small_beasts_get_away(beast):
+    assert work(Room(beast), beast) == ([t(f"outdoors.{beast}")], True)
+
+
 def test_from_a_tower_one_sees_the_land_about():
     hw = _world()
     said, spent = work(Room("watchtower"), "watchtower", hw)

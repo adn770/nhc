@@ -14707,6 +14707,56 @@
       "op": {
         "__type": "FixtureOpT",
         "regionRef": "",
+        "kind": "Prop",
+        "anchors": [
+          {
+            "__type": "AnchorT",
+            "x": 4,
+            "y": 2,
+            "variant": 24,
+            "orientation": 0,
+            "scale": 0,
+            "cxOff": 154,
+            "groupId": 1,
+            "cyOff": 154,
+            "pad0": 0
+          }
+        ],
+        "seed": 99,
+        "scale": 0.6200000047683716
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
+        "kind": "Prop",
+        "anchors": [
+          {
+            "__type": "AnchorT",
+            "x": 44,
+            "y": 34,
+            "variant": 25,
+            "orientation": 0,
+            "scale": 0,
+            "cxOff": 154,
+            "groupId": 1,
+            "cyOff": 154,
+            "pad0": 0
+          }
+        ],
+        "seed": 99,
+        "scale": 0.6200000047683716
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
         "kind": "Skull",
         "anchors": [
           {

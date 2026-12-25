@@ -264,3 +264,30 @@ def test_camels_only_go_with_caravans_of_dry_lands():
             level = _site(Minor.CARAVAN, seed, biome).surface
             camels = any(d.thing == "camel" for d in level.decor)
             assert camels is (biome is Biome.SANDLANDS), seed
+
+
+def test_lotus_grows_on_the_water_and_frogs_sit_about_it():
+    seen = set()
+    for seed in range(10):
+        level = _site(Minor.LOTUS_POND, seed, Biome.MARSH).surface
+        for d in level.decor:
+            if d.thing.startswith("lotus"):
+                assert level.tile_at(d.x, d.y).terrain is Terrain.WATER
+            seen.add(d.thing)
+    assert {"lotus-leaves", "lotus-flower", "frog", "toad",
+            "stone-toad"} <= seen
+
+
+def test_navetas_and_strange_blocks_have_company():
+    seen = set()
+    for seed in range(20):
+        for kind in (Minor.NAVETA, Minor.STRANGE_BLOCKS):
+            seen |= {d.thing for d in _site(kind, seed).surface.decor}
+    assert {"talayotic-table", "naveta", "carved-block", "stacked-blocks",
+            "stone-sphere", "stone-figure", "lizard"} <= seen
+
+
+def test_no_frogs_in_the_snow():
+    for seed in range(10):
+        level = _site(Minor.BARROW, seed, Biome.ICELANDS, water="lake").surface
+        assert not {d.thing for d in level.decor} & {"frog", "toad", "lizard"}

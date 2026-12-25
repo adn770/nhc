@@ -697,7 +697,7 @@ def game_board(rng: random.Random, depth: int) -> SpecialRoom:
     """A game that somebody left before its end."""
     dark = rng.choice(("black-glass", "opus-reticulatum"))
     spots = rng.sample([(x, y) for x in range(8) for y in range(8)], 7)
-    pieces = ("statue", "statue", "statue", "obelisk", "idol", "pedestal",
+    pieces = ("stone-guardian", "stone-figure", "statue", "obelisk", "idol", "pedestal",
               "armor-stand")
     return SpecialRoom(
         (12, 12), ("rect 12x12 at 6:6 round 1",),
@@ -719,7 +719,8 @@ def weeping_shrine(rng: random.Random, depth: int) -> SpecialRoom:
         inlays=(("mosaic", ("drop 7.4 at 6.5:11.2",)),),
         pools=(("water", ("drop 5 at 6.5:11.6",)),),
         runs=("groove along drop 7.4 at 6.5:11.2",),
-        things=("statue on 6.5:5.5 size 1.4", "lily-pads",
+        things=(rng.choice(("statue", "stone-figure", "stone-toad"))
+                + " on 6.5:5.5 size 1.4", "lotus-flower",
                 "candelabrum on 2.5:11.5", "candelabrum on 10.5:11.5",
                 "urn x2"),
         loot=("prize", "gem"), guards=1)

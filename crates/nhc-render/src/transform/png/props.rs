@@ -17,6 +17,7 @@
 //! row of equal parts repeat instead.
 
 use super::bridges;
+use super::relief;
 use super::prop_shapes::{Prop, Shape, PROPS};
 use crate::ir::{Anchor, FixtureKind};
 use crate::painter::{
@@ -237,6 +238,15 @@ fn ring(n: usize, outer: f32, inner: f32, turn: f32) -> Vec<(f32, f32)> {
         .collect()
 }
 
+/// How far a thing is turned, clockwise, in radians.
+pub(crate) fn turn_of(a: &Anchor) -> f32 {
+    std::f32::consts::TAU * if a.orientation() & 0x80 != 0 {
+        f32::from(a.orientation() & 0x7F) / 128.0
+    } else {
+        f32::from(a.orientation() & 3) / 4.0
+    }
+}
+
 /// Paint the plan view of `kind` about the anchor's tile. `scale` is
 /// how much the caller is enlarging it.
 pub(crate) fn paint(
@@ -257,6 +267,17 @@ pub(crate) fn paint(
         out: ((long - 1.0) / 2.0, (deep - 1.0) / 2.0),
         pen: pen(scale),
     };
+    if kind == FixtureKind::Prop {
+        // It must know its turn, for the light not to turn with it.
+        let stone = PROPS.get(variant as usize)
+            .and_then(|p| relief::named(p.name));
+        if let Some(stone) = stone {
+            let turn = turn_of(a);
+            relief::paint(stone, t.painter, t.x + CELL / 2.0,
+                          t.y + CELL / 2.0, turn, t.pen);
+            return;
+        }
+    }
     if long > 1.0 && repeats(kind, variant) {
         let first = t.x - t.out.0 * CELL;
         t.out.0 = 0.0;

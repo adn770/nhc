@@ -141,6 +141,25 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
        use="runes"),
     _t("cairn", _K.Cairn, "munt de pedres", "mojón", turns=False, solid=True,
        use="cairn"),
+    # In relief (``relief.rs``): the light on them does not turn.
+    _p("stone-toad", "gripau de pedra", "sapo de piedra", solid=True,
+       spills=True, use="stone toad"),
+    _p("stone-figure", "figura encaputxada", "figura encapuchada",
+       turns=False, solid=True, spills=True, use="pray"),
+    _p("stone-guardian", "guardià de pedra", "guardián de piedra",
+       turns=False, solid=True, spills=True, use="pray"),
+    _p("stone-sphere", "esfera de pedra", "esfera de piedra",
+       turns=False, solid=True, spills=True, use="runes"),
+    _p("black-cube", "cub negre", "cubo negro", turns=False, solid=True,
+       spills=True, use="cube"),
+    _p("carved-block", "bloc gravat", "bloque grabado", turns=False,
+       solid=True, spills=True, use="runes"),
+    _p("stacked-blocks", "blocs apilats", "bloques apilados",
+       solid=True, spills=True, use="cairn"),
+    _p("talayotic-table", "taula talaiòtica", "taula talayótica", solid=True,
+       spills=True, use="pray"),
+    _p("naveta", "naveta", "naveta", solid=True, spills=True,
+       use="naveta"),
     _t("boulder", _K.Boulder, "roca", "roca", PLAN, solid=True),
     _t("small-boulder", _K.Boulder, "pedra", "piedra", PLAN | 1),
     _p("rubble", "runa", "escombros", turns=False,
@@ -371,6 +390,11 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
     _p("palm", "palmera", "palmera", turns=False),
     _p("reeds", "canyís", "cañas", turns=False),
     _p("lily-pads", "nenúfars", "nenúfares"),
+    _p("lotus-leaves", "fulles de lotus", "hojas de loto"),
+    _p("lotus-flower", "flor de lotus", "flor de loto", use="herbs"),
+    _p("frog", "granota", "rana", use="frog"),
+    _p("toad", "gripau", "sapo", use="toad"),
+    _p("lizard", "sargantana", "lagartija", use="lizard"),
   ),
   "Camp, farm and shore": (
     _t("tent", _K.Tent, "tenda", "tienda", PLAN, solid=True),
@@ -515,6 +539,10 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
     _p("teleporter", "teletransportador", "teletransportador", flat=True),
     _p("gate-ring", "porta d'estels", "puerta de estrellas", grows=True),
     _p("lift", "elevador", "elevador", turns=False, flat=True),
+    _p("lift-up", "elevador que puja", "elevador que sube",
+       turns=False, flat=True),
+    _p("lift-down", "elevador que baixa", "elevador que baja",
+       turns=False, flat=True),
     _p("floor-hatch", "escotilla", "escotilla", flat=True),
     _p("reactor", "reactor", "reactor", turns=False, solid=True,
        use="power"),
@@ -635,6 +663,8 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
   "Marks on the map": (
     _p("arrow", "fletxa", "flecha"),
     _p("cross", "aspa", "aspa", turns=False),
+    _p("way-up", "senyal de pujada", "señal de subida", turns=False),
+    _p("way-down", "senyal de baixada", "señal de bajada", turns=False),
   ),
 }
 
@@ -714,6 +744,9 @@ FEATURE_THINGS: dict[str, tuple[str, float]] = {
     "sluice": ("sluice", 2.4),
     "fish_rack": ("fish-rack", 2.0),
     "wash_tub": ("washbasin", 1.4),
+    "pond_toad": ("stone-toad", 2.2),
+    "naveta": ("naveta", 4.4),
+    "black_cube": ("black-cube", 2.6),
 }
 
 

@@ -360,7 +360,8 @@ def stone_people(c: Country, at: Square, tag: str) -> None:
     for _ in range(c.rng.randint(6, 11)):
         near = (at[0] + round(c.rng.gauss(0, 3)),
                 at[1] + round(c.rng.gauss(0, 2.4)))
-        c.put("statue", *near, jitter=0.15, size=c.rng.uniform(0.9, 1.2),
+        c.put(c.rng.choice(("statue", "stone-figure", "stone-guardian")),
+              *near, jitter=0.15, size=c.rng.uniform(0.9, 1.2),
               holds=one_of(c, ("gold", "2d6"), ("dagger", ""), ("torch", ""))
               if c.rng.random() < 0.3 else ())
     strewn(c, at, ("rubble", "small-boulder", "bones"), 6, 3)
@@ -599,6 +600,67 @@ def oasis(c: Country, at: Square, tag: str) -> None:
           ("rug", 0.5, {}), ("amphora", 0.7, {}), ("sack-pile", 0.5, {}))
 
 
+def beasts(c: Country, at: Square, kinds: tuple[str, ...],
+           count: int) -> None:
+    """Small ones, looking every way."""
+    for spot in c.rng.sample(ring(c, at, 3, 12), count):
+        c.put(c.rng.choice(kinds), *spot, jitter=0.25, size=0.65,
+              turn=c.rng.uniform(0, 360))
+
+
+def lotus_pond(c: Country, at: Square, tag: str) -> None:
+    """A still pond that somebody once set toads of stone to watch."""
+    x, y = at
+    pool = c.blob((x + c.rng.randint(-1, 1), y - 5),
+                  c.rng.uniform(3.6, 4.6), flat=0.75)
+    pool = {s for s in pool if s[1] < y - 1}
+    c.flood(pool)
+    if not c.water & pool:
+        c.flood({(x + i, y - 3) for i in (-1, 0, 1)})
+    c.taken |= {(x + i, y + j) for i in (-1, 0, 1) for j in (-1, 0, 1)}
+    for i in (-3, 3):
+        if c.rng.random() < 0.7:
+            c.put("stone-toad", x + i, y, size=1.4)
+    c.lotus(0.4)
+    c.reeds(0.35)
+    strewn(c, at, ("fern", "flowers"), 4, 3)
+    beasts(c, at, ("frog", "frog", "toad"), c.rng.randint(3, 6))
+
+
+def navetas(c: Country, at: Square, tag: str) -> None:
+    """The tombs of the first people here, like ships turned over."""
+    x, y = at
+    c.taken |= {(x + i, y + j) for i in (-1, 0, 1) for j in (-2, -1, 0, 1)}
+    c.ground(_MOOR.get(c.biome, ("heath",))[0], c.blob(at, 5))
+    side = c.rng.choice((-1, 1))
+    if c.rng.random() < 0.6:
+        c.put("talayotic-table", x + 4 * side, y + c.rng.randint(-1, 2), size=2.2)
+    if c.rng.random() < 0.6:
+        c.put("naveta", x - 5 * side, y - c.rng.randint(0, 2),
+              size=c.rng.uniform(2.2, 3.0), turn=c.rng.uniform(-25, 25))
+    for spot in c.rng.sample(ring(c, at, 5, 12), c.rng.randint(3, 6)):
+        c.put("monolith", *spot, jitter=0.2, size=c.rng.uniform(0.9, 1.4))
+    strewn(c, at, ("small-boulder", "small-boulder", "rubble"),
+           c.rng.randint(6, 10), 3.4)
+    beasts(c, at, ("lizard",), c.rng.randint(0, 2))
+
+
+def strange_blocks(c: Country, at: Square, tag: str) -> None:
+    """Nobody knows who left them, nor how they were brought."""
+    c.taken |= {(at[0] + i, at[1] + j) for i in (-1, 0, 1)
+                for j in (-1, 0, 1)}
+    if c.rng.random() < 0.6:
+        pave(c, {s for s in c.blob(at, 4) if c.rng.random() < 0.7})
+    blocks = ("carved-block", "stacked-blocks", "stone-sphere",
+              "carved-block", "stone-figure")
+    count = c.rng.randint(4, 8)
+    for spot in ring(c, at, c.rng.uniform(3.4, 4.4), count):
+        if c.rng.random() < 0.85:
+            c.put(c.rng.choice(blocks), *spot, size=c.rng.uniform(1.2, 1.8))
+    strewn(c, at, ("small-boulder", "rubble"), c.rng.randint(3, 6), 3)
+    beasts(c, at, ("lizard",), c.rng.randint(0, 2))
+
+
 def tar_pits(c: Country, at: Square, tag: str) -> None:
     c.ground("mud", c.blob(at, 5))
     c.taken |= {(at[0] + i, at[1] + j) for i in (-1, 0, 1)
@@ -759,6 +821,13 @@ LANDMARKS: dict[Minor, Landmark] = {
     Minor.GIANT_BONES: Landmark("giant_skull", skeleton),
     Minor.OASIS: Landmark("campfire", oasis, 6,
                           folk=("campsite_traveller",), chance=0.6),
+    Minor.LOTUS_POND: Landmark("pond_toad", lotus_pond, 6,
+                               folk=("hermit", "pilgrim"),
+                               chance=0.25),
+    Minor.NAVETA: Landmark("naveta", navetas, 5, theme="crypt",
+                           foes=("skeleton", "zombie"), chance=0.3, most=2),
+    Minor.STRANGE_BLOCKS: Landmark("black_cube", strange_blocks, 5,
+                                   folk=("pilgrim",), chance=0.2),
     Minor.TAR_PIT: Landmark("tar_pool", tar_pits),
     Minor.FROZEN_POOL: Landmark("ice_hole", frozen_pool,
                                 folk=("hermit",), chance=0.3),

@@ -9,6 +9,7 @@ from pathlib import Path
 import nhc_render
 import pytest
 import yaml
+from PIL import ImageChops
 
 from nhc.dungeon.furnish import FURNISHINGS, PATTERNS
 from nhc.dungeon.shapes import KINDS
@@ -151,3 +152,21 @@ def test_what_is_no_longer_drawn_is_taken_away(tmp_path):
     gallery.make(some, tmp_path, jobs=1, tidy=True)
     assert not (tmp_path / "walls" / "straw.webp").exists()
     assert (tmp_path / "mine.txt").exists()
+
+
+@pytest.mark.parametrize("name", [
+    k for k, kind in THINGS.items() if kind.span > 1 or k in gallery.BROAD])
+def test_the_two_pictures_of_a_broad_thing_stand_apart(name):
+    """Wells and fountains were drawn one upon the other."""
+    level = gallery.pair(name, False)
+    both, level.decor = level.decor, []
+    bare = gallery._plate(level, 1.0)
+    boxes = []
+    for item in both:
+        level.decor = [item]
+        boxes.append(ImageChops.difference(
+            gallery._plate(level, 1.0), bare).getbbox())
+    (left, top, right, low), (left2, top2, right2, low2) = boxes
+    assert right < left2
+    assert min(left, top, top2) > 0
+    assert right2 < bare.width and max(low, low2) < bare.height

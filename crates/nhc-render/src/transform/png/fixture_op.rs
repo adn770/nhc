@@ -1888,12 +1888,10 @@ fn placement(
         return (None, None);
     }
     let angle = if kind == FixtureKind::Stair {
-        f32::from((a.orientation() >> 1) & 3) / 4.0
-    } else if a.orientation() & 0x80 != 0 {
-        f32::from(a.orientation() & 0x7F) / 128.0
+        f32::from((a.orientation() >> 1) & 3) / 4.0 * std::f32::consts::TAU
     } else {
-        f32::from(a.orientation() & 3) / 4.0
-    } * std::f32::consts::TAU;
+        super::props::turn_of(a)
+    };
     let shift = |v: u8| {
         if v == 0 { 0.0 } else { (f64::from(v) - 128.0) / 64.0 * CELL }
     };

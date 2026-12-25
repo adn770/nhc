@@ -134,6 +134,32 @@ def stair_heading(level: Any, x: int, y: int) -> str:
     return min(ways, key=to_wall) if ways else "east"
 
 
+_WAY_MARK = 0.62        # of a square
+_WAY_ASIDE = 0.40       # squares from the middle, to the south-east
+
+
+def _way_marks(level: Any) -> list[Any]:
+    """An arrow at the corner of whatever leads to another floor. It
+    does not turn with the stairs: up is up on every map. A lift has its
+    own, as large as itself."""
+    from nhc.dungeon.model import Decor, StairLook
+
+    looks = getattr(level, "stair_looks", None) or {}
+    out: list[Any] = []
+    for x, y, tile in level.iter_world():
+        if tile.feature not in ("stairs_up", "stairs_down"):
+            continue
+        look = looks.get((x, y)) or StairLook()
+        if look.style == "lift":
+            continue
+        aside = _WAY_ASIDE * look.size
+        out.append(Decor(
+            "way-down" if tile.feature == "stairs_down" else "way-up", x, y,
+            size=_WAY_MARK * max(1.0, look.size ** 0.5),
+            dx=look.dx + aside, dy=look.dy + aside))
+    return out
+
+
 def _stair_ops(level: Any) -> tuple[list[OpEntryT], list[Any]]:
     """Ops for the flights, and ladders and holes as things.
 
@@ -153,8 +179,8 @@ def _stair_ops(level: Any) -> tuple[list[OpEntryT], list[Any]]:
         look = looks.get((x, y)) or StairLook()
         going = stair_heading(level, x, y)
         if look.style in ("ladder", "trapdoor", "shaft", "lift", "hatch"):
-            thing = {"lift": "lift", "hatch": "floor-hatch"}.get(
-                look.style, "ladder")
+            thing = {"lift": "lift-down" if down else "lift-up",
+                     "hatch": "floor-hatch"}.get(look.style, "ladder")
             if look.style == "trapdoor" and down:
                 thing = "trapdoor"
             elif look.style == "ladder" and down:
@@ -466,6 +492,7 @@ def emit_fixtures(builder: Any) -> list[OpEntryT]:
 
     # 7. Things: the centrepiece tags of small sites, and decor.
     result.extend(_thing_ops(level, seed, stair_things))
+    result.extend(_ops_of(_way_marks(level), seed))
     # The chimneys stand on the roofs, above all but the crowns of trees.
     site = getattr(builder, "site", None)
     if site is not None and level is getattr(site, "surface", None):

@@ -10,7 +10,8 @@ from PIL import Image
 
 from nhc.dungeon.model import Level, Rect, Room, StairLook, Terrain, Tile
 from nhc.rendering._ir_helpers import CELL, PADDING
-from nhc.rendering.emit.fixture import stair_heading
+from nhc.rendering.emit import fixture
+from nhc.rendering.emit.fixture import STAIR_STYLES, stair_heading
 from nhc.rendering.ir_emitter import build_floor_ir
 
 # Where the stairs stand in a 7x7 room, by the way they go.
@@ -25,6 +26,12 @@ def _room(at, feature="stairs_down") -> Level:
     level.rooms = [Room(id="r", rect=Rect(1, 1, 7, 7))]
     level.tile_at(*at).feature = feature
     return level
+
+
+@pytest.fixture
+def no_marks(monkeypatch):
+    """The stairs alone, without the arrow at their corner."""
+    monkeypatch.setattr(fixture, "_way_marks", lambda level: [])
 
 
 def _ink(level: Level, at) -> Image.Image:
@@ -66,7 +73,7 @@ def _dark_end(level: Level, at) -> str:
 
 
 @pytest.mark.parametrize("side", AT)
-def test_stairs_go_into_the_wall_they_stand_at(side):
+def test_stairs_go_into_the_wall_they_stand_at(side, no_marks):
     level = _room(AT[side])
     assert stair_heading(level, *AT[side]) == side
     # Down is into the dark, and up is nearer to the eye.
@@ -95,7 +102,7 @@ def test_what_the_author_says_goes_first():
     assert stair_heading(level, *AT["west"]) == "north"
 
 
-def test_every_kind_of_stairs_has_a_look_for_each_way():
+def test_every_kind_of_stairs_has_a_look_for_each_way(no_marks):
     seen = {}
     for style in ("straight", "spiral", "ladder", "trapdoor", "shaft"):
         for feature in ("stairs_up", "stairs_down"):
@@ -119,7 +126,7 @@ def test_big_stairs_cover_more_squares():
     assert _ink(level, (3, 4)).tobytes() != _ink(small, (3, 4)).tobytes()
 
 
-def test_a_spiral_turns_the_same_way_on_both_floors():
+def test_a_spiral_turns_the_same_way_on_both_floors(no_marks):
     """Down is up in a mirror: the same stair, entered from its top."""
     def halves(feature):
         level = _room((4, 4), feature)
@@ -136,3 +143,26 @@ def test_a_spiral_turns_the_same_way_on_both_floors():
     # From its top: the wide steps, which have the light, are the same.
     above, below = (sum(half.tobytes()) for half in halves("stairs_down"))
     assert below > above
+
+
+@pytest.mark.parametrize("style", STAIR_STYLES)
+def test_an_arrow_says_which_way(style):
+    """The same for all of them, and upright however they are turned."""
+    for feature, mark, lift in (("stairs_up", "way-up", "lift-up"),
+                                ("stairs_down", "way-down", "lift-down")):
+        for going in ("east", "north"):
+            level = _room((4, 4), feature)
+            level.stair_looks[4, 4] = StairLook(style, going=going)
+            marks = fixture._way_marks(level)
+            things = [d.thing for d in fixture._stair_ops(level)[1]]
+            if style == "lift":
+                assert things == [lift] and not marks
+            else:
+                assert [d.thing for d in marks] == [mark]
+                assert not marks[0].facing and not marks[0].turn
+
+
+def test_no_arrow_where_there_are_no_stairs():
+    level = _room((4, 4))
+    level.tile_at(4, 4).feature = None
+    assert not fixture._way_marks(level)

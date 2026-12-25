@@ -62,6 +62,7 @@ def assemble_wild(
     if water and rng.random() < 0.5:
         landing(land)
     land.undergrowth()
+    land.small_life()
     return Site(id=site_id, kind="wild", buildings=[], surface=land.surface,
                 enclosure=None, open_country=True)
 
@@ -88,6 +89,7 @@ def wild_beasts(
     return [(kind, at) for at in spots[:count * 3:3]]
 
 
+_TOO_COLD = frozenset({Biome.ICELANDS, Biome.DEADLANDS})
 # Where no grass grows, what lies upon the things that wear it.
 _COVERS = {Biome.ICELANDS: "snowy-", Biome.DEADLANDS: "ashen-"}
 _GRASSY = ("grave-mound", "barrow-mound", "fallen-barrow", "turf-door")
@@ -275,6 +277,45 @@ class Country:
         for x, y in self.shore():
             if self.rng.random() < share:
                 self.put("reeds", x, y, jitter=0.2)
+
+    def lotus(self, share: float) -> None:
+        """Leaves of lotus upon the water, some with a flower or a frog."""
+        busy = {(d.x, d.y) for d in self.surface.decor}
+        for x, y in sorted(self.water - busy - self.bridge):
+            if self.rng.random() >= share:
+                continue
+            how = {"dx": self.rng.uniform(-0.2, 0.2),
+                   "dy": self.rng.uniform(-0.2, 0.2),
+                   "turn": self.rng.uniform(0, 90)}
+            thing = self.rng.choice(("lotus-leaves", "lotus-leaves",
+                                     "lotus-flower"))
+            self.surface.decor.append(Decor(
+                thing, x, y, size=self.rng.uniform(1.0, 1.5), **how))
+            if thing == "lotus-leaves" and self.rng.random() < 0.15:
+                self.surface.decor.append(Decor(
+                    "frog", x, y, size=0.55, **how))
+
+    def small_life(self) -> None:
+        """Frogs by the water, and lizards on the warm stones. It has an
+        rng of its own, so that it moves nothing else."""
+        if self.biome in _TOO_COLD:
+            return
+        rng = random.Random(f"{self.surface.id}:small-life")
+        busy = {(d.x, d.y) for d in self.surface.decor}
+        for x, y in self.shore():
+            if (x, y) not in busy and rng.random() < 0.05:
+                self.surface.decor.append(Decor(
+                    rng.choice(("frog", "frog", "toad")), x, y, size=0.7,
+                    turn=rng.uniform(0, 360)))
+        stones = [d for d in self.surface.decor
+                  if d.thing in ("boulder", "small-boulder", "rubble")]
+        for stone in stones:
+            at = (stone.x + rng.choice((-1, 1)), stone.y)
+            if rng.random() < 0.06 and at not in busy | self.taken and (
+                    self.inside(at)):
+                busy.add(at)
+                self.surface.decor.append(Decor(
+                    "lizard", *at, size=0.8, turn=rng.uniform(0, 360)))
 
     # ── what the hex map says ──
 
