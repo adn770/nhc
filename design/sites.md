@@ -341,7 +341,8 @@ its land:
   water colour, the marks of its land (`painter/ground.rs`) and a darker
   edge where the paint dried.
 - **Open water** (`families/liquid.rs`) has shallows, broken banks and
-  the waves of `painter/water.rs`.
+  the waves of `painter/water.rs`. Far from any shore it is deep: darker,
+  with some large waves. In a river the waves lean with the banks.
 - **Pools in rooms** are a deeper wash with a pale rim and no waves:
   their squares are small and things stand in them.
 - **Everything that stands on them** goes through `InkPainter::soft`

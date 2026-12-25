@@ -220,6 +220,7 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
         water = material_liquid(style=LIQUID_WATER, seed=0)
         if authored:
             water.subPattern = LIQUID_SHORE
+            water.seed = ctx.seed
         result.append(_wrap(_make_paint_op(region_ref=rid, material=water)))
     for rid in terrain_region_ids["lava"]:
         result.append(_wrap(_make_paint_op(

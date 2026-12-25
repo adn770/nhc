@@ -26,6 +26,8 @@ use rand_pcg::Pcg64Mcg;
 
 use super::region_path::outline_to_path;
 use crate::ir::{FloorIR, Outline, Region, StampOp};
+use crate::painter::ground::{round, Dice};
+use crate::painter::water::{self, Kind};
 use crate::painter::{Color, FillRule, LineCap, LineJoin, Paint, Painter, PathOps, Stroke, Vec2};
 use crate::primitives::floor_detail::{
     floor_detail_shapes, paint_floor_detail_side, FloorDetailShape,
@@ -528,18 +530,16 @@ fn paint_puddles(
     );
 }
 
-/// Ripples bit (Liquid:Water) — static concentric-ring patterns.
-/// Per hit, stroke 1-2 circles centred in the tile to read as
-/// surface motion.
+/// Ripples bit (Liquid:Water) — the water of a room hardly moves: now
+/// and then a small wave of the kinds that the open water has.
 fn paint_ripples(
     painter: &mut dyn Painter,
     outline: &Outline<'_>,
     region_path: &PathOps,
     seed: u64,
 ) {
-    const RIPPLE_INK: Color = Color::rgba(0x4A, 0x78, 0x88, 1.0);
-    const RIPPLE_PROB: f64 = 0.45;
-    const RIPPLE_OPACITY: f32 = 0.35;
+    const RIPPLE_PROB: f64 = 0.22;
+    const RIPPLE_OPACITY: f32 = 0.6;
     const RIPPLE_SEED_SALT: u64 = 0x_77AA_2E22_7E2E_7A77;
 
     paint_per_tile_decorator(
@@ -551,37 +551,20 @@ fn paint_ripples(
         RIPPLE_PROB,
         RIPPLE_OPACITY,
         |painter, rng, px, py| {
-            let cx = px + rng.gen_range((CELL * 0.30)..(CELL * 0.70));
-            let cy = py + rng.gen_range((CELL * 0.30)..(CELL * 0.70));
-            let n_rings = rng.gen_range(1..=2);
-            for ring in 0..n_rings {
-                let r = (CELL * 0.15) + (ring as f64) * (CELL * 0.10);
-                let mut path = PathOps::new();
-                let segs = 16;
-                let cx32 = cx as f32;
-                let cy32 = cy as f32;
-                let r32 = r as f32;
-                for i in 0..=segs {
-                    let theta = (i as f32) * std::f32::consts::TAU
-                        / (segs as f32);
-                    let x = cx32 + r32 * theta.cos();
-                    let y = cy32 + r32 * theta.sin();
-                    if i == 0 {
-                        path.move_to(Vec2::new(x, y));
-                    } else {
-                        path.line_to(Vec2::new(x, y));
-                    }
-                }
-                painter.stroke_path(
-                    &path,
-                    &Paint::solid(RIPPLE_INK),
-                    &Stroke {
-                        width: 0.5,
-                        line_cap: LineCap::Round,
-                        line_join: LineJoin::Round,
-                    },
-                );
+            let x = px + rng.gen_range((CELL * 0.35)..(CELL * 0.65));
+            let y = py + rng.gen_range((CELL * 0.35)..(CELL * 0.65));
+            let k = rng.gen_range(1.2..1.7_f32);
+            let mut dice = Dice::new(rng.gen(), &[73]);
+            let kind = [Kind::Strokes, Kind::Swell, Kind::Crests][rng.gen_range(0..3)];
+            let mut path = PathOps::new();
+            for line in water::wave(kind, &mut dice) {
+                let line: Vec<Vec2> = line
+                    .iter()
+                    .map(|p| Vec2::new(x as f32 + p.x * k, y as f32 + p.y * k))
+                    .collect();
+                water::trace(&mut path, &line);
             }
+            painter.stroke_path(&path, &Paint::solid(water::WAVE), &round(0.9));
         },
     );
 }

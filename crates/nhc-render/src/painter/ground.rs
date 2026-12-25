@@ -417,13 +417,20 @@ pub fn round(width: f32) -> Stroke {
 /// another, so that no edge shows.
 pub fn blots<P: Painter + ?Sized>(p: &mut P, at: Vec2, size: f32, dice: &mut Dice) {
     for tone in [Color::rgb(0xff, 0xff, 0xff), Color::rgb(0x60, 0x50, 0x30)] {
-        let r = size * dice.between(0.6, 0.9);
-        let x = at.x + size * dice.between(-0.4, 0.4);
-        let y = at.y + size * dice.between(-0.4, 0.4);
-        for n in 1..=6 {
-            let r = r * n as f32 / 6.0;
-            p.fill_ellipse(x, y, r * 1.2, r, &Paint::solid(tone.with_alpha(0.013)));
-        }
+        blot(p, at, size, tone.with_alpha(0.013), dice);
+    }
+}
+
+/// One of those blots.
+pub fn blot<P: Painter + ?Sized>(
+    p: &mut P, at: Vec2, size: f32, tone: Color, dice: &mut Dice,
+) {
+    let r = size * dice.between(0.6, 0.9);
+    let x = at.x + size * dice.between(-0.4, 0.4);
+    let y = at.y + size * dice.between(-0.4, 0.4);
+    for n in 1..=6 {
+        let r = r * n as f32 / 6.0;
+        p.fill_ellipse(x, y, r * 1.2, r, &Paint::solid(tone));
     }
 }
 

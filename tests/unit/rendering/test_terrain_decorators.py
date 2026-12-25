@@ -15,6 +15,7 @@ v5_emit's TerrainDetailOp translator.
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 from nhc.dungeon.model import (
     Level, Rect, Room, Terrain, Tile,
@@ -38,8 +39,10 @@ def _level_with_one_tile(terrain: Terrain) -> Level:
     return level
 
 
-def _v5_stamp_decorator_bit_set(level: Level, bit: int) -> bool:
-    buf = bytes(build_floor_ir(level, seed=0))
+def _v5_stamp_decorator_bit_set(
+    level: Level, bit: int, site: object | None = None,
+) -> bool:
+    buf = bytes(build_floor_ir(level, seed=0, site=site))
     d = json.loads(dump(buf))
     for entry in (d.get("ops") or []):
         if entry.get("opType") != "StampOp":
@@ -67,6 +70,13 @@ class TestTerrainDecoratorPortability:
             _level_with_one_tile(Terrain.WATER),
             _V5_BIT_RIPPLES,
         )
+
+    def test_open_water_has_waves_of_its_own_and_no_ripples(self) -> None:
+        level = _level_with_one_tile(Terrain.WATER)
+        site = SimpleNamespace(
+            kind="wild", open_country=True, surface=level, buildings=[],
+            enclosure=None)
+        assert not _v5_stamp_decorator_bit_set(level, _V5_BIT_RIPPLES, site)
 
     def test_grass_tile_emits_no_terrain_detail_stamp(self) -> None:
         """Grass renders as tint-only; the v4 emitter does not

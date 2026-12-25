@@ -6,10 +6,10 @@
 //! StampOp decorator bits (Phase 2.9), painted as static texture on
 //! top of the substrate. v5 has no animations.
 
-use crate::painter::ground::{blots, bounds, inside, round, Dice};
+use crate::painter::ground::{blot, blots, bounds, inside, round, Dice};
 use crate::painter::ink::soft_fill;
 use crate::painter::material::{fill_region, Material};
-use crate::painter::water::{self, Hand, Line, Near};
+use crate::painter::water::{self, Hand, Kind, Line, Near};
 use crate::painter::{Color, FillRule, Paint, Painter, PathOp, PathOps, Vec2};
 
 use super::earth::MARK;
@@ -91,6 +91,9 @@ pub(crate) fn palette(style: u8) -> LiquidPalette {
 pub(crate) const SHORE: u8 = 1;
 /// Open water in water colours, as on the hex maps.
 const WASH: Color = Color::rgb(0xA8, 0xCB, 0xD9);
+/// This far from any shore the water is deep: darker, with large waves.
+const DEEP: f32 = 110.0;
+const DEEP_TONE: Color = Color::rgba(0x3c, 0x78, 0xa8, 0.02);
 /// Water in a room is deeper, and in the shade.
 const POOL: Color = Color::rgb(0x8F, 0xB8, 0xCB);
 /// How far apart the uneven spots of a pool are.
@@ -174,38 +177,73 @@ fn open_water<P: Painter + ?Sized>(painter: &mut P, region: &PathOps, seed: u64)
     let (rings, shores) = (lines(region), lines(&uncut(region)));
     painter.push_clip(region, FillRule::EvenOdd);
     let wash = (!ink).then_some(WASH);
+    let deep = Near::new(shores.iter().flat_map(|l| water::even(l, 20.0)), DEEP);
+    let span = |a: f32, b: f32, mesh: f32| {
+        (a / mesh).floor() as i32..(b / mesh).ceil() as i32
+    };
+    if !ink {
+        // As in the grounds: faint tones need something under them.
+        fill_region(painter, region, WASH);
+        for j in span(y0, y1, POOLED) {
+            for i in span(x0, x1, POOLED) {
+                let at = Vec2::new((i as f32 + 0.5) * POOLED, (j as f32 + 0.5) * POOLED);
+                let mut dice = Dice::new(seed, &[74, i, j]);
+                blots(painter, at, POOLED * 0.8, &mut dice);
+                if !deep.within(at, DEEP) && rings.iter().any(|r| inside(r, at)) {
+                    blot(painter, at, POOLED * 1.1, DEEP_TONE, &mut dice);
+                }
+            }
+        }
+    }
     water::shallows(painter, &shores, wash, SHALLOWS, MARK, seed);
+    let banks = Course::new(&shores);
     let near = Near::new(shores.iter().flat_map(|l| water::even(l, 6.0)), WAVES / 2.0);
     let wet = |p: Vec2| {
         rings.iter().filter(|r| inside(r, p)).count() % 2 == 1 && !near.within(p, 7.0)
     };
     let mut waves = PathOps::new();
-    let span = |a: f32, b: f32| (a / WAVES).floor() as i32..(b / WAVES).ceil() as i32;
-    for j in span(y0, y1) {
-        for i in span(x0, x1) {
+    let mut large = PathOps::new();
+    for j in span(y0, y1, WAVES) {
+        for i in span(x0, x1, WAVES) {
             let mut dice = Dice::new(seed, &[70, i, j]);
             if dice.unit() > 0.8 {
                 continue;
             }
-            let kind = water::kind(dice.unit());
+            let mut kind = water::kind(dice.unit());
+            // Far from the shore some waves are large.
+            let at = Vec2::new((i as f32 + 0.5) * WAVES, (j as f32 + 0.5) * WAVES);
+            let far = !deep.within(at, DEEP);
+            let big = if far && dice.unit() < 0.35 { dice.between(1.4, 2.1) } else { 1.0 };
+            // By a bank the water goes along it.
+            let turn = if far { 0.0 } else { banks.at(at) };
+            if turn.abs() > 0.6 && matches!(kind, Kind::Curls | Kind::Scales) {
+                kind = Kind::Swell;
+            }
+            let (sin, cos) = turn.sin_cos();
             // It is moved about, and made smaller, till it has room.
             for tries in 0..6 {
-                let k = dice.between(WAVE_SIZE.0, WAVE_SIZE.1) * (1.0 - 0.09 * tries as f32);
+                let k = dice.between(WAVE_SIZE.0, WAVE_SIZE.1) * big * (1.0 - 0.09 * tries as f32);
                 let x = (i as f32 + dice.between(0.1, 0.9)) * WAVES;
                 let y = (j as f32 + dice.between(0.1, 0.9)) * WAVES;
                 let drawn: Vec<Line> = water::wave(kind, &mut dice)
                     .iter()
-                    .map(|l| l.iter().map(|q| Vec2::new(x + q.x * k, y + q.y * k)).collect())
+                    .map(|l| l.iter().map(|q| {
+                        let (dx, dy) = (q.x * k, q.y * k);
+                        Vec2::new(x + dx * cos - dy * sin, y + dx * sin + dy * cos)
+                    }).collect())
                     .collect();
                 if drawn.iter().flatten().all(|p| wet(*p)) {
-                    drawn.iter().for_each(|l| water::trace(&mut waves, l));
+                    let into = if big > 1.0 { &mut large } else { &mut waves };
+                    drawn.iter().for_each(|l| water::trace(into, l));
                     break;
                 }
             }
         }
     }
-    if !waves.is_empty() {
-        painter.stroke_path(&waves, &Paint::solid(water::WAVE), &round(1.2));
+    for (path, wide) in [(waves, 1.2), (large, 1.7)] {
+        if !path.is_empty() {
+            painter.stroke_path(&path, &Paint::solid(water::WAVE), &round(wide));
+        }
     }
     painter.pop_clip();
     let mut banks = [PathOps::new(), PathOps::new()];
@@ -214,6 +252,38 @@ fn open_water<P: Painter + ?Sized>(painter: &mut P, region: &PathOps, seed: u64)
         water::broken(&mut banks, shore, &HAND, MARK, &mut dice);
     }
     water::ink(painter, &banks, BANK, (1.1, 2.0));
+}
+
+/// Which way the banks run. A pond, whose shore is closed, has none.
+struct Course(Vec<(Vec2, f32)>);
+
+impl Course {
+    fn new(shores: &[Line]) -> Course {
+        let mut all = Vec::new();
+        for line in shores.iter().filter(|l| l.first() != l.last()) {
+            let line = water::even(line, 24.0);
+            for pair in line.windows(2) {
+                let mid = Vec2::new((pair[0].x + pair[1].x) / 2.0, (pair[0].y + pair[1].y) / 2.0);
+                let slope = (pair[1].y - pair[0].y).atan2(pair[1].x - pair[0].x);
+                all.push((mid, slope));
+            }
+        }
+        Course(all)
+    }
+
+    /// How a wave leans at a point: as the banks about it, the nearer
+    /// the more, and never upside down.
+    fn at(&self, p: Vec2) -> f32 {
+        // Doubled, an angle is the same both ways along a line.
+        let (mut x, mut y) = (0.0f32, 0.0f32);
+        for (q, slope) in &self.0 {
+            let near = (q.x - p.x).powi(2) + (q.y - p.y).powi(2);
+            let weight = 1.0 / (400.0 + near).powi(2);
+            x += weight * (2.0 * slope).cos();
+            y += weight * (2.0 * slope).sin();
+        }
+        if x == 0.0 && y == 0.0 { 0.0 } else { y.atan2(x) / 2.0 }
+    }
 }
 
 /// Sides longer than this, along an axis, were cut by the edge of the
@@ -393,6 +463,48 @@ mod tests {
         assert!(pieces(&strokes(BANK)) > 4, "the shore is in pieces");
         assert!(pieces(&strokes(water::WAVE)) > 1, "and waves on the water");
         assert_eq!(p.clip_depth, 0);
+    }
+
+    #[test]
+    fn waves_lean_with_the_banks_and_never_stand_on_their_head() {
+        let down = vec![Vec2::new(0.0, 0.0), Vec2::new(200.0, 200.0)];
+        let back: Line = down.iter().rev().copied().collect();
+        for bank in [down, back] {
+            let turn = Course::new(&[bank]).at(Vec2::new(100.0, 60.0));
+            assert!((turn - std::f32::consts::FRAC_PI_4).abs() < 0.01, "{turn}");
+        }
+        let (a, b) = (Vec2::new(0.0, 0.0), Vec2::new(90.0, 90.0));
+        let pond = vec![a, b, Vec2::new(0.0, 90.0), a];
+        assert_eq!(Course::new(&[pond]).at(Vec2::new(20.0, 60.0)), 0.0);
+    }
+
+    #[test]
+    fn a_wide_lake_is_deep_and_has_large_waves() {
+        let ring = |r: f32| {
+            let mut p = PathOps::new();
+            for n in 0..40 {
+                let a = 0.01 + n as f32 * std::f32::consts::TAU / 40.0;
+                let q = Vec2::new(500.0 + r * a.cos(), 500.0 + r * a.sin());
+                if n == 0 { p.move_to(q) } else { p.line_to(q) };
+            }
+            p.close();
+            p
+        };
+        let count = |r: f32| {
+            let mut p = MockPainter::default();
+            paint(&mut p, &ring(r), &Material::new(Family::Liquid, 0, SHORE, 0, 3));
+            let deep = p.calls.iter().filter(|c| matches!(
+                c, PainterCall::FillEllipse(_, _, _, _, paint) if paint.color == DEEP_TONE
+            )).count();
+            let large = p.calls.iter().filter(|c| matches!(
+                c, PainterCall::StrokePath(_, paint, s)
+                    if paint.color == water::WAVE && s.width > 1.5
+            )).count();
+            (deep, large)
+        };
+        assert_eq!(count(90.0), (0, 0), "a pond is shallow");
+        let (deep, large) = count(480.0);
+        assert!(deep > 0 && large == 1, "{deep} {large}");
     }
 
     #[test]

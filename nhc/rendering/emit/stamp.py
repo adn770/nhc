@@ -197,11 +197,14 @@ def emit_stamps(builder: Any) -> list[OpEntryT]:
     # bit. Pre-fix this was one StampOp targeting the ``dungeon``
     # polygon with both bits unioned, so every dry stone floor tile
     # got water ripples + lava cracks stamped on top.
+    from nhc.rendering.ir_emitter import _authored_outdoors
+    open_water = _authored_outdoors(builder)
     for region in builder.regions:
         rid = region.id
         if isinstance(rid, bytes):
             rid = rid.decode()
-        if rid.startswith("water."):
+        # Open water has waves of its own.
+        if rid.startswith("water.") and not open_water:
             result.append(_wrap(_make_stamp_op(
                 region_ref=rid,
                 mask=BIT_RIPPLES,
