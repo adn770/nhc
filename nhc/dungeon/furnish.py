@@ -52,21 +52,23 @@ FURNISHINGS: dict[str, tuple[str, ...]] = {
                  "stool x2"),
     "bedroom": ("double bed at north wall size 1.6", "chest at east wall",
                 "rug at centre long 2", "wardrobe at west wall",
-                "washbasin in corner ne"),
+                "washbasin in corner ne", "tapestry at south wall long 2"),
     "cellar": ("cask along west wall", "crate x4 in corner ne",
                "wine rack at south wall long 3", "sack pile"),
     "forge": ("hearth at north wall size 1.6", "anvil at centre size 1.4",
               "barrel in corner sw", "weapon rack at east wall", "bellows",
               "grindstone"),
     "hall": ("rug at centre long 2 deep 4", "pillar in rows 2x3",
-             "banner along north wall x2"),
+             "banner along north wall x2", "tapestry at west wall long 3",
+             "tapestry at east wall long 3"),
     "kitchen": ("hearth at north wall size 1.6", "table at centre long 2",
                 "oven at east wall size 1.4", "barrel x2 in corner sw",
                 "sack x2 in corner se", "basket", "cauldron"),
     "prison": ("cage in corners", "shackles along north wall x3",
                "straw bed", "bones x2"),
     "study": ("desk at centre size 1.3", "chair", "globe",
-              "bookshelf along north wall", "chest at west wall"),
+              "bookshelf along north wall", "chest at west wall",
+              "tapestry at east wall long 2"),
     "cottage": ("hearth at north wall size 1.4", "bed at west wall",
                 "table at centre", "stool x2", "basket", "chest at east wall"),
     "ruin": ("rubble x6", "cobweb in corner nw", "bones x2", "puddle",
@@ -79,12 +81,16 @@ FURNISHINGS: dict[str, tuple[str, ...]] = {
                "barrel x3 in corner ne", "stool x8",
                "counter at east wall long 3"),
     "throne-room": ("throne at north wall size 2", "rug at centre deep 4",
-                    "pillar in rows 2x4", "banner along north wall x4"),
+                    "pillar in rows 2x4", "banner along north wall x4",
+                    "tapestry at west wall long 4",
+                    "tapestry at east wall long 4"),
     "bathhouse": ("bathtub in rows 3x1 size 1.2", "washbasin at north wall",
-                  "screen at south wall long 2"),
+                  "screen at south wall long 2",
+                  "curtain at west wall long 3"),
     "chapel": ("dais at north wall long 3 deep 2",
                "altar at north wall size 1.4", "baptismal font in corner sw",
-               "bench in rows 2x2 long 2"),
+               "bench in rows 2x2 long 2", "tapestry at west wall long 2",
+               "tapestry at east wall long 2"),
     "granary": ("sack pile along north wall", "sack x6", "basket x2",
                 "millstone at centre size 1.6"),
     "guardroom": ("table at centre", "stool x3", "weapon rack at north wall",
@@ -106,6 +112,10 @@ FURNISHINGS: dict[str, tuple[str, ...]] = {
                   "urn x2", "cobweb in corner ne"),
     "camp": ("campfire at centre", "straw bed x3", "sack", "logs"),
 }
+
+# The tapestries of a room are of one cloth.
+TAPESTRIES = ("tapestry", "blue-tapestry", "green-tapestry",
+              "gold-tapestry")
 
 # What the rooms with nothing special about them may have been, by the
 # theme of the floor.
@@ -219,8 +229,11 @@ def furnish_room(
         return []
     floor = Floor(squares, reserved_squares(level, room))
     added: list[Decor] = []
+    cloth = rng.choice(TAPESTRIES)
     for words in FURNISHINGS[kind]:
         phrase = parse_phrase(words)
+        if phrase.thing == "tapestry":
+            phrase = replace(phrase, thing=cloth)
         # What would reach over a door, the stairs or other furniture
         # makes do with its own square.
         for size in dict.fromkeys((phrase.size, 1.0)):

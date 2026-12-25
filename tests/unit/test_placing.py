@@ -173,6 +173,21 @@ def test_a_seed_gives_the_same_furniture():
     assert one.decor == two.decor
 
 
+def test_the_tapestries_of_a_room_are_of_one_cloth():
+    from nhc.dungeon.furnish import TAPESTRIES
+
+    cloths = set()
+    for seed in range(12):
+        level = _room(tag="throne-room")
+        hung = [d for d in furnish_room(
+            level, level.rooms[0], "throne-room", random.Random(seed))
+            if d.thing in TAPESTRIES]
+        assert len(hung) == 2 and all(d.long == 4 for d in hung)
+        assert len({d.thing for d in hung}) == 1
+        cloths.add(hung[0].thing)
+    assert len(cloths) >= 3
+
+
 def test_random_floors_are_furnished():
     from nhc.dungeon.generator import GenerationParams
     from nhc.dungeon.pipeline import generate_level

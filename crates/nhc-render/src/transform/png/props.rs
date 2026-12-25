@@ -595,6 +595,31 @@ mod tests {
     }
 
     #[test]
+    fn hangings_wave_on_from_square_to_square() {
+        for name in ["curtain", "tapestry", "blue-tapestry", "green-tapestry",
+                     "gold-tapestry"] {
+            let prop = PROPS.iter().find(|p| p.name == name).expect(name);
+            assert!(prop.repeats, "{name}");
+            let edges: Vec<&[(f32, f32)]> = prop.shapes.iter().filter_map(|s| match s {
+                Shape::L(points, _) if points.len() > 8 => Some(*points),
+                _ => None,
+            }).collect();
+            assert_eq!(edges.len(), 2, "{name}: cloth has two sides");
+            for edge in edges {
+                let (first, last) = (edge[0], edge[edge.len() - 1]);
+                assert_eq!((first.0, last.0), (0.0, 1.0), "{name}");
+                assert_eq!(first.1, last.1, "{name} breaks between squares");
+                let turns = edge.windows(3).filter(|w| {
+                    (w[1].1 - w[0].1) * (w[2].1 - w[1].1) < 0.0
+                }).count();
+                assert!(turns >= 3, "{name} hangs flat");
+                assert!(edge.iter().all(|p| (0.08..0.42).contains(&p.1)),
+                        "{name} keeps by the wall, not in it");
+            }
+        }
+    }
+
+    #[test]
     fn a_big_thing_is_drawn_with_a_thinner_pen() {
         assert_eq!((pen(1.0), pen(3.0)), (1.0, 1.0));
         for scale in [3.5, 4.4, 8.0] {
