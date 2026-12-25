@@ -206,6 +206,46 @@ def street(
     return _polygons(drawn, CELL * CELL / 8)
 
 
+def lane(
+    squares: set[Square], houses: set[Square], seed: int,
+    width: int, height: int,
+) -> Any:
+    """The outline of a street that people have trodden: as wide all along
+    as its squares are, and round where it turns.
+
+    It keeps to the walls of the ``houses`` beside it, whose roofs are
+    drawn on top. Grass of a square or two inside of it is trodden too.
+    """
+    bounds = (0.0, 0.0, width * CELL, height * CELL)
+    own = squares_reaching_out(squares, width, height)
+    band = unary_union([
+        Polygon(part.exterior, [
+            hole for hole in part.interiors
+            if Polygon(hole).area > 3.5 * CELL * CELL])
+        for part in getattr(own, "geoms", [own])])
+    drawn = rounded(
+        band, seed, over=CELL * 4, amplitude=CELL * 0.05,
+        wavelength=CELL * 1.6)
+    # The half of each square next to a wall, and on under the house.
+    walls = [
+        _half(x, y, i, j)
+        for x, y in squares
+        for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))
+        if (x + i, y + j) in houses]
+    if walls:
+        r = CELL * 0.3
+        drawn = drawn.union(unary_union(walls))
+        drawn = drawn.buffer(r).buffer(-2 * r).buffer(r)
+    return _polygons(drawn.intersection(box(*bounds)), CELL * CELL / 8)
+
+
+def _half(x: int, y: int, i: int, j: int) -> Any:
+    """The half of a square towards its neighbour, and most of that."""
+    x0, x1 = sorted((x + 0.5, x + 0.5 + 1.4 * i)) if i else (x, x + 1)
+    y0, y1 = sorted((y + 0.5, y + 0.5 + 1.4 * j)) if j else (y, y + 1)
+    return box(x0 * CELL, y0 * CELL, x1 * CELL, y1 * CELL)
+
+
 def field(geom: Any, seed: int, width: int, height: int) -> Any:
     """A tilled field: its sides paced out, not ruled."""
     return _hemmed(

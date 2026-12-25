@@ -1034,6 +1034,12 @@ def _is_broad(geom: Any) -> bool:
     return not geom.buffer(-CELL * 1.05).is_empty
 
 
+def _is_yard(geom: Any) -> bool:
+    """Paving that is mostly open space, not streets with a square."""
+    r = CELL * 2.6
+    return geom.buffer(-r).buffer(r).area > geom.area / 2
+
+
 def _street_family(level: Any) -> int | None:
     material = getattr(getattr(level, "metadata", None),
                        "street_material", None)
@@ -1177,7 +1183,7 @@ def emit_regions(builder: FloorIRBuilder) -> None:
     from shapely.prepared import prep
 
     from nhc.rendering.organic import (
-        field, flowing, rounded, squares_reaching_out, street, trail,
+        field, flowing, lane, rounded, squares_reaching_out, street, trail,
     )
     authored = _authored_outdoors(builder)
     wild = authored and builder.site.kind != "authored"
@@ -1409,12 +1415,14 @@ def emit_regions(builder: FloorIRBuilder) -> None:
             if geom is None or len(geom.exterior.coords) < 4:
                 continue
             if settled:
-                soft = street(
-                    set(cluster), over[region_prefix], houses,
-                    ctx.seed + 17 * i, *size,
-                    # The gardens in it are square, and stay so.
-                    **({"step": 0.3} if region_prefix == "pavement"
-                       else {}))
+                if region_prefix != "paved" or _is_yard(geom):
+                    # It lies between walls, and so do its gardens.
+                    soft = street(
+                        set(cluster), over[region_prefix], houses,
+                        ctx.seed + 17 * i, *size, step=0.3)
+                else:
+                    soft = lane(
+                        set(cluster), houses, ctx.seed + 17 * i, *size)
                 if not soft.is_empty:
                     geom = soft
             builder.add_region(

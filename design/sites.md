@@ -345,6 +345,8 @@ its land:
   with some large waves. In a river the waves lean with the banks.
 - **Streets and fields** of generated places (`street` and `field` in
   `nhc/rendering/organic.py`) have no steps and slightly uneven sides.
+  A street of cobbles or earth is a `lane`: as wide at its turns as
+  between them, close to the walls beside it.
   A stone runs in under the one laid after it, and under the houses, so
   that no gap opens. Places written by hand keep the squares they give.
 - **Pools in rooms** are a deeper wash with a pale rim and no waves:

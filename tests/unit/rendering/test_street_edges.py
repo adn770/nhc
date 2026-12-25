@@ -6,7 +6,7 @@ from __future__ import annotations
 from shapely.geometry import Point, Polygon, box
 
 from nhc.rendering._ir_helpers import CELL
-from nhc.rendering.organic import field, street
+from nhc.rendering.organic import field, lane, street
 
 SIZE = (30, 30)
 #: A street that goes down by steps.
@@ -98,3 +98,28 @@ def test_the_places_of_beb_keep_their_streets() -> None:
         assert _settled(builder) is settled
     assert not _settled(SimpleNamespace(
         site=None, ctx=SimpleNamespace(level=level)))
+
+
+def test_a_lane_is_as_wide_at_its_turns_as_between_them() -> None:
+    # Six squares along, one down, and so on: long shallow steps.
+    path = {(2 + 6 * n + i, 5 + n) for n in range(4) for i in range(7)}
+    drawn = lane(path, set(), 7, *SIZE)
+    for x in range(4, 25):
+        cut = drawn.intersection(box(x * CELL, 0, x * CELL + 1, 30 * CELL))
+        assert 0.6 * CELL < cut.area < 1.7 * CELL, x
+    assert _along_axes(drawn) < 0.05
+
+
+def test_a_lane_keeps_to_the_walls_beside_it() -> None:
+    houses = {(x, y) for x in range(8, 14) for y in range(6, 10)}
+    path = {(x, 5) for x in range(2, 20)} | {(7, y) for y in range(5, 12)}
+    drawn = lane(path, houses, 3, *SIZE)
+    for x in range(9, 14):
+        assert drawn.covers(Point((x + 0.5) * CELL, 6 * CELL - 1))
+
+
+def test_a_scrap_of_grass_in_a_lane_is_trodden() -> None:
+    path = {(x, y) for x in range(3, 14) for y in range(4, 8)}
+    path -= {(8, 5), (9, 5)}
+    drawn = lane(path, set(), 3, *SIZE)
+    assert not drawn.interiors
