@@ -18,11 +18,13 @@ pub(super) const BULKHEAD_WIDTH: f32 = 6.5;
 const DARK: Color = Color::rgba(0x1E, 0x24, 0x2A, 1.0);
 const BARK: Color = Color::rgba(0x7A, 0x5C, 0x3E, 1.0);
 const SHADE: Color = Color::rgba(0x1E, 0x24, 0x2A, 0.35);
+const BOX: Color = Color::rgba(0x62, 0x82, 0x50, 1.0);
+const BOX_TOP: Color = Color::rgba(0x86, 0xA4, 0x68, 1.0);
 const PALE: Color = Color::rgba(0xF4, 0xEE, 0xDF, 1.0);
 
 /// The treatments that are painted here.
 pub(super) fn is_deck(treatment: WallTreatment) -> bool {
-    treatment.0 >= WallTreatment::Hull.0 && treatment.0 <= WallTreatment::Runes.0
+    treatment.0 >= WallTreatment::Hull.0 && treatment.0 <= WallTreatment::ClippedHedge.0
 }
 
 fn stroke(
@@ -293,6 +295,42 @@ fn braid(path: &PathOps, w: f32, light: Color, painter: &mut dyn Painter) {
     }
 }
 
+/// Blocks of stone end to end, with their shade on the ground.
+fn kerb(path: &PathOps, w: f32, painter: &mut dyn Painter) {
+    stroke(painter, path, SHADE, w + 4.0, LineCap::Butt);
+    stroke(painter, path, DARK, w + 1.6, LineCap::Butt);
+    stroke(painter, path, PALE, w - 0.4, LineCap::Butt);
+    stroke(painter, &rungs(path, CELL * 0.55, w / 2.0, 0.0), DARK, 0.8,
+           LineCap::Butt);
+}
+
+/// Box cut low, a little lumpy all the same, and lit from above.
+fn clipped_hedge(path: &PathOps, w: f32, painter: &mut dyn Painter) {
+    let mut tufts = Vec::new();
+    for line in lines(path) {
+        for (i, (at, u)) in steps(&line, w * 0.42).into_iter().enumerate() {
+            let side = (chance(at, i as u32) - 0.5) * w * 0.16;
+            let r = w * (0.44 + 0.10 * chance(at, i as u32 + 7));
+            tufts.push((off(at, u, 0.0, side), r));
+        }
+    }
+    for (grow, color) in [(2.6, SHADE), (0.9, DARK), (0.0, BOX), (-2.0, BOX_TOP)] {
+        let mut all = PathOps::new();
+        for &(at, r) in &tufts {
+            // The top is seen a little to the north of its foot.
+            let up = if grow < 0.0 { -w * 0.07 } else { 0.0 };
+            let r = (r + grow).max(0.8);
+            for k in 0..10 {
+                let a = std::f32::consts::TAU * k as f32 / 10.0;
+                let p = Vec2::new(at.x + r * a.cos(), at.y + up + r * a.sin());
+                if k == 0 { all.move_to(p) } else { all.line_to(p) };
+            }
+            all.close();
+        }
+        painter.fill_path(&all, &Paint::solid(color), FillRule::Winding);
+    }
+}
+
 /// Strokes of each sign, from -1 to 1: along the way, and across it.
 const SIGNS: [&[[f32; 4]]; 9] = [
     &[[-0.6, -1.0, -0.6, 1.0], [-0.6, -1.0, 0.6, -0.4], [-0.6, 0.0, 0.6, 0.6]],
@@ -383,6 +421,8 @@ pub(super) fn draw(
         }
         WallTreatment::Braid => braid(path, wide(0.5), light, painter),
         WallTreatment::Runes => runes(path, wide(0.6), painter),
+        WallTreatment::Kerb => kerb(path, wide(0.2), painter),
+        WallTreatment::ClippedHedge => clipped_hedge(path, wide(0.45), painter),
         _ => {
             let w = wide(0.7);
             stroke(painter, &rungs(path, CELL * 0.45, w / 2.0, 0.0), DARK, 1.0, butt);
@@ -419,7 +459,7 @@ mod tests {
 
     #[test]
     fn everything_of_a_deck_is_drawn_here() {
-        for t in WallTreatment::Hull.0..=WallTreatment::Runes.0 {
+        for t in WallTreatment::Hull.0..=WallTreatment::ClippedHedge.0 {
             let t = WallTreatment(t);
             assert!(is_deck(t) && t.variant_name().is_some());
             let mut p = MockPainter::default();

@@ -340,7 +340,8 @@ ragged as broken metal and `rough` uneven as rock; `turn`, `round`, `curved`, `m
 do what they say. Angles are those of a compass: 0 is north and 90 is east.
 
 **Runs** are lines on the floor of any level, not only of a deck: `pipe`, `cable`, `duct`, `stripe`,
-`track`, `chain`, `root` (it tapers), `fissure`, `groove`, `braid` and `runes`, each with its width in
+`track`, `chain`, `root` (it tapers), `fissure`, `groove`, `braid`, `runes`,
+`kerb` and `clipped-hedge`, each with its width in
 squares if it is not the usual one. They go `through` points or `along` the edge of any shape, as in
 `runes 0.6 along circle 9 at 10:10`, and are mirrored and repeated as shapes are.
 

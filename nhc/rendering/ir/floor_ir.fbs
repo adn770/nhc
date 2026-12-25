@@ -229,6 +229,9 @@ enum WallTreatment : ubyte {
   Groove          = 22,
   Braid           = 23,
   Runes           = 24,
+  // Round gardens. Appended.
+  Kerb            = 25,
+  ClippedHedge    = 26,
 }
 
 enum PathStyle : ubyte {

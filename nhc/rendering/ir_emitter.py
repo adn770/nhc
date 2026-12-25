@@ -1049,6 +1049,23 @@ def _is_broad(geom: Any) -> bool:
     return not geom.buffer(-CELL * 1.05).is_empty
 
 
+def _up_to_the_kerbs(level: Any, paving: Any) -> Any:
+    """Paving whose gardens end at the kerbs about them."""
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+
+    gardens = unary_union([
+        Polygon([(x * CELL, y * CELL) for x, y in run.points])
+        for run in getattr(level, "runs", None) or [] if run.kind == "kerb"])
+    if gardens.is_empty:
+        return paving
+    yard = unary_union([Polygon(p.exterior)
+                        for p in getattr(paving, "geoms", (paving,))])
+    filled = unary_union([
+        paving, gardens.buffer(CELL * 0.4).intersection(yard)])
+    return filled.difference(gardens)
+
+
 def _is_yard(geom: Any) -> bool:
     """Paving that is mostly open space, not streets with a square."""
     r = CELL * 2.6
@@ -1441,6 +1458,8 @@ def emit_regions(builder: FloorIRBuilder) -> None:
                         set(cluster), houses, ctx.seed + 17 * i, *size)
                 if not soft.is_empty:
                     geom = soft
+                if region_prefix == "pavement":
+                    geom = _up_to_the_kerbs(ctx.level, geom)
             builder.add_region(
                 id=f"{region_prefix}.{i}",
                 polygon=_shapely_to_polygon(geom),

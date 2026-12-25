@@ -627,10 +627,10 @@ impl ::flatbuffers::SimpleToVerifyInSlice for MaterialFamily {}
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MIN_WALL_TREATMENT: u8 = 0;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-pub const ENUM_MAX_WALL_TREATMENT: u8 = 24;
+pub const ENUM_MAX_WALL_TREATMENT: u8 = 26;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_WALL_TREATMENT: [WallTreatment; 25] = [
+pub const ENUM_VALUES_WALL_TREATMENT: [WallTreatment; 27] = [
   WallTreatment::PlainStroke,
   WallTreatment::Masonry,
   WallTreatment::Partition,
@@ -656,6 +656,8 @@ pub const ENUM_VALUES_WALL_TREATMENT: [WallTreatment; 25] = [
   WallTreatment::Groove,
   WallTreatment::Braid,
   WallTreatment::Runes,
+  WallTreatment::Kerb,
+  WallTreatment::ClippedHedge,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -688,9 +690,11 @@ impl WallTreatment {
   pub const Groove: Self = Self(22);
   pub const Braid: Self = Self(23);
   pub const Runes: Self = Self(24);
+  pub const Kerb: Self = Self(25);
+  pub const ClippedHedge: Self = Self(26);
 
   pub const ENUM_MIN: u8 = 0;
-  pub const ENUM_MAX: u8 = 24;
+  pub const ENUM_MAX: u8 = 26;
   pub const ENUM_VALUES: &'static [Self] = &[
     Self::PlainStroke,
     Self::Masonry,
@@ -717,6 +721,8 @@ impl WallTreatment {
     Self::Groove,
     Self::Braid,
     Self::Runes,
+    Self::Kerb,
+    Self::ClippedHedge,
   ];
   /// Returns the variant's name or "" if unknown.
   pub fn variant_name(self) -> Option<&'static str> {
@@ -746,6 +752,8 @@ impl WallTreatment {
       Self::Groove => Some("Groove"),
       Self::Braid => Some("Braid"),
       Self::Runes => Some("Runes"),
+      Self::Kerb => Some("Kerb"),
+      Self::ClippedHedge => Some("ClippedHedge"),
       _ => None,
     }
   }

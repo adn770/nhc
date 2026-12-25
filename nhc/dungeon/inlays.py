@@ -22,7 +22,7 @@ from nhc.dungeon.shapes import parse_lines, parse_shapes
 from nhc.utils.words import did_you_mean
 
 RUN_KINDS = ("pipe", "cable", "duct", "stripe", "track", "chain", "root",
-             "fissure", "groove", "braid", "runes")
+             "fissure", "groove", "braid", "runes", "kerb", "clipped-hedge")
 _WIDTH = re.compile(r"\d+(?:\.\d+)?")
 
 

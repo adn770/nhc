@@ -27,5 +27,7 @@ export enum WallTreatment {
   Fissure = 21,
   Groove = 22,
   Braid = 23,
-  Runes = 24
+  Runes = 24,
+  Kerb = 25,
+  ClippedHedge = 26
 }

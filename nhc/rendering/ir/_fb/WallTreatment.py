@@ -28,3 +28,5 @@ class WallTreatment(object):
     Groove = 22
     Braid = 23
     Runes = 24
+    Kerb = 25
+    ClippedHedge = 26

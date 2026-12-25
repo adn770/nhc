@@ -51,6 +51,7 @@ from nhc.sites._site import (
     paint_outer_grass_ring, paint_surface_doors,
     stamp_building_door, stamp_building_door_on_floor,
 )
+from nhc.sites._garden_edges import edge_gardens
 from nhc.sites._ground import (
     BARREN, beside_doors, cultivate, thin_woods,
 )
@@ -734,6 +735,8 @@ def assemble_town(
         cultivate(surface, site_id, share=share, at_most=at_most,
                   keep_off=beside_doors(site))
     dress_streets(site, role_assignments, big_plaza_rect)
+    if config.paved_courtyard:
+        edge_gardens(surface, site_id)
     return site
 
 
