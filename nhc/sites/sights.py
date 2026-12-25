@@ -34,10 +34,11 @@ def _towards(spot: Square, at: Square) -> float:
 # ── people ───────────────────────────────────────────────────
 
 def mine(c: Country, at: Square, tag: str) -> None:
-    """Rock on three sides, and a track down which the ore comes."""
+    """The mouth of it in a cliff, and a track down which the ore comes."""
     x, y = at
+    c.raise_ground("crag", (x, y - 3), c.rng.uniform(4.6, 5.4))
     _keep(c, at, 1)
-    c.ground("gravel", c.blob((x, y + 1), 5))
+    c.ground("gravel", c.blob((x, y + 3), 4))
     for turn in range(170, 371, 14):
         a = math.radians(turn + c.rng.uniform(-4, 4))
         c.put("boulder", x + round(3 * math.cos(a)),

@@ -224,7 +224,7 @@ fn crust<P: Painter + ?Sized>(
 }
 
 /// The lines of a path, one for each time the pen is put down.
-pub(super) fn lines(path: &PathOps) -> Vec<Line> {
+pub(crate) fn lines(path: &PathOps) -> Vec<Line> {
     let mut out: Vec<Line> = Vec::new();
     for op in &path.ops {
         match *op {
@@ -368,7 +368,7 @@ const CUT: f32 = 4.0;
 
 /// The outline of ``region`` as open lines, with no line where the edge
 /// of the map cut it: the water goes on beyond.
-pub(super) fn uncut(region: &PathOps) -> PathOps {
+pub(crate) fn uncut(region: &PathOps) -> PathOps {
     let mut out = PathOps::new();
     let mut first: Option<Vec2> = None;
     let mut last: Option<Vec2> = None;

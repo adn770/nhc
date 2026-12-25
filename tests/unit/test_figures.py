@@ -85,4 +85,5 @@ def test_a_figure_on_a_green_hill_is_cut_down_to_chalk() -> None:
             "f", random.Random(3), feature=MinorFeatureType.HILL_FIGURE,
             biome=biome)
         assert ground in {p.kind for p in site.surface.patches}
-        assert "snow" not in {p.kind for p in site.surface.patches}
+        assert "snow" not in {p.kind for p in site.surface.patches
+                              if not p.relief}

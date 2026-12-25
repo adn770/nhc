@@ -702,8 +702,16 @@ def webs(c: Country, at: Square, tag: str) -> None:
 # ── on the river ─────────────────────────────────────────────
 
 def watermill(c: Country, at: Square, tag: str) -> None:
+    """A mill, and the race that takes the river to its wheel."""
     x, y = at
     c.taken |= {(x + i, y + j) for i in (-1, 0, 1) for j in (-1, 0, 1)}
+    race = x + 2        # its wheel is at its eastern end
+    bed = [wet for column, wet in c.water if column == race]
+    if bed:
+        near = min(bed, key=lambda wet: abs(wet - y))
+        end = y + 2 if near < y else y - 2
+        c.flood((race, wet) for wet in range(min(near, end),
+                                             max(near, end) + 1))
     bare_earth(c, at, 3, "dirt")
     some_of(c, at, 3, ("sack-pile", 0.9, {}), ("millstone", 0.7, {}),
           ("cart", 0.6, {"facing": "east", "size": 1.5}),

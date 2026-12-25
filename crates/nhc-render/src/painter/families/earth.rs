@@ -11,6 +11,7 @@
 
 use crate::painter::ground::{self, blots, coat, Coat, Dice, Grain::*, Net, Weave};
 use crate::painter::material::{fill_region, Material};
+use crate::painter::relief;
 use crate::painter::{
     Color, FillRule, LineCap, LineJoin, Paint, Painter, PathOp, PathOps,
     Stroke, Vec2,
@@ -292,6 +293,10 @@ pub fn paint<P: Painter + ?Sized>(painter: &mut P, region_path: &PathOps, materi
         wash(painter, region_path, material);
         if material.sub_pattern == TRAIL {
             trail(painter, region_path, material, &WASHES[material.style as usize]);
+        } else if high_or_low(material) {
+            let tone = WASHES[material.style as usize].shadow;
+            let tone = Color::rgb(tone.r / 4 * 3, tone.g / 4 * 3, tone.b / 4 * 3);
+            relief::paint(painter, region_path, material.sub_pattern, tone, false, material.seed);
         }
         return;
     }
@@ -302,6 +307,11 @@ pub fn paint<P: Painter + ?Sized>(painter: &mut P, region_path: &PathOps, materi
         trail(painter, region_path, material, &tones);
         return;
     }
+    if high_or_low(material) {
+        relief::paint(
+            painter, region_path, material.sub_pattern, tones.shadow, true, material.seed);
+        return;
+    }
     if material.style == 1 || material.style >= STYLES {
         return;
     }
@@ -310,6 +320,11 @@ pub fn paint<P: Painter + ?Sized>(painter: &mut P, region_path: &PathOps, materi
     texture.lay(region_path, material.style);
     texture.flush(painter, &tones);
     painter.pop_clip();
+}
+
+/// Whether the ground rises or sinks at the edge of a region.
+fn high_or_low(material: &Material) -> bool {
+    matches!(material.sub_pattern, relief::KNOLL | relief::CRAG | relief::HOLLOW)
 }
 
 const TILE: f32 = 32.0;

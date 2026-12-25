@@ -34,7 +34,8 @@ async def test_get_ir_buffer_returns_metadata() -> None:
     # 17 rooms + 1 vault + 5 water = 25.
     assert result["region_count"] == 25
     # v5 op stream for the seed42 fixture: ShadowOp 19, PaintOp 24,
-    # StrokeOp 19, StampOp 25, FixtureOp 56, HatchOp 2, and what furnishes it, = 148.
+    # StrokeOp 19, StampOp 25, FixtureOp 56, HatchOp 2,
+    # and what furnishes it, = 148.
     assert result["op_count"] == 148
     assert result["size_bytes"] > 0
     assert result["file_identifier"] == "NIR5"

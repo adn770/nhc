@@ -52,6 +52,11 @@ from nhc.rendering.emit.materials import (
 )
 
 
+# The sub-patterns of ground that is higher or lower than what is about
+# it (``painter/relief.rs``).
+RELIEFS = {"knoll": 3, "crag": 4, "hollow": 5}
+
+
 def _wrap(paint_op: PaintOpT) -> OpEntryT:
     entry = OpEntryT()
     entry.opType = Op.PaintOp
@@ -208,7 +213,7 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
     for rid in terrain_region_ids["ground"]:
         patch = patches[int(rid.split(".")[1])]
         material = FLOORS[patch.kind](ctx.seed)
-        material.subPattern = int(patch.upright)
+        material.subPattern = RELIEFS.get(patch.relief, int(patch.upright))
         result.append(_wrap(_make_paint_op(
             region_ref=rid, material=material)))
     # Buildings without a roof show their floor.

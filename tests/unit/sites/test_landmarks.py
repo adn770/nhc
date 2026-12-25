@@ -347,3 +347,13 @@ def test_one_goes_through_between_the_wrapped_trees():
         trees = [(d.x, d.y) for d in _webbed(n) if d.thing == "webbed-tree"]
         for i, a in enumerate(trees):
             assert all(math.dist(a, b) >= 2.5 for b in trees[:i])
+
+
+def test_the_river_comes_to_the_wheel_of_a_mill():
+    fed = 0
+    for seed in range(12):
+        site = assemble_landmark(
+            f"mill{seed}", random.Random(seed), feature=Minor.WATERMILL)
+        x, y = site.heart
+        fed += site.surface.tile_at(x + 2, y).terrain is Terrain.WATER
+    assert fed >= 11

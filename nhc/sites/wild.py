@@ -145,6 +145,8 @@ class Country:
         self.water: set[Square] = set()
         self.way: set[Square] = set()
         self.bridge: set[Square] = set()    # with its two ends
+        self.high: set[Square] = set()      # knolls and crags
+        self.slopes: set[Square] = set()    # the edges of high ground
         # The way in, and room to look about.
         self.taken: set[Square] = {
             (x, y) for x in range(w // 2 - 2, w // 2 + 3)
@@ -275,7 +277,7 @@ class Country:
                 self.taken.add(at)
 
     def ground(self, kind: str, squares: set[Square]) -> None:
-        dry = squares - self.water - self.way
+        dry = squares - self.water - self.way - self.slopes
         # No scraps cut off by the water or a road.
         dry = {(x, y) for x, y in dry if sum(
             s in dry for s in ((x + 1, y), (x - 1, y), (x, y + 1),
@@ -283,9 +285,70 @@ class Country:
         if dry:
             self.surface.patches.append(GroundPatch(kind, dry, soft=True))
 
+    def raise_ground(self, relief: str, at: Square, reach: float) -> None:
+        """Ground that stands out of the land, or a hollow in it. What is
+        high enough has another step on it."""
+        from nhc.sites._ground import BIOME_GROUND
+        kind = BIOME_GROUND.get(self.biome, "grass")
+
+        def wider(squares: set[Square]) -> set[Square]:
+            return {(x + i, y + j) for x, y in squares
+                    for i in (-1, 0, 1) for j in (-1, 0, 1)}
+
+        off = wider(self.way | self.water | self.high)
+        below: set[Square] | None = None
+        while reach > 2:
+            squares = self.blob(at, reach, 0.75)
+            if below is None:
+                squares -= off
+            else:
+                # A step in from the edge, and two over a cliff's face.
+                squares = {(x, y) for x, y in squares if all(
+                    (x + i, y + j) in below
+                    for i in (-1, 0, 1) for j in (-1, 0, 1, 2))}
+            squares = self._whole(squares)
+            if len(squares) < 12:
+                return
+            self.surface.patches.append(GroundPatch(
+                kind, squares, soft=True, relief=relief))
+            slopes = {(x, y) for x, y in squares if any(
+                s not in squares for s in (
+                    (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))}
+            self.high |= squares
+            self.slopes |= slopes
+            if relief == "crag":
+                # Nothing stands on the face of a cliff.
+                self.taken |= slopes
+            if relief == "hollow" or self.rng.random() < 0.3:
+                return
+            below = squares
+            at = (at[0] + self.rng.choice((-1, 0, 0)),
+                  at[1] - self.rng.choice((0, 1)))
+            reach *= self.rng.uniform(0.45, 0.6)
+
+    @staticmethod
+    def _whole(squares: set[Square]) -> set[Square]:
+        """The largest piece of some ground, without its thin ends."""
+        broad = {(x, y) for x, y in squares if any(
+            all((x + a + i, y + b + j) in squares
+                for i in (0, 1) for j in (0, 1))
+            for a in (-1, 0) for b in (-1, 0))}
+        best: set[Square] = set()
+        while broad:
+            piece, todo = set(), [min(broad)]
+            while todo:
+                x, y = at = todo.pop()
+                if at in broad:
+                    broad.discard(at)
+                    piece.add(at)
+                    todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+            best = max(best, piece, key=len)
+        return best
+
     def flood(self, squares: Iterable[Square]) -> set[Square]:
         """Water over what is still free."""
-        wet = {s for s in squares if s not in self.taken}
+        wet = {s for s in squares
+               if s not in self.taken and s not in self.high}
         for at in wet:
             tile = self.surface.tile_at(*at)
             tile.terrain, tile.feature = Terrain.WATER, None
@@ -588,6 +651,34 @@ def outcrop(c: Country) -> None:
                 c.put("boulder" if c.rng.random() < 0.3 + near / 2
                       else "small-boulder", x, y, jitter=0.2,
                       size=c.rng.uniform(1.0, 1.2 + 0.9 * max(near, 0)))
+
+
+def knolls(c: Country) -> None:
+    """Rounded hills, or dunes where there is only sand."""
+    for _ in range(c.rng.randint(2, 4)):
+        c.raise_ground("knoll", c.anywhere(4), c.rng.uniform(3.5, 7.5))
+
+
+def crags(c: Country) -> None:
+    """Rock that stands up from the land, with stones fallen from it."""
+    for _ in range(c.rng.randint(2, 3)):
+        x, y = c.anywhere(4)
+        reach = c.rng.uniform(3.0, 6.5)
+        c.raise_ground("crag", (x, y), reach)
+        for _ in range(int(reach)):
+            c.put(c.rng.choice(("small-boulder", "small-boulder", "rubble",
+                                "boulder")),
+                  x + round(c.rng.gauss(0, reach / 2)),
+                  y + round(reach * 0.75 + c.rng.uniform(0.5, 2)),
+                  jitter=0.25)
+
+
+def dell(c: Country) -> None:
+    """A hollow in the land, with bushes in it."""
+    at = c.anywhere(5)
+    reach = c.rng.uniform(4.0, 6.5)
+    c.raise_ground("hollow", at, reach)
+    c.grow(c.blob(at, reach * 0.55), 0.14, trees=0.3)
 
 
 def scree(c: Country) -> None:
@@ -903,19 +994,21 @@ mushrooms = patch_of("mushroom", 8)
 herbs = patch_of("flowers", 9)
 
 LANDFORMS_OF: dict[Biome, tuple[Callable[[Country], None], ...]] = {
-    Biome.GREENLANDS: (copses, meadow, hedgerows, pond, wood_edge),
-    Biome.FOREST: (deep_wood, deep_wood, copses, wood_edge, pond, outcrop),
-    Biome.HILLS: (outcrop, copses, patchy("heath", "meadow"), pond,
+    Biome.GREENLANDS: (copses, meadow, hedgerows, pond, wood_edge,
+                       knolls, dell),
+    Biome.FOREST: (deep_wood, deep_wood, copses, wood_edge, pond, outcrop,
+                   dell, crags),
+    Biome.HILLS: (knolls, knolls, crags, dell, outcrop, copses, patchy("heath", "meadow"), pond,
                   wood_edge, scree),
-    Biome.MOUNTAIN: (scree, outcrop, pond, patchy("gravel", "old-snow"),
+    Biome.MOUNTAIN: (crags, crags, crags, scree, outcrop, pond, patchy("gravel", "old-snow"),
                      copses),
     Biome.MARSH: (pools, copses, patchy("mud", "grass"), pond),
     Biome.SWAMP: (pools, deep_wood, patchy("mud", "forest-floor"), copses),
-    Biome.DRYLANDS: (dry_bed, outcrop, patchy("dirt", "sand"), copses),
-    Biome.SANDLANDS: (oasis, dry_bed, outcrop, patchy("dirt", "gravel")),
-    Biome.ICELANDS: (outcrop, pond, copses, patchy("heath", "gravel"),
+    Biome.DRYLANDS: (crags, knolls, dry_bed, outcrop, patchy("dirt", "sand"), copses),
+    Biome.SANDLANDS: (knolls, knolls, oasis, dry_bed, outcrop, patchy("dirt", "gravel")),
+    Biome.ICELANDS: (crags, knolls, outcrop, pond, copses, patchy("heath", "gravel"),
                      wood_edge),
-    Biome.DEADLANDS: (copses, patchy("mud", "gravel"), outcrop, dry_bed),
+    Biome.DEADLANDS: (crags, dell, copses, patchy("mud", "gravel"), outcrop, dry_bed),
 }
 
 FINDS_OF: dict[Biome, tuple[Callable[[Country], None], ...]] = {

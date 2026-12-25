@@ -166,3 +166,38 @@ def test_stepping_stones_do_not_go_far_over_dry_land():
                    and surface.tile_at(*s).terrain is not Terrain.WATER]
             assert len(dry) <= 2, seed
     assert seen
+
+
+def test_hills_and_mountains_have_high_ground():
+    for biome, relief in ((Biome.HILLS, "knoll"), (Biome.MOUNTAIN, "crag"),
+                          (Biome.SANDLANDS, "knoll")):
+        seen = 0
+        for seed in range(20):
+            surface = _wild(seed, biome).surface
+            high = [p for p in surface.patches if p.relief == relief]
+            seen += bool(high)
+            for patch in high:
+                assert len(patch.squares) >= 12
+                assert not any(
+                    surface.tile_at(*s).terrain is Terrain.WATER
+                    for s in patch.squares)
+        assert seen >= 6, biome
+
+
+def test_high_ground_is_drawn_with_a_pattern_of_its_own():
+    from nhc.rendering.emit.paint import RELIEFS
+    from nhc.sites.wild import Country
+    land = Country("r", random.Random(1), Biome.HILLS)
+    for i, relief in enumerate(RELIEFS):
+        land.raise_ground(relief, (5 + i * (land.w - 10) // 2, 6), 4)
+    assert {p.relief for p in land.surface.patches} == set(RELIEFS)
+    assert len(set(RELIEFS.values())) == 3
+
+
+def test_high_ground_stands_apart_or_on_other_high_ground():
+    for seed in range(30):
+        surface = _wild(seed, Biome.MOUNTAIN).surface
+        high = [p.squares for p in surface.patches if p.relief]
+        for i, one in enumerate(high):
+            for other in high[i + 1:]:
+                assert other < one or not other & one, seed

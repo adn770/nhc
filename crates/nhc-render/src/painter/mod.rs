@@ -27,6 +27,7 @@ pub mod material;
 pub mod raster_ctx;
 pub mod skia;
 pub mod svg;
+pub mod relief;
 pub mod water;
 pub mod wear;
 
