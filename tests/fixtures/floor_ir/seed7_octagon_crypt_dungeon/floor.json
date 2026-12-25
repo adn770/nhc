@@ -11886,11 +11886,11 @@
         "subtractRegionRefs": [],
         "material": {
           "__type": "MaterialT",
-          "family": "Plain",
-          "style": 0,
+          "family": "Stone",
+          "style": 10,
           "subPattern": 0,
           "tone": 0,
-          "seed": 0
+          "seed": 340
         }
       }
     },
@@ -11920,11 +11920,11 @@
         "subtractRegionRefs": [],
         "material": {
           "__type": "MaterialT",
-          "family": "Plain",
-          "style": 0,
+          "family": "Stone",
+          "style": 3,
           "subPattern": 0,
           "tone": 0,
-          "seed": 0
+          "seed": 342
         }
       }
     },
@@ -11937,11 +11937,11 @@
         "subtractRegionRefs": [],
         "material": {
           "__type": "MaterialT",
-          "family": "Plain",
+          "family": "Stone",
           "style": 0,
           "subPattern": 0,
           "tone": 0,
-          "seed": 0
+          "seed": 343
         }
       }
     },
@@ -11954,11 +11954,11 @@
         "subtractRegionRefs": [],
         "material": {
           "__type": "MaterialT",
-          "family": "Plain",
-          "style": 0,
+          "family": "Stone",
+          "style": 3,
           "subPattern": 0,
           "tone": 0,
-          "seed": 0
+          "seed": 344
         }
       }
     },
@@ -11971,11 +11971,11 @@
         "subtractRegionRefs": [],
         "material": {
           "__type": "MaterialT",
-          "family": "Plain",
-          "style": 0,
-          "subPattern": 0,
+          "family": "Stone",
+          "style": 8,
+          "subPattern": 1,
           "tone": 0,
-          "seed": 0
+          "seed": 345
         }
       }
     },
@@ -11988,11 +11988,11 @@
         "subtractRegionRefs": [],
         "material": {
           "__type": "MaterialT",
-          "family": "Plain",
-          "style": 0,
+          "family": "Stone",
+          "style": 3,
           "subPattern": 0,
           "tone": 0,
-          "seed": 0
+          "seed": 346
         }
       }
     },
@@ -12005,11 +12005,11 @@
         "subtractRegionRefs": [],
         "material": {
           "__type": "MaterialT",
-          "family": "Plain",
+          "family": "Earth",
           "style": 0,
           "subPattern": 0,
           "tone": 0,
-          "seed": 0
+          "seed": 347
         }
       }
     },
@@ -12022,11 +12022,11 @@
         "subtractRegionRefs": [],
         "material": {
           "__type": "MaterialT",
-          "family": "Plain",
+          "family": "Wood",
           "style": 0,
           "subPattern": 0,
-          "tone": 0,
-          "seed": 0
+          "tone": 1,
+          "seed": 348
         }
       }
     },
@@ -12039,11 +12039,11 @@
         "subtractRegionRefs": [],
         "material": {
           "__type": "MaterialT",
-          "family": "Plain",
-          "style": 0,
+          "family": "Stone",
+          "style": 7,
           "subPattern": 0,
           "tone": 0,
-          "seed": 0
+          "seed": 349
         }
       }
     },
@@ -12073,11 +12073,11 @@
         "subtractRegionRefs": [],
         "material": {
           "__type": "MaterialT",
-          "family": "Plain",
-          "style": 0,
+          "family": "Stone",
+          "style": 3,
           "subPattern": 0,
           "tone": 0,
-          "seed": 0
+          "seed": 351
         }
       }
     },
@@ -12124,11 +12124,11 @@
         "subtractRegionRefs": [],
         "material": {
           "__type": "MaterialT",
-          "family": "Plain",
-          "style": 0,
+          "family": "Stone",
+          "style": 3,
           "subPattern": 0,
           "tone": 0,
-          "seed": 0
+          "seed": 354
         }
       }
     },
@@ -12141,11 +12141,11 @@
         "subtractRegionRefs": [],
         "material": {
           "__type": "MaterialT",
-          "family": "Plain",
-          "style": 0,
+          "family": "Stone",
+          "style": 3,
           "subPattern": 0,
           "tone": 0,
-          "seed": 0
+          "seed": 355
         }
       }
     },
@@ -12158,11 +12158,11 @@
         "subtractRegionRefs": [],
         "material": {
           "__type": "MaterialT",
-          "family": "Plain",
-          "style": 0,
+          "family": "Stone",
+          "style": 3,
           "subPattern": 0,
           "tone": 0,
-          "seed": 0
+          "seed": 356
         }
       }
     },
@@ -13482,11 +13482,215 @@
       "opType": "StampOp",
       "op": {
         "__type": "StampOpT",
-        "regionRef": "dungeon",
+        "regionRef": "room_1",
         "subtractRegionRefs": [],
-        "decoratorMask": 1,
+        "decoratorMask": 6,
         "density": 128,
-        "seed": 41
+        "seed": 106
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "StampOp",
+      "op": {
+        "__type": "StampOpT",
+        "regionRef": "room_2",
+        "subtractRegionRefs": [],
+        "decoratorMask": 7,
+        "density": 128,
+        "seed": 106
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "StampOp",
+      "op": {
+        "__type": "StampOpT",
+        "regionRef": "room_3",
+        "subtractRegionRefs": [],
+        "decoratorMask": 6,
+        "density": 128,
+        "seed": 106
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "StampOp",
+      "op": {
+        "__type": "StampOpT",
+        "regionRef": "room_4",
+        "subtractRegionRefs": [],
+        "decoratorMask": 6,
+        "density": 128,
+        "seed": 106
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "StampOp",
+      "op": {
+        "__type": "StampOpT",
+        "regionRef": "room_5",
+        "subtractRegionRefs": [],
+        "decoratorMask": 6,
+        "density": 128,
+        "seed": 106
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "StampOp",
+      "op": {
+        "__type": "StampOpT",
+        "regionRef": "room_6",
+        "subtractRegionRefs": [],
+        "decoratorMask": 6,
+        "density": 128,
+        "seed": 106
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "StampOp",
+      "op": {
+        "__type": "StampOpT",
+        "regionRef": "room_7",
+        "subtractRegionRefs": [],
+        "decoratorMask": 6,
+        "density": 128,
+        "seed": 106
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "StampOp",
+      "op": {
+        "__type": "StampOpT",
+        "regionRef": "room_8",
+        "subtractRegionRefs": [],
+        "decoratorMask": 6,
+        "density": 128,
+        "seed": 106
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "StampOp",
+      "op": {
+        "__type": "StampOpT",
+        "regionRef": "room_9",
+        "subtractRegionRefs": [],
+        "decoratorMask": 6,
+        "density": 128,
+        "seed": 106
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "StampOp",
+      "op": {
+        "__type": "StampOpT",
+        "regionRef": "room_10",
+        "subtractRegionRefs": [],
+        "decoratorMask": 6,
+        "density": 128,
+        "seed": 106
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "StampOp",
+      "op": {
+        "__type": "StampOpT",
+        "regionRef": "room_11",
+        "subtractRegionRefs": [],
+        "decoratorMask": 7,
+        "density": 128,
+        "seed": 106
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "StampOp",
+      "op": {
+        "__type": "StampOpT",
+        "regionRef": "room_12",
+        "subtractRegionRefs": [],
+        "decoratorMask": 6,
+        "density": 128,
+        "seed": 106
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "StampOp",
+      "op": {
+        "__type": "StampOpT",
+        "regionRef": "room_13",
+        "subtractRegionRefs": [],
+        "decoratorMask": 7,
+        "density": 128,
+        "seed": 106
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "StampOp",
+      "op": {
+        "__type": "StampOpT",
+        "regionRef": "room_14",
+        "subtractRegionRefs": [],
+        "decoratorMask": 7,
+        "density": 128,
+        "seed": 106
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "StampOp",
+      "op": {
+        "__type": "StampOpT",
+        "regionRef": "room_15",
+        "subtractRegionRefs": [],
+        "decoratorMask": 6,
+        "density": 128,
+        "seed": 106
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "StampOp",
+      "op": {
+        "__type": "StampOpT",
+        "regionRef": "room_16",
+        "subtractRegionRefs": [],
+        "decoratorMask": 6,
+        "density": 128,
+        "seed": 106
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "StampOp",
+      "op": {
+        "__type": "StampOpT",
+        "regionRef": "room_17",
+        "subtractRegionRefs": [],
+        "decoratorMask": 6,
+        "density": 128,
+        "seed": 106
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "StampOp",
+      "op": {
+        "__type": "StampOpT",
+        "regionRef": "vault_1",
+        "subtractRegionRefs": [],
+        "decoratorMask": 7,
+        "density": 128,
+        "seed": 106
       }
     },
     {
@@ -13499,18 +13703,6 @@
         "decoratorMask": 1,
         "density": 128,
         "seed": 41
-      }
-    },
-    {
-      "__type": "OpEntryT",
-      "opType": "StampOp",
-      "op": {
-        "__type": "StampOpT",
-        "regionRef": "dungeon",
-        "subtractRegionRefs": [],
-        "decoratorMask": 6,
-        "density": 128,
-        "seed": 106
       }
     },
     {

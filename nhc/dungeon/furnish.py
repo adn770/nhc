@@ -13,6 +13,7 @@ from __future__ import annotations
 import random
 from dataclasses import replace
 
+from nhc.dungeon.generators.cellular import CaveShape
 from nhc.dungeon.model import Decor, Level, Room, SurfaceType, Terrain
 from nhc.dungeon.placing import (
     SIDES, Floor, PlacingError, Square, covered, parse_phrase, place, spread,
@@ -114,6 +115,36 @@ COMMON_ROOMS: dict[str, tuple[str, ...]] = {
                "hall", "study", "training", "chapel", "storeroom",
                "bathhouse", "fountain-room", "granary"),
 }
+# What is underfoot in a room of each kind; the rest is bare rock.
+# Nothing so dark that the furniture is lost on it.
+PAVED: dict[str, tuple[str, ...]] = {
+    "treasury": ("ashlar", "mosaic"), "armory": ("setts", "flagstone"),
+    "library": ("oak", "herringbone", "parquet"), "crypt": ("ashlar", "opus-reticulatum"),
+    "shrine": ("hopscotch", "opus-romano"), "garden": ("dirt", "forest-floor"),
+    "shop": ("pine", "oak"), "temple": ("mosaic", "opus-romano"),
+    "nest": ("dirt",), "lair": ("dirt",), "zoo": ("cobblestone", "sand"),
+    "barracks": ("pine", "flagstone"), "bedroom": ("oak", "herringbone"),
+    "cellar": ("cobblestone", "dirt"), "forge": ("brick", "setts"),
+    "hall": ("pinwheel", "hopscotch", "flagstone"),
+    "kitchen": ("brick", "opus-spicatum"), "prison": ("flagstone",),
+    "study": ("parquet", "herringbone"), "ruin": ("crazy-paving",),
+    "training": ("sand",), "bathhouse": ("mosaic", "opus-reticulatum"),
+    "chapel": ("opus-romano", "hopscotch"), "granary": ("pine",),
+    "guardroom": ("flagstone", "setts"), "laboratory": ("brick", "ashlar"),
+    "mine": ("gravel", "dirt"), "torture-chamber": ("cobblestone",),
+    "workshop": ("pine", "brick"),
+    "fountain-room": ("mosaic", "opus-spicatum"),
+    "storeroom": ("pine", "flagstone"),
+}
+# Whoever dug a floor paved some rooms of no kind, all in one manner.
+HOUSE_STYLES: dict[str, tuple[str, ...]] = {
+    "dungeon": ("flagstone", "cobblestone", "brick", "setts"),
+    "crypt": ("ashlar", "crazy-paving", "opus-romano"),
+    "castle": ("flagstone", "opus-spicatum", "pinwheel", "setts"),
+    "abyss": ("black-glass", "crazy-paving"),
+}
+PAVED_SHARE = 0.75      # of the rooms of a kind that has a floor
+HOUSE_SHARE = 0.25      # of those of no kind
 COMMON_SHARE = 0.4      # of those rooms that are not bare
 LEVER_SHARE = 0.6       # of the floors with a secret door
 
@@ -200,6 +231,21 @@ def _put_lever(level: Level, rng: random.Random) -> None:
                 continue
 
 
+def _pave(room: Room, kind: str | None, theme: str, seed: object) -> None:
+    """Give a room a floor, if it has none of its own."""
+    if room.floor or "special" in room.tags or isinstance(
+            room.shape, CaveShape):
+        return
+    luck = random.Random(f"{seed}:floor:{room.id}")
+    if kind in PAVED:
+        if luck.random() < PAVED_SHARE:
+            room.floor = luck.choice(PAVED[kind])
+    elif theme in HOUSE_STYLES and "standard" in room.tags and (
+            luck.random() < HOUSE_SHARE):
+        room.floor = random.Random(f"{seed}:house").choice(
+            HOUSE_STYLES[theme])
+
+
 def furnish_level(level: Level, seed: object) -> None:
     """Furnish every room whose tags name a furnishing, and some of
     those that are nothing in particular."""
@@ -215,6 +261,7 @@ def furnish_level(level: Level, seed: object) -> None:
             # Each sort once before any comes up again.
             bag = bag or luck.sample(common, len(common))
             kind = bag.pop()
+        _pave(room, kind, theme, seed)
         if kind is not None:
             furnish_room(
                 level, room, kind, random.Random(f"{seed}:{room.id}"))

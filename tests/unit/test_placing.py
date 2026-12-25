@@ -186,3 +186,28 @@ def test_random_floors_are_furnished():
         taken = {(e.x, e.y) for e in level.entities}
         assert not taken & {(d.x, d.y) for d in level.decor}
     assert furnished >= 6
+
+
+def test_rooms_have_the_floor_of_what_they_are():
+    from nhc.dungeon.furnish import HOUSE_STYLES, PAVED
+    from nhc.dungeon.generator import GenerationParams
+    from nhc.dungeon.pipeline import generate_level
+    from nhc.rendering.surfaces import FLOORS
+
+    for floors in (*PAVED.values(), *HOUSE_STYLES.values()):
+        assert set(floors) <= set(FLOORS)
+    assert set(PAVED) <= set(FURNISHINGS)
+    floors, bare = set(), 0
+    for seed in range(6):
+        level = generate_level(GenerationParams(
+            width=80, height=40, depth=3, seed=seed))
+        plain = {r.floor for r in level.rooms
+                 if not set(r.tags) & set(FURNISHINGS)}
+        for room in level.rooms:
+            floors.add(room.floor)
+            bare += not room.floor
+            kinds = [t for t in room.tags if t in PAVED]
+            if kinds and room.floor:
+                assert room.floor in PAVED[kinds[0]]
+        assert plain
+    assert len(floors) > 6 and bare > 20
