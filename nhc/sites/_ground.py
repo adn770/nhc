@@ -35,7 +35,7 @@ BIOME_GROUND: dict[Biome, str] = {
 # And where a leafy tree would not stand.
 BIOME_TREES: dict[Biome, str] = {
     Biome.SANDLANDS: "palm",
-    Biome.ICELANDS: "fir",
+    Biome.ICELANDS: "snowy-fir",
     Biome.MOUNTAIN: "fir",
     Biome.DEADLANDS: "dead-tree",
 }

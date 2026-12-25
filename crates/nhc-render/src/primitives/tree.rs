@@ -101,6 +101,8 @@ const TREE_CANOPY_SHADOW_FILL: &str = "#2F4527";
 const TREE_CANOPY_SHADOW_LOBE_RADIUS: f64 = 0.36 * CELL;
 const TREE_CANOPY_SHADOW_OFFSET: f64 = 0.05 * CELL;
 
+const CROWN_DARK: Color = Color::rgba(0x3A, 0x55, 0x30, 0.13);
+const CROWN_LIGHT: Color = Color::rgba(0xD8, 0xDC, 0x90, 0.16);
 const TREE_VOLUME_MARK_COUNT: i32 = 6;
 const TREE_VOLUME_MARK_AREA_RADIUS: f64 = 0.45 * CELL;
 const TREE_VOLUME_MARK_RADIUS_MIN: f64 = 0.07 * CELL;
@@ -389,6 +391,7 @@ fn paint_tree_template(painter: &mut dyn Painter, bucket: u32, tier: u32) {
         &canopy_lobes(cx, cy, bx, by, scale),
         TREE_CANOPY_FILL,
     );
+    paint_crown_tones(painter, cx, cy, bx, by, scale);
     paint_volume_marks(painter, cx, cy, bx, by, scale);
 }
 
@@ -459,6 +462,7 @@ fn paint_grove(painter: &mut dyn Painter, grove: &[(i32, i32)]) {
         let (dx, dy) = center_offset(tx, ty, scale);
         let cx = (f64::from(tx) + 0.5) * CELL + dx;
         let cy = (f64::from(ty) + 0.5) * CELL + dy;
+        paint_crown_tones(painter, cx, cy, tx, ty, scale);
         paint_volume_marks(painter, cx, cy, tx, ty, scale);
     }
 }
@@ -529,6 +533,30 @@ fn paint_canopy(
     };
     painter.fill_path(&path, &fill, FillRule::Winding);
     painter.stroke_path(&path, &stroke_paint, &stroke);
+}
+
+/// The tones of a crown in water colours: every lobe is dark on the side
+/// away from the light, and has a pale spot towards it. They stay within
+/// the lobe, so nothing has to be cut. Printed in ink there are none.
+fn paint_crown_tones(
+    painter: &mut dyn Painter,
+    cx: f64, cy: f64, tx: i32, ty: i32, scale: f64,
+) {
+    if painter.set_broad(false) {
+        return;
+    }
+    let dark = Paint::solid(CROWN_DARK);
+    let light = Paint::solid(CROWN_LIGHT);
+    let lobes = canopy_lobes(cx, cy, tx, ty, scale);
+    let mut spots = |by: f64, size: f64, paint: &Paint| {
+        for &(x, y, r) in &lobes {
+            let r2 = (r * size) as f32;
+            painter.fill_ellipse((x + by * r) as f32, (y + by * r) as f32, r2, r2, paint);
+        }
+    };
+    spots(0.24, 0.62, &dark);
+    spots(-0.26, 0.60, &light);
+    spots(-0.34, 0.34, &light);
 }
 
 fn paint_volume_marks(
@@ -810,6 +838,7 @@ mod tests {
     use super::*;
     // ── Painter-path tests ─────────────────────────────────────
 
+    use crate::painter::test_util::{MockPainter, PainterCall};
     use crate::painter::{
         FillRule as PFillRule, Paint as PPaint, Painter as PainterTrait,
         PathOps as PPathOps, Rect as PRect, Stroke as PStroke,
@@ -986,6 +1015,23 @@ mod tests {
             painter.stroke_path_count(),
             2 + TREE_VOLUME_MARK_COUNT as usize,
         );
+    }
+
+    /// The light and the shade of a crown, but not on paper.
+    #[test]
+    fn a_crown_has_tones_only_in_colour() {
+        use crate::painter::ink::InkPainter;
+        let ellipses = |ink: bool| {
+            let mut p = MockPainter::default();
+            if ink {
+                paint_tree(&mut InkPainter::new(&mut p), &[(2, 3)], &[]);
+            } else {
+                paint_tree(&mut InkPainter::soft(&mut p), &[(2, 3)], &[]);
+            }
+            p.calls.iter().filter(|c| matches!(c, PainterCall::FillEllipse(..))).count()
+        };
+        assert_eq!(ellipses(true), 0);
+        assert!(ellipses(false) >= 18);
     }
 
     /// Groves drop the trunk: shadow fill + canopy fill+stroke +
