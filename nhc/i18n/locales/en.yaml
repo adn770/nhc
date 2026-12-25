@@ -3113,6 +3113,9 @@ special_room:
     text: "Three idols look at the same stretch of wall."
 
 wonder:
+  wish_gift: "You stand in the eye and make a wish. Something glints in the grass: {items}."
+  wish_luck: "You stand in the eye and make a wish. You feel lucky."
+  wish_wind: "You stand in the eye and make a wish. Only the wind hears it."
   vault_stirs: "Something shifts inside the wall, and stops halfway."
   vault_opens: "Stone grinds on stone: there is a door where there was none."
   cocoon_bites: "Something with too many legs comes out of the bundle!"

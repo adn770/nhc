@@ -3477,6 +3477,9 @@ special_room:
     text: "Tres ídols miren el mateix tros de paret."
 
 wonder:
+  wish_gift: "Et poses al mig de l'ull i demanes un desig. Alguna cosa brilla entre l'herba: {items}."
+  wish_luck: "Et poses al mig de l'ull i demanes un desig. Tens la sort de cara."
+  wish_wind: "Et poses al mig de l'ull i demanes un desig. Només el sent el vent."
   vault_stirs: "Alguna cosa es mou dins la paret, i s'atura a mig camí."
   vault_opens: "Pedra contra pedra: on no hi havia res, ara hi ha una porta."
   cocoon_bites: "Del farcell en surt alguna cosa amb massa potes!"

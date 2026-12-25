@@ -1222,7 +1222,15 @@ def emit_regions(builder: FloorIRBuilder) -> None:
     # Patches of other ground, ``ground.<patch>.<part>``.
     from nhc.rendering._floor_layers import _collect_predicate_components
     patches = getattr(ctx.level, "patches", None) or []
+    from shapely import affinity
     for i, patch in enumerate(patches):
+        if getattr(patch, "shape", None) is not None:
+            drawn = affinity.scale(patch.shape, CELL, CELL, origin=(0, 0))
+            for j, piece in enumerate(getattr(drawn, "geoms", (drawn,))):
+                builder.add_region(
+                    id=f"ground.{i}.{j}",
+                    polygon=_shapely_to_polygon(piece), shape_tag="ground")
+            continue
         parts = _collect_predicate_components(
             ctx.level, lambda lv, x, y: (x, y) in patch.squares)
         # Wild ground drawn later goes over this; this reaches a little

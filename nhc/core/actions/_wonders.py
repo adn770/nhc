@@ -21,6 +21,8 @@ SEEN_FROM_CONSOLE = 14      # squares about it
 HEARD = 8                   # squares from a bell
 STUNNED = 4                 # turns, for the dead who hear one
 QUICK, DIZZY = 25, 8        # turns, by how the sand falls
+LUCK = 120                  # turns of a wish come true
+GIFTS = ("gem_topaz", "gem_opal", "potion_healing", "glass_piece_3")
 IN_WEBS = [("gold", 0.6, "3d6"), ("dagger", 0.15), ("rope", 0.15),
            ("potion_healing", 0.08), ("gem_garnet", 0.10)]
 WITH_SLEEPER = [("potion_healing", 0.4), ("healing_bandage", 0.5),
@@ -91,6 +93,19 @@ def toll(spot: Spot) -> Outcome:
     return [t("wonder.toll", thing=spot.name)], bool(dead)
 
 
+def wish(spot: Spot) -> Outcome:
+    """In the eye of a figure on a hillside."""
+    luck = d20() + spot.stat("charisma")
+    if luck >= 18:
+        return [t("wonder.wish_gift", items=", ".join(
+            spot.drop([(get_rng().choice(GIFTS), 1.0)])))], True
+    if luck >= 9:
+        status = spot.status()
+        status.blessed = max(status.blessed, LUCK)
+        return [t("wonder.wish_luck")], True
+    return [t("wonder.wish_wind")], True
+
+
 def unseal(spot: Spot) -> list[MessageEvent]:
     """Open the vault of the room, if this was the last of its seals."""
     level, at = spot.level, (spot.x, spot.y)
@@ -112,9 +127,10 @@ def unseal(spot: Spot) -> list[MessageEvent]:
 
 WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "cocoon": cut_open, "sand": turn_over, "keys": press_keys,
-    "pod": lift_lid, "toll": toll,
+    "pod": lift_lid, "toll": toll, "wish": wish,
 }
 WORDS = tuple(f"wonder.{k}" for k in (
     "cocoon_bites", "cocoon_empty", "sand_fast", "sand_round",
     "console_map", "console_spark", "pod_wakes", "pod_heals", "pod_dust",
-    "toll", "toll_dead", "vault_stirs", "vault_opens"))
+    "toll", "toll_dead", "vault_stirs", "vault_opens",
+    "wish_gift", "wish_luck", "wish_wind"))

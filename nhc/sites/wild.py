@@ -732,6 +732,17 @@ def brambles(c: Country) -> None:
             c.put("berry-bush", *near, jitter=0.2, size=1.2)
 
 
+def great_figure(kind: str, pressed: bool = False, share: float = 1.0,
+                 ) -> Callable[[Country], None]:
+    """A horse or a giant with the turf cut away to ``kind``; or rings
+    pressed into the grass."""
+    def find(c: Country) -> None:
+        from nhc.sites.figures import CUT, PRESSED, turf
+        if c.rng.random() < share:
+            turf(kind, PRESSED if pressed else CUT)(c)
+    return find
+
+
 mushrooms = patch_of("mushroom", 8)
 herbs = patch_of("flowers", 9)
 
@@ -753,11 +764,12 @@ LANDFORMS_OF: dict[Biome, tuple[Callable[[Country], None], ...]] = {
 
 FINDS_OF: dict[Biome, tuple[Callable[[Country], None], ...]] = {
     Biome.GREENLANDS: (brambles, cold_camp, wild_bees, herbs, lone_grave, broken_cart,
-                       sheepfold, old_stones),
+                       sheepfold, old_stones,
+                       great_figure("wheat", pressed=True)),
     Biome.FOREST: (brambles, cold_camp, wild_bees, mushrooms, herbs, woodcutters,
                    old_stones, pit_trap, lost_traveller, fallen_shrine),
     Biome.HILLS: (brambles, sheepfold, cold_camp, old_stones, lone_grave, herbs,
-                  lost_traveller, big_nest),
+                  lost_traveller, big_nest, great_figure("snow")),
     Biome.MOUNTAIN: (big_nest, lost_traveller, old_stones, cold_camp,
                      fallen_shrine),
     Biome.MARSH: (lost_traveller, herbs, mushrooms, fallen_shrine,
@@ -765,9 +777,9 @@ FINDS_OF: dict[Biome, tuple[Callable[[Country], None], ...]] = {
     Biome.SWAMP: (lost_traveller, mushrooms, lone_grave, fallen_shrine,
                   pit_trap),
     Biome.DRYLANDS: (broken_cart, cold_camp, lost_traveller, giant_ribs,
-                     old_stones),
+                     old_stones, great_figure("sand", share=0.5)),
     Biome.SANDLANDS: (giant_ribs, lost_traveller, fallen_shrine,
-                      broken_cart, lone_grave),
+                      broken_cart, lone_grave, great_figure("gravel", share=0.4)),
     Biome.ICELANDS: (standing_ice, lost_traveller, cold_camp, giant_ribs,
                      old_stones),
     Biome.DEADLANDS: (old_battle, lone_grave, giant_ribs, fallen_shrine,

@@ -907,6 +907,8 @@ class GroundPatch:
     squares: set[tuple[int, int]]
     upright: bool = False
     soft: bool = False      # with a flowing edge, as wild ground has
+    # Its outline if it has one of its own: a Shapely shape, in squares.
+    shape: object = None
 
 
 @dataclass

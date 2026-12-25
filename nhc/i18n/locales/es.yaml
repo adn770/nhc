@@ -3196,6 +3196,9 @@ special_room:
     text: "Tres ídolos miran el mismo trozo de pared."
 
 wonder:
+  wish_gift: "Te pones en medio del ojo y pides un deseo. Algo brilla entre la hierba: {items}."
+  wish_luck: "Te pones en medio del ojo y pides un deseo. Tienes la suerte de cara."
+  wish_wind: "Te pones en medio del ojo y pides un deseo. Solo lo oye el viento."
   vault_stirs: "Algo se mueve dentro de la pared, y se detiene a medio camino."
   vault_opens: "Piedra contra piedra: donde no había nada, ahora hay una puerta."
   cocoon_bites: "¡Del bulto sale algo con demasiadas patas!"
