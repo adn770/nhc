@@ -7,8 +7,9 @@ feature scattering, and fast-travel cost pre-computation.
 
 from __future__ import annotations
 
+import heapq
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 from nhc.hexcrawl.coords import (
     HexCoord,
@@ -233,8 +234,6 @@ def _flower_astar(
     to get the edge weight. Defaults to uniform 1.0.
     Returns the path including both endpoints.
     """
-    import heapq
-
     open_set: list[tuple[float, int, HexCoord]] = []
     counter = 0
     heapq.heappush(open_set, (0.0, counter, start))
@@ -673,6 +672,29 @@ def _place_lair(
 # ---------------------------------------------------------------------------
 
 
+def _hours_from(
+    starts: Iterable[HexCoord],
+    beside: dict[HexCoord, list[HexCoord]],
+    hours: dict[HexCoord, float],
+) -> dict[HexCoord, float]:
+    """The cheapest way to every sub-hex from any of ``starts``, with
+    the hours that both ends take."""
+    reached: dict[HexCoord, float] = {}
+    todo = [(hours[c], i, c) for i, c in enumerate(starts)]
+    heapq.heapify(todo)
+    count = len(todo)
+    while todo:
+        so_far, _, here = heapq.heappop(todo)
+        if here in reached:
+            continue
+        reached[here] = so_far
+        for near in beside[here]:
+            if near not in reached:
+                count += 1
+                heapq.heappush(todo, (so_far + hours[near], count, near))
+    return reached
+
+
 def compute_fast_travel_costs(
     cells: dict[HexCoord, SubHexCell],
 ) -> dict[tuple[int, int], float]:
@@ -683,24 +705,15 @@ def compute_fast_travel_costs(
     the cheapest path through the flower.
     """
     result: dict[tuple[int, int], float] = {}
-
+    beside = {c: [n for n in neighbors(c) if n in cells] for c in cells}
+    hours = {c: cell.move_cost_hours for c, cell in cells.items()}
     for entry in range(6):
+        reached = _hours_from(EDGE_TO_RING2[entry], beside, hours)
         for exit_ in range(6):
-            if entry == exit_:
-                continue
-            # Try all combinations of entry/exit sub-hexes and
-            # keep the cheapest.
-            best = float("inf")
-            for start in EDGE_TO_RING2[entry]:
-                for goal in EDGE_TO_RING2[exit_]:
-                    path = _flower_astar(
-                        cells, start, goal,
-                        step_cost=lambda _f, t: cells[t].move_cost_hours,
-                    )
-                    cost = sum(cells[c].move_cost_hours for c in path)
-                    if cost < best:
-                        best = cost
-            result[(entry, exit_)] = best
+            if entry != exit_:
+                result[(entry, exit_)] = min(
+                    reached.get(goal, float("inf"))
+                    for goal in EDGE_TO_RING2[exit_])
 
     return result
 
