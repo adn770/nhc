@@ -688,7 +688,8 @@ def _bed(c: Country, at: Square) -> tuple[int, int]:
 
 
 def _nearest_water(c: Country, at: Square) -> Square:
-    return min(sorted(c.water), key=lambda s: math.dist(s, at))
+    free = [s for s in c.water if not c.by_bridge(*s, 4)]
+    return min(sorted(free or c.water), key=lambda s: math.dist(s, at))
 
 
 def watermill(c: Country, at: Square, tag: str) -> None:

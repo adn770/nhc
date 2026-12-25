@@ -252,6 +252,24 @@ fn a_road_crosses_a_river_by_a_bridge() {
 }
 
 #[test]
+fn the_dashes_of_a_road_stop_before_a_bridge() {
+    let s = sheet(
+        "hex 0 0 greenlands\nway river 0 0 0 3\nway road 0 0 5 2\n",
+    );
+    let map = Map::new(&s);
+    let roads = map.ways(false);
+    let over = map.bridges(&map.ways(true), &roads);
+    let parts = map.off_bridges(&roads[0], &over);
+    assert_eq!(parts.len(), 2);
+    for p in &parts {
+        // Each begins at the bridge.
+        assert!(far(p[0], over[0].0) < far(*p.last().unwrap(), over[0].0));
+        assert!(p.iter().all(|q| far(*q, over[0].0) > 6.0 * map.ways_scale()));
+    }
+    assert_eq!(map.off_bridges(&roads[0], &[]).len(), 1);
+}
+
+#[test]
 fn fields_lie_about_where_people_live() {
     let fields = |what: &str| {
         let s = sheet(&format!("hex 0 0 {what}"));

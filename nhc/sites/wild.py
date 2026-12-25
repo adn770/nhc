@@ -112,6 +112,7 @@ class Country:
         self.w, self.h = w, h
         self.water: set[Square] = set()
         self.way: set[Square] = set()
+        self.bridge: set[Square] = set()    # with its two ends
         # The way in, and room to look about.
         self.taken: set[Square] = {
             (x, y) for x in range(w // 2 - 2, w // 2 + 3)
@@ -310,16 +311,36 @@ class Country:
         if not column:
             return
         top, bottom = column[0], column[-1]
-        long = min(8, bottom - top + 3)
-        middle = (top + bottom) / 2
-        dy = middle - int(middle)
+        long = bottom - top + 3
         if thing == "stepping-stones":      # a row of them
+            middle = (top + bottom) / 2
             self.surface.decor.append(Decor(
-                thing, x, int(middle), facing="east", long=long, dy=dy))
+                thing, x, int(middle), facing="east", long=min(8, long),
+                dy=middle - int(middle)))
             return
-        self.surface.decor.append(Decor(
-            thing, x, int(middle), facing="south", deep=long, long=wide,
-            dx=(wide - 1) / 2, dy=dy))
+        self.bridge = {(x + i, y) for i in range(wide)
+                       for y in range(top - 1, bottom + 2)}
+        # Nothing grows on it, and nobody needs stones beside it.
+        self.surface.decor = [
+            d for d in self.surface.decor
+            if not self.by_bridge(d.x, d.y, 5 if d.thing == "stepping-stones"
+                                  else 1)]
+        self.taken |= {(x + i, y + j) for x, y in self.bridge
+                       for i in (-1, 0, 1) for j in (-1, 0, 1)}
+        # The way over it goes along it, between its rails.
+        # A thing is eight squares long at the most.
+        at = top - 1
+        while long:
+            part = long if long <= 8 else (long + 1) // 2 if long <= 16 else 8
+            middle = at + (part - 1) / 2
+            self.surface.decor.append(Decor(
+                thing, x, int(middle), facing="east", long=part, deep=wide,
+                dx=(wide - 1) / 2, dy=middle - int(middle)))
+            at, long = at + part, long - part
+
+    def by_bridge(self, x: int, y: int, within: int) -> bool:
+        return any(abs(x - i) <= within and abs(y - j) <= within
+                   for i, j in self.bridge)
 
     def lake(self) -> None:
         side = self.rng.choice((0.15, 0.5, 0.85))
@@ -339,8 +360,9 @@ class Country:
             x, squares = self.w // 2, set()
             for y in range(self.h - 1, -1, -1):
                 squares |= {(x, y), (x + 1, y)}
+                # It comes to a bridge straight on.
                 wet = any((i, y + j) in self.water
-                          for i in (x, x + 1) for j in (-1, 0, 1))
+                          for i in range(x - 1, x + 3) for j in range(-3, 4))
                 if y % 4 == 0 and not wet:
                     x += self.rng.choice((-1, 0, 1))
         else:
@@ -722,7 +744,8 @@ def giant_ribs(c: Country) -> None:
 def landing(c: Country) -> None:
     """Somebody fishes here."""
     shore = [(x, y) for x, y in c.shore() if (x, y - 1) in c.water
-             and (x, y - 2) in c.water and c.inside((x, y), 2)]
+             and (x, y - 2) in c.water and c.inside((x, y), 2)
+             and not c.by_bridge(x, y, 3)]
     if not shore:
         return
     x, y = c.rng.choice(shore)

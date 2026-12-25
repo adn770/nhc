@@ -105,6 +105,37 @@ def test_a_road_over_a_river_has_a_crossing():
                    for d in level.decor)
 
 
+def test_a_bridge_joins_the_two_ends_of_its_road() -> None:
+    found = 0
+    for seed in range(60):
+        level = _wild(seed, Biome.GREENLANDS, water="river", road=True).surface
+        road = {s for p in level.patches if p.kind == "dirt"
+                for s in p.squares}
+        wet = {(x, y) for x, y, t in level.iter_world()
+               if t.terrain is Terrain.WATER}
+        spans = [d for d in level.decor if d.thing == "bridge"]
+        if not spans:
+            continue
+        found += 1
+        # Their rails run along the way, and they reach dry road.
+        assert all((d.facing, d.deep) == ("east", 2) and d.long <= 8
+                   for d in spans)
+        ends = [(t, t + d.long) for d in spans
+                for t in [round(d.y + d.dy - (d.long - 1) / 2)]]
+        top, bottom = min(ends)[0], max(ends)[1]
+        assert sum(d.long for d in spans) == bottom - top
+        deck = {(spans[0].x + i, y) for i in (0, 1)
+                for y in range(top, bottom)}
+        for x in (spans[0].x, spans[0].x + 1):
+            assert (x, top) not in wet and (x, bottom - 1) not in wet
+            for y in (top - 1, bottom):
+                if 0 <= y < level.height:
+                    assert (x, y) in road, (seed, x, y)
+        others = {(o.x, o.y) for o in level.decor if o.thing != "bridge"}
+        assert not others & deck, seed
+    assert found > 15
+
+
 def test_beasts_keep_away_from_the_way_in():
     some = 0
     for seed in range(40):

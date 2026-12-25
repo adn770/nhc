@@ -374,6 +374,9 @@ A landform or a find is a function of a `Country`, which knows the squares that 
 renderer draws these sites as it does authored outdoor plans, with flowing edges
 (`Site.open_country`).
 
+A road comes to a bridge straight on, and the squares of the bridge and those about it
+(`Country.bridge`) are kept free.
+
 Ponds and broad patches are drawn by `organic.rounded`: each point of the
 outline goes to the middle of the stretch it stands in, so that no side or
 corner of the squares is left. Rivers and trails keep `flowing` and `trail`.

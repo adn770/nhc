@@ -65,7 +65,8 @@ hexes with a letter.
   the land.
 - **Marks** (`marks.rs`, `MARKS`) are the places: small paths in the
   letters of SVG, each part with a tone.
-- **Bridges** stand wherever a road crosses a river.
+- **Bridges** stand wherever a road crosses a river. No sign stands
+  before them, and the dashes of the road begin where it leaves them.
 - **Fields** lie about the places in `TILLERS` (villages, farms,
   mills), in the lands where something grows, off the ways.
 - A mark looks to the left or to the right, by the seed of its hex.

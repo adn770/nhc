@@ -413,19 +413,22 @@ impl<'a> Map<'a> {
         self.mouth_lines(p, &mouths);
         let rivers = courses;
         let wide = self.ways_scale();
+        let bridges = self.bridges(&rivers, &roads);
         for road in &roads {
             p.stroke_path(
                 &traced(road),
                 &Paint::solid(PAPER.with_alpha(0.85)),
                 &stroke(3.8 * wide),
             );
-            p.stroke_path(
-                &dashes(road, 5.0 * wide, 3.8 * wide),
-                &Paint::solid(ROAD),
-                &stroke(1.7 * wide),
-            );
+            for part in self.off_bridges(road, &bridges) {
+                p.stroke_path(
+                    &dashes(&part, 5.0 * wide, 3.8 * wide),
+                    &Paint::solid(ROAD),
+                    &stroke(1.7 * wide),
+                );
+            }
         }
-        for (at, along) in self.bridges(&rivers, &roads) {
+        for &(at, along) in &bridges {
             self.bridge(p, at, along, wide);
         }
         // Nothing stands in a mouth, nor in the water that comes out.
@@ -433,6 +436,12 @@ impl<'a> Map<'a> {
         wet.extend(mouths.iter().map(|m| {
             let out = Vec2::new(m.at.x + m.out.x * m.half, m.at.y + m.out.y * m.half);
             vec![m.corners[0], m.at, m.corners[1], out]
+        }));
+        // Nor before a bridge.
+        wet.extend(bridges.iter().map(|&(at, d)| {
+            let on = |a: f32, b: f32| Vec2::new(
+                at.x + (a * d.x - b * d.y) * wide, at.y + (a * d.y + b * d.x) * wide);
+            vec![on(-7.5, -4.5), on(7.5, -4.5), on(7.5, 4.5), on(-7.5, 4.5)]
         }));
         self.signs(p, &wet, &roads);
         self.places(p, &rivers, &roads);
@@ -464,6 +473,26 @@ impl<'a> Map<'a> {
             }
         }
         out
+    }
+
+    /// A road from its ends to the bridges, and between them: a dash
+    /// begins where it comes off the planks.
+    fn off_bridges(&self, road: &Line, bridges: &[(Vec2, Vec2)]) -> Vec<Line> {
+        let wide = self.ways_scale();
+        let even = water::even(road, wide);
+        let on = |p: &Vec2| bridges.iter().any(|(at, _)| far(*at, *p) < 8.5 * wide);
+        let first = even.iter().position(|p| on(p));
+        even.split(on)
+            .filter(|part| part.len() > 2)
+            .map(|part| {
+                let mut part = part.to_vec();
+                // The first is drawn from the bridge back to its start.
+                if first.is_some_and(|n| n > 0 && part[0] == even[0]) {
+                    part.reverse();
+                }
+                part
+            })
+            .collect()
     }
 
     fn bridge(&self, p: &mut dyn Painter, at: Vec2, along: Vec2, k: f32) {
