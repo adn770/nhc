@@ -97,6 +97,7 @@ class MinorFeatureType(Enum):
     OUTLAW_CAMP = "outlaw_camp"
     # What others left behind
     BARROW = "barrow"
+    BARROW_FIELD = "barrow_field"
     BATTLEFIELD = "battlefield"
     FALLEN_COLOSSUS = "fallen_colossus"
     LABYRINTH = "labyrinth"

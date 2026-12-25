@@ -22,6 +22,11 @@ IN_TAR = [("tar_pot", 0.7), ("gold", 0.6, "3d6"), ("dagger", 0.2),
           ("shield", 0.15), ("gem_garnet", 1.0)]
 HIDDEN = [("gold", 1.0, "4d6"), ("potion_healing", 0.4),
           ("gem_sapphire", 0.15), ("scroll_identify", 0.15)]
+IN_BARROW = [("gold", 0.9, "4d6"), ("gem_garnet", 0.4), ("sword", 0.2),
+             ("shield", 0.2), ("ring_protection", 0.08),
+             ("gem_sapphire", 0.15)]
+LEFT_BEHIND = [("gold", 0.4, "1d6"), ("torch", 0.4), ("dagger", 0.25),
+               ("candles", 0.3)]
 
 
 def look_out(spot: Spot) -> Outcome:
@@ -82,12 +87,56 @@ def squeeze_in(spot: Spot) -> Outcome:
     return found(spot, spot.drop(HIDDEN)), True
 
 
+def _tomb(spot: Spot, luck: int) -> Outcome:
+    """What lies in a barrow, if whoever lies there lets one have it."""
+    if d20() <= luck and spot.wake("skeleton"):
+        said = [t("outdoors.barrow_wakes")]
+    else:
+        said = []
+    return said + found(spot, spot.drop(IN_BARROW)), True
+
+
+def break_seal(spot: Spot) -> Outcome:
+    """A slab bars the way in: a tool will move it, or a strong back."""
+    if not spot.carries(*TOOLS) and d20() + spot.stat("strength") < 15:
+        return [t("outdoors.barrow_sealed")], False
+    return _tomb(spot, 7)
+
+
+def enter_open_barrow(spot: Spot) -> Outcome:
+    """Somebody was here before, and did not always come out."""
+    if d20() <= 5 and spot.wake("zombie"):
+        return [t("outdoors.barrow_robber")], True
+    return found(spot, spot.drop(LEFT_BEHIND)), True
+
+
+def cut_turf(spot: Spot) -> Outcome:
+    if not spot.carries("shovel", *TOOLS):
+        return [t("outdoors.barrow_turf")], False
+    return _tomb(spot, 7)
+
+
+def go_down_pit(spot: Spot) -> Outcome:
+    """The roof has come in; with a rope one gets down unhurt."""
+    said = []
+    if not spot.carries("rope") and d20() + spot.stat("dexterity") < 11:
+        said = [t("outdoors.barrow_fall", damage=_hurt(spot, "1d6"))]
+        health = spot.world.get_component(spot.actor, "Health")
+        if health is not None and health.current <= 0:
+            return said, False
+    more, spent = _tomb(spot, 4)
+    return said + more, spent
+
+
 WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "lookout": look_out, "climb": climb, "bathe": bathe,
     "star": chip_star, "tar": reach_in_tar, "ice": look_under_ice,
-    "cleft": squeeze_in,
+    "cleft": squeeze_in, "barrow": break_seal,
+    "open barrow": enter_open_barrow, "turf": cut_turf,
+    "barrow pit": go_down_pit,
 }
 WORDS = tuple(f"outdoors.{k}" for k in (
     "tower_view", "tower_known", "tree_fall", "tree_leaves", "tree_view",
     "spring", "star_hard", "tar_keeps", "ice_hand", "ice_dark",
-    "cleft_slip"))
+    "cleft_slip", "barrow_sealed", "barrow_wakes", "barrow_robber",
+    "barrow_turf", "barrow_fall"))

@@ -1878,6 +1878,7 @@ leave_site:
   exit_broken_wagon: "Dejas la carreta rota donde está."
   exit_outlaw_camp: "Sales del campamento de bandidos."
   exit_barrow: "Dejas el túmulo con sus muertos."
+  exit_barrow_field: "Dejas los túmulos con sus muertos."
   exit_battlefield: "Sales del antiguo campo de batalla."
   exit_fallen_colossus: "Dejas atrás el coloso caído."
   exit_labyrinth: "Sales del laberinto."
@@ -3088,6 +3089,7 @@ hex:
     broken_wagon: "Carreta rota"
     outlaw_camp: "Campamento de bandidos"
     barrow: "Túmulo antiguo"
+    barrow_field: "Campo de túmulos"
     battlefield: "Antiguo campo de batalla"
     fallen_colossus: "Coloso caído"
     labyrinth: "Laberinto de setos"
@@ -3336,6 +3338,11 @@ outdoors:
   ice_hand: "¡Una mano rompe el hielo, y alguien sale detrás!"
   ice_dark: "Agua negra. Algo se mueve ahí abajo; con una caña podrías probar suerte."
   cleft_slip: "Resbalas en la piedra mojada. (-{damage} PV)"
+  barrow_sealed: "Una losa cierra la entrada. Necesitarías una herramienta, o más fuerza."
+  barrow_wakes: "Dentro, alguien se levanta para recibirte."
+  barrow_robber: "Alguien vino a saquear la tumba y nunca salió. ¡Ahora se levanta!"
+  barrow_turf: "La hierba ha cubierto una puerta. Con una pala podrías desenterrarla."
+  barrow_fall: "El borde cede y caes dentro de la tumba. (-{damage} PV)"
 
 device:
   banner_hollow: "Detrás de la tela hay un hueco en la pared: {items}."

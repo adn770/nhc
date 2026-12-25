@@ -11,6 +11,7 @@ from nhc.dungeon.settle import settle
 from nhc.entities.registry import EntityRegistry
 from nhc.hexcrawl.model import Biome, MinorFeatureType as Minor
 from nhc.rendering.things import FEATURE_THINGS, THINGS
+from nhc.sites._types import SiteTier
 from nhc.sites.landmarks import (
     LANDMARKS, assemble_landmark, landmark_folk,
 )
@@ -162,3 +163,58 @@ def test_no_other_ground_lies_over_a_figure():
         n = next(i for i, p in enumerate(patches) if p.shape is not None)
         for later in patches[n + 1:]:
             assert not later.squares & patches[n].squares, seed
+
+
+def _doors(level) -> list:
+    from nhc.sites.landmarks import DOORS
+    return [d for d in level.decor if d.thing in DOORS.values()]
+
+
+def test_a_barrow_is_a_mound_with_a_door_in_its_rim():
+    for seed in range(12):
+        site = _site(Minor.BARROW, seed)
+        (mound,) = [d for d in site.surface.decor
+                    if d.thing == "barrow-mound"]
+        assert (mound.x, mound.y) == site.heart
+        assert 0.3 < -mound.dy / mound.size < 0.5
+
+
+def test_a_field_of_barrows_has_many_of_every_kind():
+    kinds = set()
+    for seed in range(12):
+        site = _site(Minor.BARROW_FIELD, seed, Biome.GREENLANDS,
+                     tier=SiteTier.MEDIUM)
+        mounds = [d for d in site.surface.decor
+                  if d.thing in ("barrow-mound", "fallen-barrow")]
+        assert len(mounds) >= 8, seed
+        assert len(_doors(site.surface)) == len(mounds) - 1, "and the heart"
+        kinds |= {d.thing for d in _doors(site.surface)}
+        # None stands on another.
+        for i, a in enumerate(mounds):
+            for b in mounds[:i]:
+                apart = ((a.x - b.x) ** 2
+                         + (a.y + a.dy - b.y - b.dy) ** 2) ** 0.5
+                assert apart > (a.size + b.size) / 2, seed
+    assert len(kinds) == 4
+
+
+def test_barrows_wear_what_lies_on_their_land():
+    for biome, cover in ((Biome.ICELANDS, "snowy-"),
+                         (Biome.DEADLANDS, "ashen-")):
+        level = _site(Minor.BARROW_FIELD, 2, biome).surface
+        mounds = [d.thing for d in level.decor if d.thing.endswith(
+            ("barrow-mound", "fallen-barrow"))]
+        assert mounds and all(m.startswith(cover) for m in mounds)
+        assert not any(p.kind == "meadow" for p in level.patches)
+
+
+def test_barrows_stand_on_a_bare_moor():
+    for seed in range(8):
+        level = _site(Minor.BARROW_FIELD, seed, Biome.GREENLANDS).surface
+        assert not any(t.feature == "tree" for t in level.iter_tiles())
+        for m in level.decor:
+            if m.thing not in ("barrow-mound", "fallen-barrow"):
+                continue
+            for x, y, tile in level.iter_world():
+                if ((x - m.x) ** 2 + (y - m.y - m.dy) ** 2) ** 0.5 < m.size / 2:
+                    assert tile.feature != "bush", seed

@@ -1947,6 +1947,7 @@ leave_site:
   exit_broken_wagon: "Deixes la carreta trencada on és."
   exit_outlaw_camp: "Surts del campament de bandolers."
   exit_barrow: "Deixes el túmul amb els seus morts."
+  exit_barrow_field: "Deixes els túmuls amb els seus morts."
   exit_battlefield: "Surts de l'antic camp de batalla."
   exit_fallen_colossus: "Deixes enrere el colós caigut."
   exit_labyrinth: "Surts del laberint."
@@ -3369,6 +3370,7 @@ hex:
     broken_wagon: "Carreta trencada"
     outlaw_camp: "Campament de bandolers"
     barrow: "Túmul antic"
+    barrow_field: "Camp de túmuls"
     battlefield: "Antic camp de batalla"
     fallen_colossus: "Colós caigut"
     labyrinth: "Laberint de bardisses"
@@ -3617,6 +3619,11 @@ outdoors:
   ice_hand: "Una mà trenca el gel, i algú surt al darrere!"
   ice_dark: "Aigua negra. Alguna cosa s'hi mou; amb una canya podries provar sort."
   cleft_slip: "Rellisques a la pedra molla. (-{damage} PV)"
+  barrow_sealed: "Una llosa barra l'entrada. Et caldria una eina, o més força."
+  barrow_wakes: "A dins, algú s'aixeca per rebre't."
+  barrow_robber: "Algú va venir a saquejar la tomba i no en va sortir mai. Ara s'aixeca!"
+  barrow_turf: "L'herba ha colgat una porta. Amb una pala la podries desenterrar."
+  barrow_fall: "La vora cedeix i caus dins la tomba. (-{damage} PV)"
 
 device:
   banner_hollow: "Darrere la tela hi ha un forat a la paret: {items}."

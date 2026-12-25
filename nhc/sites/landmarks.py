@@ -61,6 +61,8 @@ def assemble_landmark(
            "theme": mark.theme}
     if feature is Minor.HILL_FIGURE:
         return _figure(site_id, rng, mark.tag, **how)
+    if feature is Minor.BARROW_FIELD:
+        return _barrows(site_id, rng, mark.tag, **how)
     if mark.fill is not None:
         return assemble_plot(site_id, rng, kind="landmark", fill=mark.fill,
                              sizes=mark.sizes, **how)
@@ -296,24 +298,60 @@ def outlaws(c: Country, at: Square, tag: str) -> None:
 
 # ── what others left ─────────────────────────────────────────
 
-def barrow(c: Country, at: Square, tag: str) -> None:
-    """A mound edged with stones, and a passage in from the south."""
-    x, y = at
-    mound = c.blob((x, y - 1), 5, flat=1.0)
-    c.ground("heath" if c.biome is not Biome.MOUNTAIN else "grass", mound)
-    for spot in ring(c, (x, y - 1), 4.6, 22, gap=0.12):
-        if c.rng.random() < 0.85:
-            c.put(c.rng.choice(("small-boulder", "boulder")), *spot,
-                  jitter=0.15)
-    for j in range(0, 3):
+# How a barrow has come down to us → its door, and how many there are of
+# each kind in ten.
+DOORS = {"sealed": "barrow-door", "open": "open-barrow-door",
+         "covered": "turf-door", "fallen": "barrow-pit"}
+STATES = ("sealed",) * 4 + ("open",) * 3 + ("covered",) * 2 + ("fallen",)
+
+
+# What lies about them where no heather grows.
+_MOOR = {Biome.ICELANDS: ("gravel",), Biome.DEADLANDS: ("mud", "gravel"),
+         Biome.MOUNTAIN: ("grass",)}
+
+
+def raise_mound(c: Country, door: Square, wide: float, state: str,
+                *, heart: bool = False) -> set[Square]:
+    """A round barrow with its door to the south, and the squares that
+    it takes. The door of the ``heart`` is drawn by its tag."""
+    x, y = door
+    # The door stands in the rim of it; a fallen one is entered by its top.
+    middle = y if state == "fallen" else y - wide * 0.43
+    own = {(i, j) for i in range(x - 6, x + 7) for j in range(y - 9, y + 7)
+           if math.dist((i, j), (x, middle)) <= wide / 2 + 0.3}
+    c.taken.discard(door)
+    cover = {Biome.ICELANDS: "snowy-", Biome.DEADLANDS: "ashen-"}.get(
+        c.biome, "")
+    c.surface.decor.append(Decor(
+        cover + ("fallen-barrow" if state == "fallen" else "barrow-mound"),
+        x, y,
+        dy=middle - y, size=wide))
+    if not heart:
+        c.put(DOORS[state], x, y, size=max(1.2, wide / 4.4))
+    own |= {(x + i, y + 1) for i in (-1, 0, 1)}
+    c.taken |= own
+    if state == "open":
+        # What the robbers threw out, and what they left behind.
         for i in (-1, 1):
-            c.put("boulder" if j else "monolith", x + i, y + j, size=1.1)
+            if c.rng.random() < 0.6:
+                c.put(c.rng.choice(("rubble", "bones", "urn", "skull")),
+                      x + i, y + 2, jitter=0.2)
+    return own
+
+
+def barrow(c: Country, at: Square, tag: str) -> None:
+    """One mound by itself, with a stone upon it and a slab for a door."""
+    x, y = at
+    wide = c.rng.uniform(6.2, 7.6)
+    c.ground(_MOOR.get(c.biome, ("heath",))[0], c.blob((x, y - 2), 5))
+    raise_mound(c, at, wide, "sealed", heart=True)
     for i in (-1, 1):
+        c.put("monolith", x + i, y + 2, size=1.1)
         if c.rng.random() < 0.7:
-            c.put("urn", x + i, y - 1, holds=_pack(
+            c.put("urn", x + 2 * i, y + 2, holds=_pack(
                 c, ("gold", "2d6"), ("gem_garnet", ""), ("candles", "")))
     if c.rng.random() < 0.5:
-        c.put("skull", x, y - 1)
+        c.put("skull", x, y + 3)
 
 
 def battlefield(c: Country, at: Square, tag: str) -> None:
@@ -455,6 +493,39 @@ def _hedges(squares: set[Square]) -> list[Decor]:
             if flat:
                 done |= set(run)
     return out
+
+
+def _barrows(site_id: str, rng: random.Random, tag: str, *, biome: Biome,
+             tier: SiteTier, road: bool, water: str, theme: str) -> Site:
+    """A bare moor with the barrows of a people nobody remembers."""
+    land = begin(site_id, rng, biome, tier, road, water, theme)
+    for _ in range(rng.randint(2, 4)):
+        land.ground(rng.choice(_MOOR.get(biome, ("heath", "heath", "meadow"))),
+                    land.blob(land.anywhere(), rng.uniform(4, 8)))
+    heart = land.room_for(5)
+    raise_mound(land, heart, 7.6, "sealed", heart=True)
+    land.surface.tile_at(*heart).feature = tag
+    for _ in range(rng.randint(11, 16)):
+        wide = rng.choice((4.2, 5.0, 5.0, 5.8, 6.6))
+        reach = math.ceil(wide / 2)
+        for _ in range(60):
+            x = rng.randint(reach + 1, land.w - reach - 2)
+            y = rng.randint(2 * reach + 1, land.h - reach - 3)
+            # Not one against another: there is a path between them.
+            if land.is_free(x, y - reach, reach + 1):
+                state = rng.choice(STATES)
+                raise_mound(land, (x, y - reach if state == "fallen" else y),
+                            wide, state)
+                break
+    for _ in range(rng.randint(3, 6)):
+        if (spot := land.spot(0)) is not None:
+            land.put(rng.choice(("monolith", "small-boulder", "bones",
+                                 "grave-mound")), *spot)
+    site = finish(land, site_id, "landmark", heart)
+    for tile in land.surface.iter_tiles():
+        if tile.feature == "tree":      # nothing hides the barrows
+            tile.feature = None
+    return site
 
 
 def _figure(site_id: str, rng: random.Random, tag: str, *, biome: Biome,
@@ -715,8 +786,12 @@ LANDMARKS: dict[Minor, Landmark] = {
         "campfire", outlaws, 5, foes=("bandit", "bandit", "goblin", "orc"),
         chance=0.9, most=4),
     Minor.BARROW: Landmark(
-        "barrow", barrow, 5, theme="crypt", foes=("skeleton", "zombie"),
+        "barrow", barrow, 6, theme="crypt", foes=("skeleton", "zombie"),
         most=2),
+    Minor.BARROW_FIELD: Landmark(
+        "barrow", room=9, theme="crypt",
+        foes=("skeleton", "skeleton", "zombie", "ghoul"), chance=0.7,
+        most=4),
     Minor.BATTLEFIELD: Landmark(
         "standard", battlefield, 5, foes=("skeleton", "zombie", "ghoul"),
         most=3),

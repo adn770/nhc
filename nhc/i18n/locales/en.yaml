@@ -1804,6 +1804,7 @@ leave_site:
   exit_broken_wagon: "You leave the broken wagon where it is."
   exit_outlaw_camp: "You leave the outlaws' camp."
   exit_barrow: "You leave the barrow to its dead."
+  exit_barrow_field: "You leave the barrows to their dead."
   exit_battlefield: "You leave the old battlefield."
   exit_fallen_colossus: "You leave the fallen colossus behind."
   exit_labyrinth: "You leave the hedge maze."
@@ -3017,6 +3018,7 @@ hex:
     broken_wagon: "Broken Wagon"
     outlaw_camp: "Outlaws' Camp"
     barrow: "Barrow"
+    barrow_field: "Barrow field"
     battlefield: "Old Battlefield"
     fallen_colossus: "Fallen Colossus"
     labyrinth: "Hedge Maze"
@@ -3253,6 +3255,11 @@ outdoors:
   ice_hand: "A hand breaks through the ice, and somebody climbs out after it!"
   ice_dark: "Black water. Something moves down there; with a fishing rod you could try your luck."
   cleft_slip: "You slip on the wet stone. (-{damage} HP)"
+  barrow_sealed: "A slab of stone bars the way in. You would need a tool, or a stronger back."
+  barrow_wakes: "Something inside gets up to meet you."
+  barrow_robber: "Somebody came to rob this grave, and never left. Now they rise!"
+  barrow_turf: "Grass has grown thick over a buried door. With a shovel you could dig it out."
+  barrow_fall: "The edge gives way and you drop into the grave. (-{damage} HP)"
 
 device:
   banner_hollow: "Behind the cloth there is a hollow in the wall: {items}."

@@ -131,6 +131,7 @@ _MINOR_TIER: dict[MinorFeatureType, SiteTier] = {
     MinorFeatureType.NEST: SiteTier.SMALL,
     MinorFeatureType.BURROW: SiteTier.SMALL,
     **dict.fromkeys(LANDMARKS, SiteTier.SMALL),
+    MinorFeatureType.BARROW_FIELD: SiteTier.MEDIUM,
 }
 
 

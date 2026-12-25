@@ -121,6 +121,51 @@ def test_behind_the_falls_there_is_a_hiding_place(monkeypatch):
     assert spent
 
 
+def _woken(room) -> int:
+    return len(list(room.world.query("AI")))
+
+
+def test_the_slab_of_a_barrow_wants_a_tool_or_a_strong_back(monkeypatch):
+    rolls(monkeypatch, 1)
+    room = Room("barrow-door")
+    assert work(room, "barrow-door") == ([t("outdoors.barrow_sealed")], False)
+    room = Room("barrow-door", items=("pickaxe",))
+    said, spent = work(room, "barrow-door")
+    assert spent and said[0] == t("outdoors.barrow_wakes") and _woken(room)
+    rolls(monkeypatch, 20)
+    room = Room("barrow-door")
+    _, spent = work(room, "barrow-door")
+    assert spent and not _woken(room)
+
+
+def test_a_robber_may_still_be_in_a_robbed_barrow(monkeypatch):
+    rolls(monkeypatch, 1)
+    room = Room("open-barrow-door")
+    assert work(room, "open-barrow-door") == (
+        [t("outdoors.barrow_robber")], True)
+    assert _woken(room)
+    rolls(monkeypatch, 20)
+    room = Room("open-barrow-door")
+    assert work(room, "open-barrow-door")[1] and not _woken(room)
+
+
+def test_a_covered_door_has_to_be_dug_out(monkeypatch):
+    rolls(monkeypatch, 20)
+    assert work(Room("turf-door"), "turf-door") == (
+        [t("outdoors.barrow_turf")], False)
+    assert work(Room("turf-door", items=("shovel",)), "turf-door")[1]
+
+
+def test_one_goes_down_a_fallen_barrow_by_a_rope(monkeypatch):
+    rolls(monkeypatch, 6)
+    room = Room("barrow-pit", hp=9)
+    _, spent = work(room, "barrow-pit")
+    assert spent and room.of("Health").current < 9
+    room = Room("barrow-pit", hp=9, items=("rope",))
+    _, spent = work(room, "barrow-pit")
+    assert spent and room.of("Health").current == 9
+
+
 @pytest.mark.parametrize("lang", ["en", "ca", "es"])
 def test_every_word_is_translated(lang):
     init(lang)
