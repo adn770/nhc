@@ -364,6 +364,26 @@ class VectorShape(PolygonShape):
 
     def add(self, tile: tuple[int, int]) -> None:
         self._tiles = self._tiles | {tile}
+        self._rim = None
+
+    def rim(self) -> dict[tuple[int, int], set[tuple[int, int]]]:
+        """Squares the outline goes into that are not of the room, and
+        the squares of the room about each."""
+        if getattr(self, "_rim", None) is None:
+            from shapely.geometry import box
+
+            near: dict[tuple[int, int], set[tuple[int, int]]] = {}
+            for x, y in self._tiles:
+                for i in (-1, 0, 1):
+                    for j in (-1, 0, 1):
+                        at = (x + i, y + j)
+                        if at not in self._tiles:
+                            near.setdefault(at, set()).add((x, y))
+            self._rim = {
+                at: own for at, own in near.items()
+                if self.polygon.intersection(
+                    box(at[0], at[1], at[0] + 1, at[1] + 1)).area > 0.02}
+        return self._rim
 
 
 class CrossShape(RoomShape):
@@ -792,6 +812,9 @@ class Room(FillsDefaults):
     # Shown when the player first walks in (authored rooms).
     name: str = ""
     entered: bool = False
+    # What a generated room is called: ``name`` and ``text`` under this
+    # key of the locales, so that it is said in the player's language.
+    called: str = ""
 
     def floor_tiles(self) -> set[tuple[int, int]]:
         """Return the set of (x, y) tiles belonging to this room."""
@@ -858,6 +881,16 @@ class Run:
     kind: str
     points: list[tuple[float, float]]
     width: float = 0.0          # in squares; 0 is its usual one
+
+
+@dataclass
+class Pool:
+    """Water, lava or a chasm with a shore of any shape.
+
+    The squares in it have its terrain, but for those a bridge goes over.
+    """
+    kind: str                   # "water", "lava", "chasm"
+    polygon: Any                # in squares of the level
 
 
 @dataclass
@@ -1051,6 +1084,8 @@ class Level(FillsDefaults):
     # The ship this level is a deck of, and what runs along it.
     hull: Hull | None = None
     runs: list[Run] = field(default_factory=list)
+    # Pools that do not go by squares.
+    pools: list[Pool] = field(default_factory=list)
     # World-space origin of the tile grid. Surfaces and dungeons keep
     # ``(0, 0)`` so ``tiles[y][x]`` is a world coordinate. Building
     # floors allocate a footprint-sized grid anchored at the building's

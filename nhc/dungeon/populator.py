@@ -10,6 +10,8 @@ import math
 import random
 
 from nhc.dungeon.model import EntityPlacement, Level, SurfaceType, Terrain
+from nhc.dungeon.placing import covered
+from nhc.rendering.things import THINGS
 from nhc.utils.rng import get_rng
 
 # ── Creature pools by difficulty tier ────────────────────────────────
@@ -391,7 +393,8 @@ def _place_adventurer(
     henchman is guaranteed so new players always have the option to
     recruit one early.
     """
-    excluded_tags = {"shop", "vault", "exit", "lair", "nest", "zoo"}
+    excluded_tags = {"shop", "vault", "exit", "lair", "nest", "zoo",
+                     "special"}
     eligible = [r for r in placeable
                 if not any(t in excluded_tags for t in r.tags)]
     if not eligible:
@@ -574,12 +577,13 @@ def populate_level(
     placeable = [r for r in level.rooms
                  if "entry" not in r.tags
                  and "safe" not in r.tags
+                 and "chamber" not in r.tags
                  and r.rect.width >= 3 and r.rect.height >= 3]
     # Also skip rooms already populated by room_types painters
     # (or, for "boss", by a later post-populate pass).
     special_tags = {"treasury", "armory", "library", "crypt",
                     "trap_room", "shrine", "garden", "zoo",
-                    "lair", "nest", "shop", "boss"}
+                    "lair", "nest", "shop", "boss", "special"}
     combat_rooms = [r for r in placeable
                     if not any(t in special_tags for t in r.tags)]
 
@@ -597,17 +601,22 @@ def populate_level(
     if not combat_rooms:
         return
 
-    occupied: set[tuple[int, int]] = set()
+    # Special rooms are already furnished, and have somebody in them.
+    occupied: set[tuple[int, int]] = {
+        s for d in level.decor if THINGS[d.thing].solid for s in covered(d)
+    } | {(e.x, e.y) for e in level.entities} if level.decor else set()
 
     def _pick_floor(room) -> tuple[int, int] | None:
         rect = room.rect
+        own = (room.floor_tiles() if "special" in room.tags else None)
         candidates = []
         for y in range(rect.y, rect.y2):
             for x in range(rect.x, rect.x2):
                 tile = level.tile_at(x, y)
                 if (tile and tile.terrain == Terrain.FLOOR
                         and not tile.feature
-                        and (x, y) not in occupied):
+                        and (x, y) not in occupied
+                        and (own is None or (x, y) in own)):
                     candidates.append((x, y))
         if not candidates:
             return None

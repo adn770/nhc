@@ -178,6 +178,7 @@ def _fov_radius_for_level(level) -> int:
 DEFAULT_SHAPE_VARIETY = 0.3
 SHAPE_VARIETY_PER_DEPTH = 0.05
 MAX_SHAPE_VARIETY = 0.8
+SPECIAL_ROOM_SHARE = 0.6
 
 
 def _shape_variety_for_depth(base: float, depth: int) -> float:
@@ -186,6 +187,11 @@ def _shape_variety_for_depth(base: float, depth: int) -> float:
         return 0.0
     return min(base + (depth - 1) * SHAPE_VARIETY_PER_DEPTH,
                MAX_SHAPE_VARIETY)
+
+
+def _special_rooms(variety: float) -> float:
+    """How likely special rooms are; none where all is to be square."""
+    return SPECIAL_ROOM_SHARE if variety > 0 else 0.0
 
 
 def _resolve_click(
@@ -915,7 +921,8 @@ class Game:
             map_w, map_h = pick_map_size(get_rng(), depth=depth)
             params = GenerationParams(
                 width=map_w, height=map_h, depth=depth,
-                shape_variety=sv, theme=theme, seed=seed,
+                shape_variety=sv, theme=theme,
+                special_rooms=_special_rooms(sv), seed=seed,
                 template=template,
             )
             self.generation_params = params
@@ -2588,7 +2595,8 @@ class Game:
             w, h = pick_map_size(rng, depth=2)
             params = GenerationParams(
                 width=w, height=h, depth=2,
-                shape_variety=sv, theme=theme, seed=seed,
+                shape_variety=sv, theme=theme,
+                special_rooms=_special_rooms(sv), seed=seed,
                 template=template,
             )
             self.generation_params = params
@@ -3516,6 +3524,7 @@ class Game:
             params = GenerationParams(
                 width=map_w, height=map_h,
                 depth=depth, shape_variety=sv, theme=theme,
+                special_rooms=_special_rooms(sv),
                 seed=self.seed,
             )
             self.generation_params = params
@@ -4275,6 +4284,7 @@ class Game:
 
     async def _resolve(self, action: "Action") -> list:
         """Validate and execute an action, emitting events."""
+        from nhc.core.actions._brink import at_the_brink
         from nhc.core.actions._confirm import confirm_peaceful_attack
 
         prompt = getattr(
@@ -4283,6 +4293,7 @@ class Game:
         action = confirm_peaceful_attack(
             self.world, self.level, action, prompt,
         )
+        action = at_the_brink(self.world, self.level, action, prompt)
         if not await action.validate(self.world, self.level):
             logger.debug("Action %s failed validation", type(action).__name__)
             return []
@@ -4859,6 +4870,7 @@ class Game:
                 params = GenerationParams(
                     width=pf_w, height=pf_h,
                     depth=depth, shape_variety=sv, theme=theme,
+                    special_rooms=_special_rooms(sv),
                     seed=seed,
                 )
                 level = generate_level(params)
@@ -5049,6 +5061,7 @@ class Game:
                 params = GenerationParams(
                     width=ft_w, height=ft_h,
                     depth=new_depth, shape_variety=sv, theme=theme,
+                    special_rooms=_special_rooms(sv),
                     seed=seed, template=template,
                 )
                 self.generation_params = params
@@ -5089,6 +5102,7 @@ class Game:
                 params = GenerationParams(
                     width=ft_w, height=ft_h,
                     depth=new_depth, shape_variety=sv, theme=theme,
+                    special_rooms=_special_rooms(sv),
                     seed=seed,
                 )
                 self.generation_params = params
@@ -5275,15 +5289,20 @@ class Game:
         """Place player on a random walkable floor tile.
 
         Used when the player falls through a trapdoor and lands
-        at an unpredictable spot.  Returns True if placed.
+        at an unpredictable spot, but never where there may be no way
+        out of.  Returns True if placed.
         """
         rng = get_rng()
+        shut = {s for room in self.level.rooms
+                if {"vault", "chamber"} & set(room.tags)
+                for s in room.floor_tiles()}
         floors: list[tuple[int, int]] = []
         for y in range(self.level.height):
             for x in range(self.level.width):
                 tile = self.level.tile_at(x, y)
                 if (tile and tile.terrain == Terrain.FLOOR
                         and tile.walkable and not tile.feature
+                        and (x, y) not in shut
                         and tile.surface_type != SurfaceType.CORRIDOR):
                     floors.append((x, y))
         if not floors:

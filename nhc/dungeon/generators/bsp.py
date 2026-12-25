@@ -42,6 +42,7 @@ from nhc.dungeon.generators._dead_ends import (
     _verify_connectivity,
 )
 from nhc.dungeon.generators._shapes import _carve_room, _pick_shape
+from nhc.dungeon.generators._special import claim, finish, standing
 from nhc.dungeon.generators._stairs import _place_stairs
 from nhc.dungeon.generators._vaults import _place_vaults
 from nhc.dungeon.generators._walls import _build_walls, _fix_walled_corridors
@@ -84,8 +85,16 @@ class BSPGenerator(DungeonGenerator):
         leaves = root.leaves()
         for leaf in leaves:
             _place_room(leaf, rng)
+        claimed = claim(root, params)
+        if claimed:
+            leaves = root.leaves()
 
         rects = [lf.room for lf in leaves if lf.room]
+        # Special rooms, by their place among the rooms
+        special = {
+            i: claimed[id(lf)]
+            for i, lf in enumerate(lf for lf in leaves if lf.room)
+            if id(lf) in claimed}
         logger.info(
             "BSP split: %d leaves, %d rooms placed",
             len(leaves), len(rects),
@@ -105,11 +114,13 @@ class BSPGenerator(DungeonGenerator):
             return (min(r.width, r.height) >= 7
                     and r.width % 2 == 1 and r.height % 2 == 1)
 
-        if params.depth == 2 and not any(_temple_ready(r) for r in rects):
+        if params.depth == 2 and not any(
+                _temple_ready(r) for i, r in enumerate(rects)
+                if i not in special):
             best_leaf = None
             best_slack = -1
             for lf in leaves:
-                if lf.room is None:
+                if lf.room is None or id(lf) in claimed:
                     continue
                 avail_w = lf.rect.width - PADDING * 2
                 avail_h = lf.rect.height - PADDING * 2
@@ -142,6 +153,8 @@ class BSPGenerator(DungeonGenerator):
                         preferred_shapes=params.preferred_shapes)
             for rect in rects
         ]
+        for i, laid in special.items():
+            shapes[i] = laid.shape()
         # Depth 2 must always offer a temple sanctuary — force one
         # eligible room into TempleShape if none was naturally picked.
         # Both dims must be odd so TempleShape's caps align with the
@@ -154,6 +167,8 @@ class BSPGenerator(DungeonGenerator):
                 key=lambda i: -min(rects[i].width, rects[i].height),
             )
             for i in ranked:
+                if i in special:
+                    continue
                 r = rects[i]
                 if (min(r.width, r.height) >= 7
                         and r.width % 2 == 1
@@ -220,7 +235,9 @@ class BSPGenerator(DungeonGenerator):
         _remove_orphaned_doors(level)
 
         # ── Step 3d: Verify connectivity via flood fill ──
-        _verify_connectivity(level, rects, entrance, rng)
+        _verify_connectivity(
+            level, rects, entrance, rng,
+            {i: standing(level.rooms[i]) for i in special})
 
         # ── Step 3e: Final door harmonization ──
         _harmonize_doors(level)
@@ -240,13 +257,16 @@ class BSPGenerator(DungeonGenerator):
         _place_vaults(level, rng, params)
 
         # ── Step 4: Stairs ──
-        _place_stairs(level, rects, adj, rng)
+        _place_stairs(level, rects, adj, rng, set(special))
 
         # Compute door_side for all door tiles
         _compute_door_sides(level)
 
         # Remove doors on non-straight wall sections (arcs, diagonals)
         _remove_non_straight_doors(level)
+
+        # ── Step 5: The insides of the special rooms ──
+        finish(level, special, params.seed)
 
         doors = sum(1 for t in level.iter_tiles()
                     if t.feature and "door" in t.feature)

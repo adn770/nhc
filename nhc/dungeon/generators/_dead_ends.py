@@ -139,22 +139,28 @@ def _flood_reachable(
 def _verify_connectivity(
     level: Level, rects: list[Rect], entrance: int,
     rng: random.Random,
+    middles: dict[int, tuple[int, int]] | None = None,
 ) -> None:
-    """Verify all rooms reachable via flood fill, reconnect if needed."""
-    ecx, ecy = rects[entrance].center
+    """Verify all rooms reachable via flood fill, reconnect if needed.
+
+    ``middles`` has a square to stand on for the rooms that may have none
+    in the centre of their rect.
+    """
+    centres = [(middles or {}).get(i, r.center) for i, r in enumerate(rects)]
+    ecx, ecy = centres[entrance]
     reconnected = 0
     for _attempt in range(len(rects)):
         reachable = _flood_reachable(level, ecx, ecy)
         found_disconnect = False
         for ri, rect in enumerate(rects):
-            rcx, rcy = rect.center
+            rcx, rcy = centres[ri]
             if (rcx, rcy) in reachable:
                 continue
             found_disconnect = True
             best_other = None
             best_dist = 9999
             for oi, orect in enumerate(rects):
-                ocx, ocy = orect.center
+                ocx, ocy = centres[oi]
                 if (ocx, ocy) not in reachable:
                     continue
                 d = abs(rcx - ocx) + abs(rcy - ocy)

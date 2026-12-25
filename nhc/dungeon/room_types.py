@@ -174,7 +174,7 @@ def assign_room_types(level: Level, rng: random.Random) -> None:
         # Vaults are tiny gold caches hidden off the main map —
         # leave their tags alone, they are neither standard nor
         # a special-painted type.
-        if "vault" in room.tags:
+        if "vault" in room.tags or "special" in room.tags:
             continue
         # Skip rooms already assigned as lair or temple
         if room.id in lair_ids or room.id in temple_ids:
@@ -544,7 +544,7 @@ def _try_place_lair(
         return
 
     room_map = {r.id: r for r in level.rooms}
-    skip_tags = {"entry", "exit", "vault"}
+    skip_tags = {"entry", "exit", "vault", "special"}
 
     # Connection requirement: dungeon lairs need at least one
     # corridor connecting the room so the lair isn't isolated.
@@ -662,7 +662,7 @@ def _paint_lair_traps(
                 if rid not in lair_ids and rid in room_map:
                     adj = room_map[rid]
                     skip = {"entry", "exit", "vault", "treasury",
-                            "armory", "library", "crypt"}
+                            "armory", "library", "crypt", "special"}
                     if not any(t in skip for t in adj.tags):
                         adjacent_ids.add(rid)
 

@@ -26,7 +26,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Iterable
 
-from nhc.dungeon.model import SurfaceType, Terrain
+from nhc.dungeon.model import SurfaceType, Terrain, VectorShape
 from nhc.rendering._ir_helpers import _is_door
 
 
@@ -101,10 +101,15 @@ def _collect_corridor_tiles(
         and getattr(level, "hull", None) is None
         and not prerevealed
     )
+    # The door of a chamber within a special room is on its floor.
+    within = {
+        s for room in getattr(level, "rooms", None) or []
+        if isinstance(room.shape, VectorShape)
+        for s in room.floor_tiles()} if include_doors else set()
     tiles: set[tuple[int, int]] = set()
     for y in range(level.origin_y, level.origin_y + level.height):
         for x in range(level.origin_x, level.origin_x + level.width):
-            if (x, y) in cave_tiles:
+            if (x, y) in cave_tiles or (x, y) in within:
                 continue
             tile = level.tile_at(x, y)
             if tile.terrain not in (

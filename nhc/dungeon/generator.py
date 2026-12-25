@@ -37,6 +37,8 @@ class GenerationParams:
     template: str | None = None  # structural template, e.g. "procedural:radial"
     preferred_shapes: list[str] | None = None  # restrict shape selection
     layout_strategy: str = "default"  # room connectivity strategy
+    # How likely each place a floor has for a special room is to get one
+    special_rooms: float = 0.0
 
     def to_dict(self) -> dict:
         """Serialize to a JSON-friendly dictionary."""
@@ -61,6 +63,7 @@ class GenerationParams:
             "template": self.template,
             "preferred_shapes": self.preferred_shapes,
             "layout_strategy": self.layout_strategy,
+            "special_rooms": self.special_rooms,
         }
 
     @classmethod

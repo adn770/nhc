@@ -3391,3 +3391,67 @@ content:
       hub:
         name: "Travessa de Pedra"
         description: "Una vila de mercat en un gual de riu."
+
+# What special rooms are called, and what one sees on walking in
+special_room:
+  rotunda:
+    name: "La rotonda"
+    text: "Un cercle de pilars envolta una cambra tancada."
+  star-chamber:
+    name: "La cambra de l'estrella"
+    text: "Les parets s'allarguen en puntes, i unes línies brillen tènuement a terra."
+  chasm-hall:
+    name: "La sala esberlada"
+    text: "El terra s'obre a la foscor. Un pont estret la travessa."
+  cistern:
+    name: "La cisterna"
+    text: "Aigua quieta entre pilars gruixuts. Cada gota ressona."
+  chapel-of-apses:
+    name: "La capella soterrada"
+    text: "Unes capelles rodones s'obren a banda i banda d'una nau que fa anys que ningú no escombra."
+  serpent-gallery:
+    name: "La galeria de la serp"
+    text: "El passadís serpenteja, i les rajoles hi fan escates."
+  petal-crypt:
+    name: "La cripta dels pètals"
+    text: "Unes capelles rodones s'obren com una flor, amb una tomba a cada pètal."
+  fighting-pit:
+    name: "L'arena"
+    text: "Uns murs baixos envolten un cercle de sorra tacada."
+  orrery:
+    name: "El planetari"
+    text: "Unes esferes de vidre reposen sobre cercles gravats al terra negre."
+  gear-hall:
+    name: "La sala dels engranatges"
+    text: "La sala mateixa és una gran roda dentada. Encara hi ha alguna cosa que fa tic-tac."
+  fallen-pod:
+    name: "El que va caure del cel"
+    text: "Un casc de metall llis jeu entre la roca trencada. Té una porta."
+  great-eye:
+    name: "L'ull gran"
+    text: "Les parets es tanquen a banda i banda com parpelles, i a la nineta hi ha un ídol."
+  skull-cave:
+    name: "La calavera"
+    text: "Dues basses rodones miren el sostre. A baix hi ha dents."
+  spiral:
+    name: "L'espiral"
+    text: "El passadís gira i gira cap endins."
+  great-key:
+    name: "La clau del gegant"
+    text: "Una anella, una tija llarga i dues dents: la sala té forma de clau."
+  sunken-grove:
+    name: "El bosquet enfonsat"
+    text: "Arbres, aquí baix, a la vora d'una bassa fosca. L'aire fa olor de fulles."
+  forge-island:
+    name: "La farga de l'illa"
+    text: "Hi ha una enclusa enmig d'un anell de roca fosa."
+
+brink:
+  title: "Aquí s'acaba el terra. Molt avall, alguna cosa lluu."
+  step_back: "Fer un pas enrere"
+  climb: "Baixar-hi amb la corda"
+  jump: "Saltar"
+  back: "T'apartes de la vora."
+  climbed: "Et despenges a poc a poc cap a la foscor."
+  jumped: "Saltes, i el terra de sota és més dur que no semblava. (-{damage} PV)"
+  lava: "L'escalfor et fa recular: és roca fosa."

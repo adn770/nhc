@@ -1134,13 +1134,30 @@ def emit_regions(builder: FloorIRBuilder) -> None:
         _collect_terrain_systems, _terrain_cluster_coords,
         _terrain_cluster_geom,
     )
-    from shapely.geometry import box
+    from shapely import affinity
+    from shapely.geometry import Point, box
+    from shapely.prepared import prep
 
     from nhc.rendering.organic import flowing, squares_reaching_out, trail
     authored = _authored_outdoors(builder)
     wild = authored and builder.site.kind != "authored"
     size = (ctx.level.width, ctx.level.height)
     bounds = (0.0, 0.0, size[0] * CELL, size[1] * CELL)
+    # Pools with a shore of their own come first, and their squares are
+    # not drawn again.
+    own_pools = getattr(ctx.level, "pools", None) or []
+    in_pools: set[tuple[int, int]] = set()
+    for i, pool in enumerate(own_pools):
+        builder.add_region(
+            id=f"{pool.kind}.p{i}", shape_tag=pool.kind,
+            polygon=_shapely_to_polygon(
+                affinity.scale(pool.polygon, CELL, CELL, origin=(0, 0))))
+        x0, y0, x1, y1 = pool.polygon.bounds
+        near = prep(pool.polygon.buffer(0.05))
+        in_pools |= {
+            (x, y) for x in range(int(x0), int(x1) + 1)
+            for y in range(int(y0), int(y1) + 1)
+            if near.contains(Point(x + 0.5, y + 0.5))}
     for terrain_kind, region_prefix in (
         (Terrain.WATER, "water"),
         (Terrain.LAVA, "lava"),
@@ -1148,7 +1165,7 @@ def emit_regions(builder: FloorIRBuilder) -> None:
         (Terrain.GRASS, "grass"),
     ):
         systems = _collect_terrain_systems(
-            ctx.level, terrain_kind, exclude=cave_tiles,
+            ctx.level, terrain_kind, exclude=cave_tiles | in_pools,
         )
         if authored and terrain_kind is Terrain.GRASS:
             # The ground of an authored map lies under all of it: the

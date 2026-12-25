@@ -17,6 +17,7 @@ from nhc.dungeon.model import (
     SurfaceType,
     TempleShape,
     Terrain,
+    VectorShape,
 )
 
 logger = logging.getLogger(__name__)
@@ -231,6 +232,21 @@ def _door_candidates(
                 side = _SIDE_FOR_DIR.get((dx, dy), "north")
                 candidates.append((wx, wy, side))
 
+    # Walls of any shape may only touch the edge of the rect: there is a
+    # door to the middle of whatever does, on each side.
+    if isinstance(room.shape, VectorShape):
+        known = {(x, y) for x, y, _ in candidates}
+        mx, my = r.x + (r.width - 1) / 2, r.y + (r.height - 1) / 2
+        for side, (dx, dy) in _OUTWARD.items():
+            at_edge = [
+                (x, y) for x, y in floor
+                if (y == r.y if dy < 0 else y == r.y2 - 1 if dy
+                    else x == r.x if dx < 0 else x == r.x2 - 1)]
+            x, y = min(at_edge, key=lambda s: (
+                abs(s[0] - mx) + abs(s[1] - my), s))
+            if (x + dx, y + dy) not in known:
+                candidates.append((x + dx, y + dy, side))
+
     return candidates
 
 
@@ -324,7 +340,8 @@ def _remove_non_straight_doors(level: Level) -> None:
     # Map floor positions to their room for non-rect rooms.
     floor_to_room: dict[tuple[int, int], Room] = {}
     for room in level.rooms:
-        if isinstance(room.shape, RectShape):
+        # (the wall of a special room is made straight at its doors)
+        if isinstance(room.shape, (RectShape, VectorShape)):
             continue
         for pos in room.floor_tiles():
             floor_to_room[pos] = room

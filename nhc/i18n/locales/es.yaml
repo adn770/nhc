@@ -3110,3 +3110,67 @@ content:
       hub:
         name: "Cruce de Piedra"
         description: "Un pueblo de mercado en un vado de río."
+
+# What special rooms are called, and what one sees on walking in
+special_room:
+  rotunda:
+    name: "La rotonda"
+    text: "Un círculo de pilares rodea una cámara cerrada."
+  star-chamber:
+    name: "La cámara de la estrella"
+    text: "Las paredes se alargan en puntas, y unas líneas brillan tenuemente en el suelo."
+  chasm-hall:
+    name: "La sala partida"
+    text: "El suelo se abre a la oscuridad. Un puente estrecho la cruza."
+  cistern:
+    name: "La cisterna"
+    text: "Agua quieta entre pilares gruesos. Cada gota resuena."
+  chapel-of-apses:
+    name: "La capilla enterrada"
+    text: "Unas capillas redondas se abren a los lados de una nave que nadie barre desde hace años."
+  serpent-gallery:
+    name: "La galería de la serpiente"
+    text: "El pasillo serpentea, y las baldosas forman escamas."
+  petal-crypt:
+    name: "La cripta de los pétalos"
+    text: "Unas capillas redondas se abren como una flor, con una tumba en cada pétalo."
+  fighting-pit:
+    name: "La arena"
+    text: "Unos muros bajos rodean un círculo de arena manchada."
+  orrery:
+    name: "El planetario"
+    text: "Unas esferas de cristal reposan sobre círculos grabados en el suelo negro."
+  gear-hall:
+    name: "La sala de los engranajes"
+    text: "La sala misma es una gran rueda dentada. Algo sigue haciendo tictac."
+  fallen-pod:
+    name: "Lo que cayó del cielo"
+    text: "Un casco de metal liso yace entre la roca rota. Tiene una puerta."
+  great-eye:
+    name: "El gran ojo"
+    text: "Las paredes se cierran a ambos lados como párpados, y en la pupila hay un ídolo."
+  skull-cave:
+    name: "La calavera"
+    text: "Dos pozas redondas miran al techo. Abajo hay dientes."
+  spiral:
+    name: "La espiral"
+    text: "El pasillo gira y gira hacia dentro."
+  great-key:
+    name: "La llave del gigante"
+    text: "Un anillo, una tija larga y dos dientes: la sala tiene forma de llave."
+  sunken-grove:
+    name: "La arboleda hundida"
+    text: "Árboles, aquí abajo, junto a una charca oscura. El aire huele a hojas."
+  forge-island:
+    name: "La fragua de la isla"
+    text: "Hay un yunque en medio de un anillo de roca fundida."
+
+brink:
+  title: "Aquí se acaba el suelo. Muy abajo, algo brilla."
+  step_back: "Dar un paso atrás"
+  climb: "Bajar con la cuerda"
+  jump: "Saltar"
+  back: "Te apartas del borde."
+  climbed: "Te descuelgas poco a poco hacia la oscuridad."
+  jumped: "Saltas, y el suelo de abajo es más duro de lo que parecía. (-{damage} PV)"
+  lava: "El calor te hace retroceder: es roca fundida."

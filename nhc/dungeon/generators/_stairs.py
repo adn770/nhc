@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 def _place_stairs(
     level: Level, rects: list[Rect],
     adj: dict[int, set[int]], rng: random.Random,
+    avoid: set[int] = frozenset(),
 ) -> None:
     """Place stairs randomly with distance constraints.
 
@@ -42,7 +43,9 @@ def _place_stairs(
         if i >= len(level.rooms)
         or not isinstance(level.rooms[i].shape, TempleShape)
     ]
-    entry_pool = non_temple if non_temple else list(range(n))
+    # (nor special rooms: they have better things in the middle)
+    entry_pool = [i for i in non_temple or range(n) if i not in avoid] or (
+        list(range(n)))
     entry = rng.choice(entry_pool)
     dists = _bfs_dist(adj, entry)
     max_dist = max(dists.values()) if dists else 1
@@ -59,7 +62,8 @@ def _place_stairs(
         candidates = [
             i for i in range(n)
             if i != entry and i in entry_pool
-        ] or [i for i in range(n) if i != entry]
+        ] or [i for i in range(n) if i != entry and i not in avoid] or [
+            i for i in range(n) if i != entry]
 
     exit_idx = rng.choice(candidates)
 

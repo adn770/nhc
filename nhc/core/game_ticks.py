@@ -215,15 +215,20 @@ def tick_room_text(game: Game) -> None:
         return
     for room in game.level.rooms:
         name = getattr(room, "name", "")
-        if not (name or room.description) or room.entered:
+        called = getattr(room, "called", "")
+        if not (name or room.description or called) or room.entered:
             continue
         if (pos.x, pos.y) not in room.floor_tiles():
             continue
         room.entered = True
+        text = room.description
+        if called:
+            name = name or t(f"{called}.name")
+            text = text or t(f"{called}.text")
         if name:
             game.renderer.add_message(f"— {name} —")
-        if room.description:
-            game.renderer.add_message(room.description)
+        if text:
+            game.renderer.add_message(text)
         return
 
 

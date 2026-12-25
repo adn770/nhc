@@ -1,0 +1,346 @@
+"""Special rooms: the ones a floor is remembered for.
+
+Each is a small plan of its own, in the words that authored decks use
+(:mod:`nhc.dungeon.shapes`, :mod:`nhc.dungeon.placing`), so its walls
+can follow any curve. ``0:0`` is the north-west corner of its frame.
+A maker draws one, a little different every time; where it goes on a
+floor, and which way it is turned, is up to ``generators/_special.py``.
+
+The name of a room and what one sees on walking in are in the locales,
+under ``special_room.<id>``.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from nhc.dungeon.shapes import compass, smooth
+
+Loot = tuple[str, ...]          # item ids; "gold", "chest" and "prize" too
+
+
+@dataclass(frozen=True)
+class Chamber:
+    """A room within the room, and the door to it."""
+
+    shapes: tuple[str, ...]
+    door: tuple[float, float]       # the wall nearest to here
+    floor: str = "flagstone"
+    walls: str = ""
+    style: str = "stone"            # of the door (``DOOR_STYLES``)
+    shut: str = "door_closed"       # or locked, or secret
+    things: tuple[str, ...] = ()
+    loot: Loot = ()
+    guards: int = 0
+
+
+@dataclass(frozen=True)
+class SpecialRoom:
+    size: tuple[int, int]
+    shapes: tuple[str, ...]
+    floor: str = "plain"
+    things: tuple[str, ...] = ()
+    # Water, lava or a chasm, with shores of any shape...
+    pools: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    # ...and the squares that go over them dry.
+    bridges: tuple[str, ...] = ()
+    runs: tuple[str, ...] = ()
+    chambers: tuple[Chamber, ...] = ()
+    loot: Loot = ()
+    guards: int = 0
+    wear: tuple[str, ...] | None = None
+
+
+def _points(points: list[tuple[float, float]]) -> str:
+    return " ".join(f"{max(x, 0):.2f}:{max(y, 0):.2f}" for x, y in points)
+
+
+def _circle_line(kind: str, across: float, at: float) -> str:
+    """A run that goes all the way round."""
+    return f"{kind} through " + _points(
+        [compass(6 * i, across / 2, (at, at)) for i in range(61)])
+
+
+# ── The rooms ────────────────────────────────────────────────
+
+def rotunda(rng: random.Random, depth: int) -> SpecialRoom:
+    d = rng.choice((13, 15))
+    c = d / 2
+    core = rng.choice((5, 7)) if d == 15 else 5
+    grave = rng.random() < 0.5
+    return SpecialRoom(
+        (d, d), (f"circle {d} at {c}:{c}",),
+        floor=rng.choice(("mosaic", "opus-romano", "pinwheel")),
+        things=(f"pillar x{8 if d == 13 else 10} in ring {d - 2.4:g} "
+                "from 22",),
+        chambers=(Chamber(
+            (f"circle {core} at {c}:{c}",), (c, c + core / 2),
+            floor="ashlar", shut=rng.choice(("door_closed", "door_locked")),
+            things=(("sarcophagus" if grave else "statue") + " at centre "
+                    "size 1.5", "candelabrum at north wall"),
+            loot=("chest", "gold", "prize"), guards=int(grave)),),
+        guards=2)
+
+
+def star_chamber(rng: random.Random, depth: int) -> SpecialRoom:
+    n = rng.choice((5, 6, 8))
+    return SpecialRoom(
+        (15, 15), (f"star {n} 15 8.4 at 7.5:7.5",),
+        floor=rng.choice(("black-glass", "ashlar", "hopscotch")),
+        things=("magic-circle on 7.5:7.5 size 4",
+                f"rune-stone x{n} in ring 9.6 facing in",
+                f"candelabrum x{n} in ring 6.4 from {180 / n:g}"),
+        loot=("prize",), guards=2)
+
+
+def chasm_hall(rng: random.Random, depth: int) -> SpecialRoom:
+    wide = rng.choice((3, 4))
+    sway = rng.uniform(0.4, 1.2)
+    return SpecialRoom(
+        (17, 11), ("rough ellipse 18x12 at 8.5:5.5",),
+        floor=rng.choice(("cave", "flagstone")),
+        pools=(("chasm", (
+            f"rough tube {wide + 1} curved through {8.5 - sway:.2f}:0 "
+            f"8.5:3 {8.5 + sway:.2f}:6 8.5:11",)),),
+        bridges=(f"rect {wide + 4}x1 at 8.5:5.5",),
+        things=("stalagmite x3", "boulder", "bones x2"),
+        loot=("chest", "gold"), guards=2)
+
+
+def cistern(rng: random.Random, depth: int) -> SpecialRoom:
+    w = rng.choice((13, 16))
+    pillars = tuple(
+        f"cut circle 1.5 at {x}:{y}"
+        for x in ([3.5, 6.5, 9.5] + ([12.5] if w == 16 else []))
+        for y in (3.5, 6.5))
+    return SpecialRoom(
+        (w, 10), (f"rect {w}x10 at {w / 2}:5 round 2.5", *pillars),
+        floor="brick",
+        pools=(("water", (f"rect {w - 3}x7 at {w / 2}:5 round 2",)),),
+        runs=("pipe 0.4 through 0.5:2.5 0.5:7.5",
+              f"pipe 0.4 through {w - 0.5}:2.5 {w - 0.5}:7.5"),
+        things=("floor-grate x2", "urn x2"),
+        loot=("gold", "prize"), guards=1)
+
+
+def chapel_of_apses(rng: random.Random, depth: int) -> SpecialRoom:
+    return SpecialRoom(
+        (13, 15), ("rect 7x12 at 6.5:9", "circle 7 at 6.5:3.5",
+                   "circle 5 at 2.5:6.5 mirrored 6.5",
+                   "circle 5 at 2.5:11.5 mirrored 6.5"),
+        floor=rng.choice(("opus-romano", "hopscotch", "flagstone")),
+        things=("altar on 6.5:2.5 size 1.6",
+                "rug on 6.5:8.5 long 1 deep 6",
+                "statue on 1.5:6.5 size 1.2", "statue on 11.5:6.5 size 1.2",
+                "baptismal-font on 1.5:11.5 size 1.2",
+                "sarcophagus on 11.5:11.5",
+                "candelabrum on 4.5:2.5", "candelabrum on 8.5:2.5",
+                "bench on 4.5:8.5", "bench on 8.5:8.5",
+                "bench on 4.5:10.5", "bench on 8.5:10.5"),
+        loot=("gold", "prize"), guards=2)
+
+
+def serpent_gallery(rng: random.Random, depth: int) -> SpecialRoom:
+    line = [(2.5, 2.5), (6, 2), (8.5, 5.5), (11, 9), (14.5, 8.5)]
+    path = _points(line)
+    return SpecialRoom(
+        (17, 11), (f"tube 4 curved through {path}",
+                   "circle 5 at 14.5:8.5"),
+        floor="scales",
+        things=("idol on 15.5:8.5 size 1.6 facing west",
+                "brazier on 14.5:6.5", "eggs x3", "bones x3", "cobweb"),
+        loot=("chest", "prize"), guards=2)
+
+
+def petal_crypt(rng: random.Random, depth: int) -> SpecialRoom:
+    n = rng.choice((4, 6))
+    ring = 9.6 if n == 4 else 10.6
+    return SpecialRoom(
+        (15, 15), (f"flower {n} 15 at 7.5:7.5",),
+        floor=rng.choice(("mosaic", "opus-reticulatum")),
+        things=("obelisk on 7.5:7.5 size 1.6",
+                f"sarcophagus x{n} in ring {ring} facing in",
+                f"brazier x{n} in ring 4.6 from {180 / n:g}"),
+        loot=("gold", "gold", "prize"), guards=2)
+
+
+def fighting_pit(rng: random.Random, depth: int) -> SpecialRoom:
+    walls = tuple(
+        f"cut ring 9.6 8.8 at 7.5:7.5 from {a + 16} to {a + 74}"
+        for a in (0, 90, 180, 270))
+    return SpecialRoom(
+        (15, 15), ("circle 15 at 7.5:7.5", *walls),
+        floor="sand", wear=("blood", "footprints"),
+        things=("bones x3 in ring 4 from 30", "weapon-rack on 7.5:1.2",
+                "bench on 1.4:7.5 facing east", "bench on 13.6:7.5 facing "
+                "west", "bloodstain on 7.5:7.5 size 1.6"),
+        loot=("chest", "gold"), guards=3)
+
+
+def orrery(rng: random.Random, depth: int) -> SpecialRoom:
+    turns = [rng.randrange(360) for _ in range(3)]
+    return SpecialRoom(
+        (13, 13), ("circle 13 at 6.5:6.5",),
+        floor="black-glass",
+        runs=tuple(_circle_line("stripe", d, 6.5) for d in (4, 6.6, 9.2)),
+        things=("globe on 6.5:6.5 size 1.8",
+                f"orb x1 in ring 4 from {turns[0]} size 0.7",
+                f"orb x1 in ring 6.6 from {turns[1]}",
+                f"orb x1 in ring 9.2 from {turns[2]} size 1.3",
+                "telescope on 6.5:1.5", "bookshelf on 6.5:12.4 facing north"),
+        loot=("prize",), guards=1)
+
+
+def gear_hall(rng: random.Random, depth: int) -> SpecialRoom:
+    n = rng.choice((8, 10, 12))
+    return SpecialRoom(
+        (15, 15), (f"gear {n} 15 11.4 at 7.5:7.5",),
+        floor=rng.choice(("tread-plate", "grating", "deck-plate")),
+        runs=("pipe 0.5 curved through 3.5:5 5.5:3 9.5:3 11.5:5",
+              _circle_line("track", 7.4, 7.5)),
+        things=("gears on 7.5:7.5 size 2.6", "gears on 5.7:6.6 size 1.4",
+                "gears on 9.4:8.6 size 1.4", "winch on 7.5:12.5",
+                "workbench on 3.5:9.5 facing east", "bellows on 11.5:9.5"),
+        loot=("prize", "gold"), guards=2)
+
+
+def fallen_pod(rng: random.Random, depth: int) -> SpecialRoom:
+    return SpecialRoom(
+        (15, 11), ("rough ellipse 15.6x11.6 at 7.5:5.5",),
+        floor="cave", wear=("ash", "cracks", "scratches"),
+        things=("wreckage x4", "crack x3", "metal-plate x2", "loose-cables"),
+        chambers=(Chamber(
+            ("ellipse 9x5 at 7.5:5.5",), (12, 5.5), floor="hex-plate",
+            walls="bulkhead", style="sliding",
+            things=("console on 4.5:5.5 facing east",
+                    "cryo-pod on 6.5:4.5", "open-pod on 6.5:6.5",
+                    "data-bank on 8.5:4.5", "light-strip on 8.5:6.5"),
+            loot=("prize", "prize", "gem"), guards=1),),
+        guards=1)
+
+
+def great_eye(rng: random.Random, depth: int) -> SpecialRoom:
+    """Two arcs that meet in the corners of the eye."""
+    lids = [(17 * i / 24, 5.5 - 5.4 * math.sin(math.pi * i / 24) ** 0.8)
+            for i in range(25)]
+    lids += [(x, 11 - y) for x, y in reversed(lids[1:-1])]
+    ember = depth >= 5 and rng.random() < 0.5
+    return SpecialRoom(
+        (17, 11), (f"polygon {_points(lids)}",),
+        floor=rng.choice(("opus-spicatum", "ashlar", "black-glass")),
+        pools=(("lava" if ember else "water",
+                ("ring 7 2.8 at 8.5:5.5",)),),
+        bridges=("rect 7x1 at 8.5:5.5",) if ember else (),
+        things=("idol on 8.5:5.5 size 1.4", "candelabrum on 2.5:5.5",
+                "candelabrum on 14.5:5.5"),
+        loot=("prize", "gem"), guards=2)
+
+
+def skull_cave(rng: random.Random, depth: int) -> SpecialRoom:
+    fire = depth >= 3
+    # A round crown, cheekbones, and a jaw
+    head = [(6.5, 0.05), (10.6, 1.2), (12.9, 5), (12, 8.4), (10, 10),
+            (6.5, 10.6), (3, 10), (1, 8.4), (0.1, 5), (2.4, 1.2)]
+    return SpecialRoom(
+        (13, 15), (f"blob {_points(head)}",
+                   "rect 6.6x7 at 6.5:11.5 round 0.6",
+                   "cut polygon 6.5:7.6 7.6:9.6 5.4:9.6",
+                   "cut rect 0.5x2.2 at 5.2:13.9 mirrored 6.5",
+                   "cut rect 0.5x2.2 at 6.5:13.9"),
+        floor="cave",
+        pools=(("lava" if fire else "water",
+                ("ellipse 2.9x2.6 at 3.6:6 turn -12 mirrored 6.5",)),),
+        things=("throne on 6.5:1.5 size 1.4", "skull x4", "bones x4",
+                "brazier on 4.5:2.5", "brazier on 8.5:2.5"),
+        loot=("chest", "gold", "prize"), guards=3)
+
+
+def spiral(rng: random.Random, depth: int) -> SpecialRoom:
+    size = rng.choice((15, 17))
+    c = size / 2
+    return SpecialRoom(
+        (size, size), (f"spiral {2 if size == 15 else 2.4} {size} 2 "
+                       f"at {c}:{c}", f"circle 3.4 at {c}:{c}"),
+        floor=rng.choice(("opus-spicatum", "setts", "flagstone")),
+        things=(f"pedestal on {c}:{c} size 1.3", "cobweb x2"),
+        loot=("prize", "gem"), guards=1)
+
+
+def great_key(rng: random.Random, depth: int) -> SpecialRoom:
+    return SpecialRoom(
+        (19, 9), ("circle 9 at 4.5:4.5", "cut circle 2.6 at 4.5:4.5",
+                  "rect 11x3 at 13.5:4.5", "rect 2x3 at 14:7",
+                  "rect 2x3 at 18:7"),
+        floor="flagstone",
+        things=("strongbox on 18.5:8 facing north",
+                "strongbox on 14.5:8 facing north", "coins x3",
+                "statue on 11.5:3.5", "statue on 11.5:5.5"),
+        loot=("gold", "gold", "prize"), guards=2)
+
+
+def sunken_grove(rng: random.Random, depth: int) -> SpecialRoom:
+    n = 9
+    shore = [compass(360 * i / n + rng.uniform(-8, 8),
+                     rng.uniform(5.2, 7.2), (7.5, 7.5)) for i in range(n)]
+    pond = [(7.5 + (x - 7.5) * 0.42, 7.5 + (y - 7.5) * 0.42)
+            for x, y in smooth(shore, closed=True)[::4]]
+    return SpecialRoom(
+        (15, 15), (f"blob {_points(shore)}",), floor="forest-floor",
+        pools=(("water", (f"blob {_points(pond)}",)),),
+        things=("tree x4", "fern x5", "mushroom x4", "lily-pads on 7.5:7.5",
+                "fallen-tree", "flowers x3"),
+        loot=("prize",), guards=1)
+
+
+def forge_island(rng: random.Random, depth: int) -> SpecialRoom:
+    return SpecialRoom(
+        (13, 13), ("octagon 13 at 6.5:6.5",),
+        floor="ashlar", wear=("ash", "cracks"),
+        pools=(("lava", ("ring 9.4 5 at 6.5:6.5",)),),
+        bridges=("rect 11x1 at 6.5:6.5",),
+        things=("anvil on 6.5:5.5 size 1.4", "weapon-rack on 6.5:0.9",
+                "armor-stand on 6.5:12.2 facing north", "bellows on 6.5:7.5"),
+        loot=("arms", "arms", "gold"), guards=2)
+
+
+@dataclass(frozen=True)
+class Sort:
+    """Where a kind of special room is found."""
+
+    make: Callable[[random.Random, int], SpecialRoom]
+    themes: tuple[str, ...] = ()    # any, if it does not say
+    deep: int = 1                   # from this depth down
+    weight: float = 1.0
+
+
+SPECIAL_ROOMS: dict[str, Sort] = {
+    "rotunda": Sort(rotunda),
+    "star-chamber": Sort(star_chamber),
+    "chasm-hall": Sort(chasm_hall, deep=2),
+    "cistern": Sort(cistern, ("dungeon", "castle", "sewer", "crypt")),
+    "chapel-of-apses": Sort(chapel_of_apses, ("dungeon", "crypt", "castle")),
+    "serpent-gallery": Sort(serpent_gallery, deep=2),
+    "petal-crypt": Sort(petal_crypt, ("dungeon", "crypt", "abyss")),
+    "fighting-pit": Sort(fighting_pit, ("dungeon", "castle", "abyss")),
+    "orrery": Sort(orrery, ("dungeon", "castle", "abyss")),
+    "gear-hall": Sort(gear_hall, ("dungeon", "castle", "abyss", "mine")),
+    "fallen-pod": Sort(fallen_pod, deep=3, weight=0.4),
+    "great-eye": Sort(great_eye, deep=2),
+    "skull-cave": Sort(skull_cave, deep=2),
+    "spiral": Sort(spiral),
+    "great-key": Sort(great_key),
+    "sunken-grove": Sort(sunken_grove, ("dungeon", "castle", "crypt")),
+    "forge-island": Sort(forge_island, ("dungeon", "castle", "abyss"),
+                         deep=3),
+}
+
+
+def kinds_for(theme: str, depth: int) -> dict[str, float]:
+    """What may be found on a floor, and how readily."""
+    return {name: sort.weight for name, sort in SPECIAL_ROOMS.items()
+            if depth >= sort.deep and (
+                not sort.themes or theme in sort.themes
+                or theme not in ("dungeon", "crypt", "castle", "abyss"))}

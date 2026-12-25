@@ -353,6 +353,39 @@ entries in the room's interior tiles.
 
 ---
 
+### Rooms Drawn Free-Hand
+
+`nhc/dungeon/special_rooms.py` holds rooms that no square, circle or
+octagon gives: a rotunda about a closed cell, a hall split by a chasm,
+a spiral, a skull, a piece of a ship fallen into the rock. Each is a
+function that writes its shape in the words of authored decks
+(`nhc/dungeon/shapes.py`) and returns a `SpecialRoom`: outline, pools
+of water, lava or nothing, chambers inside it, things, wear, loot and
+guards. `Sort` says how common it is, and in which themes and depths.
+
+`nhc/dungeon/generators/_special.py` puts them in a BSP floor:
+
+1. `claim` turns a node of the tree that is large enough into a leaf
+   for the room, mirrored or turned as it fits. It draws from its own
+   random stream, so a floor without one is the same as before.
+2. Corridors, doors and loops treat it as any other room.
+3. `finish` fits the outline to the doors, cuts chambers out of it with
+   a door of their own, bridges pools that would split the floor, and
+   furnishes it.
+
+`GenerationParams.special_rooms` is the chance of one, 0 by default;
+the game asks for `SPECIAL_ROOM_SHARE`. Large floors may have several.
+Stairs, vaults and random furniture keep out of them.
+
+To add one: write its function, add it to `SPECIAL_ROOMS`, and give it
+a `name` and `text` under `special_room` in the three locales. The
+tests try every kind, in every turn.
+
+The player who walks to the edge of a chasm may climb down with a rope
+or jump, and lands on the floor below (`nhc/core/actions/_brink.py`).
+
+---
+
 ## 10. Terrain
 
 Defined in `nhc/dungeon/terrain.py`. Uses cellular automata
@@ -455,6 +488,7 @@ Defined in `GenerationParams` (`nhc/dungeon/generator.py`):
 | `theme`         | dungeon | Terrain theme (6 options)         |
 | `seed`          | None    | RNG seed for reproducibility      |
 | `shape_variety` | 0.0     | Non-rect room probability (0-1)  |
+| `special_rooms` | 0.0     | Chance of a room drawn free-hand  |
 | `secret_doors`  | 0.1     | Base secret door probability      |
 | `room_count`    | 5-15    | Target room count range           |
 | `room_size`     | 4-12    | Target room size range            |
@@ -509,6 +543,9 @@ grass density, iteration counts) as defined in `terrain.py`.
 |---------------------------------------|-------------------------------|
 | `nhc/dungeon/pipeline.py`            | Pure `generate_level()`; pool-safe |
 | `nhc/dungeon/generators/bsp.py`      | BSP subdivision + generation  |
+| `nhc/dungeon/special_rooms.py`       | Rooms drawn free-hand         |
+| `nhc/dungeon/generators/_special.py` | Fits those rooms into a floor |
+| `nhc/dungeon/shapes.py`              | The words shapes are drawn in |
 | `nhc/dungeon/generators/cellular.py` | Cellular automata caves       |
 | `nhc/dungeon/generator.py`           | Abstract interface + params   |
 | `nhc/dungeon/model.py`               | Level, Room, Tile, shapes     |

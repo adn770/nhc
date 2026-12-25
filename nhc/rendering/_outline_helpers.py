@@ -481,7 +481,7 @@ def _cut_style_for_door(tile: Any) -> int:
 
 
 def cuts_for_room_doors(
-    room: Room, level: Level,
+    room: Room, level: Level, but: set[tuple[int, int]] = frozenset(),
 ) -> list[CutT]:
     """Walk the room's perimeter and emit one Cut per door tile.
 
@@ -493,7 +493,8 @@ def cuts_for_room_doors(
     Cut.style is picked via :data:`_DOOR_FEATURE_TO_CUT_STYLE`.
 
     The emitter populates the resulting cuts on
-    :type:`ExteriorWallOp.cuts`.
+    :type:`ExteriorWallOp.cuts`. Doors on the squares of ``but`` are
+    left out.
     """
     floor = room.floor_tiles()
     cuts: list[CutT] = []
@@ -501,7 +502,7 @@ def cuts_for_room_doors(
     for fx, fy in floor:
         for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
             nx, ny = fx + dx, fy + dy
-            if (nx, ny) in floor:
+            if (nx, ny) in floor or (nx, ny) in but:
                 continue
             tile = level.tile_at(nx, ny)
             if tile is None or tile.feature not in _DOOR_FEATURES:

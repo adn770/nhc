@@ -3027,3 +3027,67 @@ content:
       hub:
         name: "Stonecross"
         description: "A market town at a river crossing."
+
+# What special rooms are called, and what one sees on walking in
+special_room:
+  rotunda:
+    name: "The rotunda"
+    text: "A ring of pillars goes round a closed chamber."
+  star-chamber:
+    name: "The star chamber"
+    text: "The walls run out into long points, and lines glow faintly on the floor."
+  chasm-hall:
+    name: "The split hall"
+    text: "The floor opens into the dark. A narrow bridge crosses it."
+  cistern:
+    name: "The cistern"
+    text: "Still water among thick pillars. Every drop echoes."
+  chapel-of-apses:
+    name: "The buried chapel"
+    text: "Rounded side chapels open off a nave that nobody has swept in years."
+  serpent-gallery:
+    name: "The serpent's gallery"
+    text: "The passage winds like a snake, and the tiles are laid as scales."
+  petal-crypt:
+    name: "The crypt of petals"
+    text: "Round burial chapels open like a flower, a tomb in each."
+  fighting-pit:
+    name: "The fighting pit"
+    text: "Low walls round a circle of stained sand."
+  orrery:
+    name: "The orrery"
+    text: "Glass spheres stand on circles cut into the black floor."
+  gear-hall:
+    name: "The gear hall"
+    text: "The room itself is a great toothed wheel. Something still ticks."
+  fallen-pod:
+    name: "What fell from the sky"
+    text: "A hull of smooth metal lies in the broken rock. It has a door."
+  great-eye:
+    name: "The great eye"
+    text: "The walls close at both ends like eyelids, and an idol stands in the pupil."
+  skull-cave:
+    name: "The skull"
+    text: "Two round pools stare up at the ceiling, over a row of stone teeth."
+  spiral:
+    name: "The spiral"
+    text: "The passage turns in on itself, round and round."
+  great-key:
+    name: "The giant's key"
+    text: "A ring, a long shaft, two teeth: the room is shaped like a key."
+  sunken-grove:
+    name: "The sunken grove"
+    text: "Trees, down here, about a dark pond. The air smells of leaves."
+  forge-island:
+    name: "The forge on the island"
+    text: "An anvil stands in a ring of molten rock."
+
+brink:
+  title: "The floor ends here. Far below, something glimmers."
+  step_back: "Step back"
+  climb: "Climb down on the rope"
+  jump: "Jump"
+  back: "You step back from the edge."
+  climbed: "You let yourself down hand over hand, into the dark."
+  jumped: "You jump, and the floor below is harder than it looked. (-{damage} HP)"
+  lava: "The heat stops you short: this is molten rock."

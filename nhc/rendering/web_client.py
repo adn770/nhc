@@ -31,6 +31,7 @@ from nhc.dungeon.model import (
     SurfaceType,
     TempleShape,
     Terrain,
+    VectorShape,
 )
 from nhc.hexcrawl.coords import HexCoord
 from nhc.hexcrawl.model import FLOWER_COORDS, HexWorld
@@ -213,8 +214,10 @@ _VISIBLE_DOOR_FEATURES = frozenset(
 _DOOR_FEATURES = frozenset(
     {"door_closed", "door_open", "door_locked", "door_secret"})
 
+# What is open to the eye, though nobody can walk on all of it.
 _POLYGON_TERRAINS = (
-    Terrain.FLOOR, Terrain.WATER, Terrain.GRASS)
+    Terrain.FLOOR, Terrain.WATER, Terrain.GRASS, Terrain.LAVA,
+    Terrain.CHASM)
 
 
 def _is_walkable(level, x: int, y: int) -> bool:
@@ -412,6 +415,12 @@ def _polygon_rect_expansions(
             continue
         if isinstance(shape, _EXPAND_SHAPES):
             out.append((_rect_cells(rect), shape.floor_tiles(rect)))
+            continue
+        if isinstance(shape, VectorShape):
+            # Square by square, as one sees along the wall.
+            out += [({cell}, near) for cell, near in shape.rim().items()
+                    if (tile := level.tile_at(*cell)) is not None
+                    and tile.terrain in (Terrain.WALL, Terrain.VOID)]
             continue
         if isinstance(shape, HybridShape):
             if shape.split == "vertical":

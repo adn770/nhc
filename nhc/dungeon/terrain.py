@@ -67,6 +67,10 @@ def apply_terrain(level: Level, rng: random.Random) -> None:
         level.width, level.height, water_seed, water_iters, rng,
     )
 
+    # Special rooms have the water and the plants they are to have.
+    kept = {s for room in level.rooms if "special" in room.tags
+            for s in room.floor_tiles()}
+
     # Apply water (only on bare floor tiles, skip corridors)
     for y in range(1, level.height - 1):
         for x in range(1, level.width - 1):
@@ -74,7 +78,8 @@ def apply_terrain(level: Level, rng: random.Random) -> None:
             if (tile.terrain == Terrain.FLOOR
                     and not tile.feature
                     and tile.surface_type != SurfaceType.CORRIDOR
-                    and water[y][x]):
+                    and water[y][x]
+                    and (x, y) not in kept):
                 tile.terrain = Terrain.WATER
 
     # Generate grass mask
@@ -88,7 +93,8 @@ def apply_terrain(level: Level, rng: random.Random) -> None:
                 if (tile.terrain == Terrain.FLOOR
                         and not tile.feature
                         and tile.surface_type != SurfaceType.CORRIDOR
-                        and grass[y][x]):
+                        and grass[y][x]
+                        and (x, y) not in kept):
                     tile.terrain = Terrain.GRASS
 
     # Generate lava mask (same cellular automata as water)
@@ -102,7 +108,8 @@ def apply_terrain(level: Level, rng: random.Random) -> None:
                 if (tile.terrain == Terrain.FLOOR
                         and not tile.feature
                         and tile.surface_type != SurfaceType.CORRIDOR
-                        and lava[y][x]):
+                        and lava[y][x]
+                        and (x, y) not in kept):
                     tile.terrain = Terrain.LAVA
 
     water_count = sum(

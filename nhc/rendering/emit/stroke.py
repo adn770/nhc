@@ -110,6 +110,13 @@ def emit_strokes(builder: Any) -> list[OpEntryT]:
                     cave_region_rooms.add(idx)
         suppress_room_walls = bool(getattr(ctx, "building_polygon", None))
 
+        # Special rooms in a dug floor: what has to do with corridors
+        # goes by squares, and what is between two of them by its wall.
+        vectors = {
+            s for room in level.rooms if isinstance(room.shape, VectorShape)
+            for s in room.floor_tiles()
+        } if getattr(level, "hull", None) is None else None
+
         # 1. Rect rooms.
         if not suppress_room_walls:
             for room in level.rooms:
@@ -118,6 +125,7 @@ def emit_strokes(builder: Any) -> list[OpEntryT]:
                 wm = _room_walls(room, ctx.seed)
                 cuts = (
                     cuts_of_shape(room.shape.cuts)
+                    + _cuts_dug(room, level, vectors)
                     if isinstance(room.shape, VectorShape) else
                     cuts_for_room_doors(room, level)
                     + cuts_for_room_corridor_openings(room, level)
@@ -200,6 +208,18 @@ def emit_strokes(builder: Any) -> list[OpEntryT]:
                     break
 
     return result
+
+
+def _cuts_dug(room: Any, level: Any, vectors: set | None) -> list[Any]:
+    """Openings of a room of any shape to the corridors about it."""
+    from nhc.rendering._outline_helpers import (
+        cuts_for_room_corridor_openings, cuts_for_room_doors,
+    )
+
+    if vectors is None:
+        return []
+    return (cuts_for_room_doors(room, level, but=vectors)
+            + cuts_for_room_corridor_openings(room, level))
 
 
 def _masonry_line(polygon: Any, wall: Any) -> Any:
