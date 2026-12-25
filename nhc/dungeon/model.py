@@ -930,6 +930,8 @@ class LevelMetadata(FillsDefaults):
     narrative_hooks: list[str] = field(default_factory=list)
     faction: str | None = None
     ambient: str = ""
+    # Pools in rooms have a shoreline, and do not keep to the squares.
+    soft_shores: bool = False
     # The ground of an open place, in place of grass, and the thing its
     # trees are drawn as, when they are not the leafy ones.
     ground: str = ""

@@ -41,6 +41,8 @@ def apply_terrain(level: Level, rng: random.Random) -> None:
     Only places water on floor tiles that are NOT corridors, stairs,
     doors, or traps.
     """
+    if level.metadata is not None:
+        level.metadata.soft_shores = True
     theme = level.metadata.theme if level.metadata else "dungeon"
     params = THEME_PARAMS.get(theme, THEME_PARAMS["dungeon"])
     (water_seed, water_iters, grass_seed, grass_iters,

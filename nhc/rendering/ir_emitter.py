@@ -973,9 +973,6 @@ def _cave_pools(ctx: Any, terrain: Any) -> list[Any]:
     Tile unions with their steps smoothed into a shoreline, reaching
     the winding wall and cut by it.
     """
-    from shapely.geometry import box
-    from shapely.ops import unary_union
-
     from nhc.rendering._floor_layers import _collect_predicate_components
     wall = ctx.cave_wall_poly
     cave = ctx.cave_tiles
@@ -986,23 +983,30 @@ def _cave_pools(ctx: Any, terrain: Any) -> list[Any]:
         lambda lv, x, y: (x, y) in cave
         and lv.tile_at(x, y).terrain is terrain,
     )
-    pools: list[Any] = []
-    for cluster in components:
-        # There is no shore where the pool meets rock: the squares of
-        # rock around it count as water here, and the wall cuts them.
-        rock = {
-            (x + i, y + j) for x, y in cluster
-            for i in (-1, 0, 1) for j in (-1, 0, 1)
-            if (x + i, y + j) not in cave}
-        water = unary_union([
-            box(x * CELL, y * CELL, (x + 1) * CELL, (y + 1) * CELL)
-            for x, y in cluster | rock])
-        pool = _rounded(water).intersection(wall)
-        for part in getattr(pool, "geoms", [pool]):
-            if (part.geom_type == "Polygon"
-                    and part.area > CELL * CELL / 4):
-                pools.append(part)
-    return pools
+    return [part for cluster in components for part in _shored(
+        cluster, lambda x, y: (x, y) not in cave, wall)]
+
+
+def _shored(cluster: set[tuple[int, int]], is_rock: Any,
+            wall: Any) -> list[Any]:
+    """A pool with a shoreline, that reaches the wall and is cut by it.
+
+    There is no shore where it meets rock: the squares of rock around
+    it count as water here, and the wall cuts them.
+    """
+    from shapely.geometry import box
+    from shapely.ops import unary_union
+
+    rock = {
+        (x + i, y + j) for x, y in cluster
+        for i in (-1, 0, 1) for j in (-1, 0, 1)
+        if (x + i, y + j) not in cluster and is_rock(x + i, y + j)}
+    water = unary_union([
+        box(x * CELL, y * CELL, (x + 1) * CELL, (y + 1) * CELL)
+        for x, y in set(cluster) | rock])
+    pool = _rounded(water).intersection(wall)
+    return [part for part in getattr(pool, "geoms", [pool])
+            if part.geom_type == "Polygon" and part.area > CELL * CELL / 4]
 
 
 def _authored_outdoors(builder: FloorIRBuilder) -> bool:
@@ -1141,6 +1145,13 @@ def emit_regions(builder: FloorIRBuilder) -> None:
     from nhc.rendering.organic import flowing, squares_reaching_out, trail
     authored = _authored_outdoors(builder)
     wild = authored and builder.site.kind != "authored"
+    soft = (ctx.floor_kind == "dungeon" and ctx.dungeon_poly is not None
+            and getattr(ctx.level.metadata, "soft_shores", False))
+
+    def solid(x: int, y: int) -> bool:
+        tile = ctx.level.tile_at(x, y)
+        return tile is None or tile.terrain in (Terrain.WALL, Terrain.VOID)
+
     size = (ctx.level.width, ctx.level.height)
     bounds = (0.0, 0.0, size[0] * CELL, size[1] * CELL)
     # Pools with a shore of their own come first, and their squares are
@@ -1201,8 +1212,18 @@ def emit_regions(builder: FloorIRBuilder) -> None:
                         shape_tag=region_prefix,
                     )
                     continue
-            # Ponds in the open have shores, not corners; in a room
-            # they keep to its squares.
+            if (soft and terrain_kind is not Terrain.GRASS
+                    and len(cluster) > 2):
+                pools = _shored(cluster, solid, ctx.dungeon_poly)
+                for j, pool in enumerate(pools):
+                    builder.add_region(
+                        id=f"{region_prefix}.{i}" + (f"s{j}" if j else ""),
+                        polygon=_shapely_to_polygon(pool),
+                        shape_tag=region_prefix)
+                if pools:
+                    continue
+            # Ponds in the open have shores, not corners; in an authored
+            # room they keep to its squares.
             if (region_prefix == "water" and len(cluster) > 3
                     and ctx.floor_kind == "surface"):
                 shore = _rounded(_terrain_cluster_geom(cluster))
