@@ -10,7 +10,9 @@ begins with ``cut`` is taken away from what came before::
     ellipse WxH at X:Y          hexagon D at X:Y   octagon D at X:Y
     ring OUTER INNER at X:Y     wedge D at X:Y from A to B
     polygon X:Y X:Y X:Y...      blob X:Y X:Y X:Y...
-    star POINTS OUTER INNER at X:Y
+    star POINTS OUTER INNER at X:Y      gear TEETH OUTER INNER at X:Y
+    flower PETALS D at X:Y              crescent D at X:Y
+    spiral WIDTH D TURNS at X:Y         (a passage winding in)
     tube WIDTH [curved] through X:Y X:Y...
 
 Any of them can be ``torn`` (ragged, like broken metal) or ``rough``
@@ -28,16 +30,16 @@ import re
 from typing import Iterable
 
 from shapely import affinity
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString, Point as Dot, Polygon
 from shapely.geometry.polygon import orient
-from shapely.ops import unary_union
+from shapely.ops import linemerge, nearest_points, unary_union
 
 from nhc.utils.words import did_you_mean
 
 Point = tuple[float, float]
 
 KINDS = ("circle", "ellipse", "rect", "hexagon", "octagon", "ring", "wedge",
-         "star",
+         "star", "gear", "flower", "crescent", "spiral",
          "polygon", "blob", "tube")
 _NUMBER = r"\d+(?:\.\d+)?"
 _POINT = re.compile(rf"(-?{_NUMBER}):(-?{_NUMBER})")
@@ -52,6 +54,11 @@ _MEASURES = {
     "wedge": (1, "a wedge is one number, the width of its circle"),
     "tube": (1, "a tube is one number, its width: tube 2"),
     "star": (3, "a star has its points and two widths: star 5 10 4"),
+    "gear": (3, "a gear has its teeth and two widths: gear 10 12 9"),
+    "flower": (2, "a flower has its petals and its width: flower 4 13"),
+    "crescent": (1, "a crescent is one number, its width: crescent 9"),
+    "spiral": (3, "a spiral is as wide as its passage, as wide in all, and "
+                  "goes round so many times: spiral 2 15 2"),
     "polygon": (0, "a polygon is only its points"),
     "blob": (0, "a blob is only its points"),
 }
@@ -239,6 +246,16 @@ def _about(kind: str, sizes: list[float], at: Point,
                              "width comes first: star 5 10 4")
         return Polygon([compass(180 * i / n, sizes[1 + i % 2] / 2, at)
                         for i in range(2 * n)])
+    if kind == "gear":
+        return _gear(int(sizes[0]), sizes[1] / 2, sizes[2] / 2, at)
+    if kind == "flower":
+        return _flower(int(sizes[0]), sizes[1] / 2, at)
+    if kind == "crescent":
+        r = sizes[0] / 2
+        return Dot(at).buffer(r, quad_segs=24).difference(
+            Dot(at[0] + r * 0.62, at[1]).buffer(r * 0.8, quad_segs=24))
+    if kind == "spiral":
+        return _spiral(*sizes, at)
     if kind == "wedge":
         if span is None:
             raise ValueError('a wedge goes "from A to B", in degrees')
@@ -259,6 +276,49 @@ def _about(kind: str, sizes: list[float], at: Point,
                    + [compass(a, inner / 2, at) for a in reversed(arc)])
 
 
+def _gear(teeth: int, outer: float, inner: float, at: Point) -> Polygon:
+    """Blunt teeth, one of them to the north."""
+    if teeth < 3:
+        raise ValueError("a gear has three teeth or more")
+    if inner >= outer:
+        raise ValueError("of a gear the outer width comes first: gear 10 12 9")
+    step = 360 / teeth
+    points = []
+    for i in range(teeth):
+        for part, r in ((-0.31, inner), (-0.2, outer), (0.2, outer),
+                        (0.31, inner)):
+            points.append(compass(step * (i + part), r, at))
+    return Polygon(points)
+
+
+def _flower(petals: int, r: float, at: Point) -> Polygon:
+    """Circles about a middle one, the first to the north."""
+    if petals < 3:
+        raise ValueError("a flower has three petals or more")
+    # Neighbours just touch, or a little less when there are few.
+    half = math.sin(math.pi / petals)
+    petal = min(r * half / (1 + half), r * 0.36)
+    out = [Dot(at).buffer(max(r - petal * 1.35, petal), quad_segs=24)
+           if petals > 4 else Dot(at).buffer(r - petal * 1.5, quad_segs=24)]
+    out += [Dot(compass(360 * i / petals, r - petal, at)).buffer(
+        petal, quad_segs=24) for i in range(petals)]
+    return unary_union(out)
+
+
+def _spiral(width: float, across: float, turns: float, at: Point) -> Polygon:
+    """A passage from a round space in the middle out to the north."""
+    r = across / 2 - width / 2
+    pitch = r / turns
+    if pitch < width + 0.8:
+        raise ValueError(
+            f"a spiral {across:g} wide has no room for {turns:g} turns of "
+            f"a passage {width:g} wide")
+    n = math.ceil(turns * _SIDES / 2)
+    line = LineString([
+        compass(360 * turns * i / n, r * i / n, at) for i in range(n + 1)])
+    return line.buffer(width / 2, quad_segs=12, cap_style="round")
+
+
 def parse_shapes(texts: Iterable[str]):
     """A list of shapes put together, as a polygon (or several)."""
     out = Polygon()
@@ -268,3 +328,36 @@ def parse_shapes(texts: Iterable[str]):
     if out.geom_type == "GeometryCollection":
         out = unary_union([g for g in out.geoms if g.area])
     return orient(out) if out.geom_type == "Polygon" else out
+
+
+# ── Walls and openings ─────────────────────────────────────────
+
+
+def pieces_of(line) -> list[LineString]:
+    """The lines of a shared wall, joined where they meet."""
+    if line.geom_type == "MultiLineString" or line.geom_type == (
+            "GeometryCollection"):
+        lines = [g for g in line.geoms if g.length > 1e-6
+                 and g.geom_type in ("LineString", "LinearRing")]
+        line = linemerge(lines) if lines else LineString()
+    return [g for g in getattr(line, "geoms", (line,)) if g.length > 1e-6]
+
+
+def nearest(a, b) -> tuple[Dot, Dot]:
+    """The point of each shape that is nearest to the other."""
+    return nearest_points(a, b)
+
+
+def chord(pieces: list[LineString], spot: Dot, wide: float):
+    """Both ends of an opening along a wall, and its middle."""
+    piece = min(pieces, key=lambda p: p.distance(spot))
+    half = min(wide, piece.length) / 2
+    while True:
+        s = min(max(piece.project(spot), half), piece.length - half)
+        a, b = piece.interpolate(s - half), piece.interpolate(s + half)
+        # (a torn wall goes in and out: more of it makes the same gap)
+        if a.distance(b) > wide * 0.95 or half + 0.05 > (
+                piece.length / 2) or half > wide:
+            break
+        half += 0.05
+    return (a.x, a.y, b.x, b.y), piece.interpolate(s)

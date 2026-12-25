@@ -25,7 +25,7 @@ from nhc.authoring.outdoors import (
 )
 from nhc.authoring.plan import MARKS, Plan, parse_plan
 from nhc.authoring.problems import PlaceError, Problem
-from nhc.authoring.shapes import parse_shapes
+from nhc.dungeon.shapes import parse_shapes
 from nhc.authoring.source import Map, Seq, Text, read
 from nhc.dungeon.furnish import FURNISHINGS
 from nhc.dungeon.interior.registry import ARCHETYPE_CONFIG

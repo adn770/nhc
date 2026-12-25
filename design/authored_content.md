@@ -331,7 +331,8 @@ runs: [pipe 0.5 curved through 10:12 16:9 24:8]
 ```
 
 **Shapes** are `circle`, `ellipse`, `rect`, `hexagon`, `octagon`, `star`, `ring`, `wedge`, `polygon`,
-`blob` and `tube`; `nhc/authoring/shapes.py` lists their measures. A list adds up, and
+`blob`, `tube`, `gear`, `flower`, `crescent` and `spiral`; `nhc/dungeon/shapes.py` lists their
+measures. A list adds up, and
 `cut` takes away. `torn` is
 ragged as broken metal and `rough` uneven as rock; `turn`, `round`, `curved`, `mirrored` and `flipped`
 do what they say. Angles are those of a compass: 0 is north and 90 is east.

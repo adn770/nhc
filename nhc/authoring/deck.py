@@ -24,13 +24,15 @@ from dataclasses import dataclass, field
 
 from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.polygon import orient
-from shapely.ops import linemerge, polylabel, substring, unary_union
+from shapely.ops import polylabel, substring, unary_union
 from shapely.prepared import prep
 from shapely import affinity
 
 from nhc.authoring.indoors import _set_stairs
 from nhc.authoring.plan import PlanRoom
-from nhc.authoring.shapes import parse_path, parse_shapes
+from nhc.dungeon.shapes import (
+    chord, nearest, parse_path, parse_shapes, pieces_of,
+)
 from nhc.dungeon.model import (
     Hull, Level, Rect, Room, Run, SurfaceType, Terrain, Tile, VectorShape,
     edge_between,
@@ -216,15 +218,6 @@ def _whole(shape, number: str, where: str) -> Polygon:
     return parts[0]
 
 
-def _pieces(line) -> list[LineString]:
-    if line.geom_type == "MultiLineString" or line.geom_type == (
-            "GeometryCollection"):
-        lines = [g for g in line.geoms if g.length > 1e-6
-                 and g.geom_type in ("LineString", "LinearRing")]
-        line = linemerge(lines) if lines else LineString()
-    return [g for g in getattr(line, "geoms", (line,)) if g.length > 1e-6]
-
-
 def _open(way: DeckWay, shapes, outside, hull, cuts, hull_cuts,
           margin: int) -> Point:
     """Cut a way through a wall; returns the middle of it."""
@@ -238,15 +231,15 @@ def _open(way: DeckWay, shapes, outside, hull, cuts, hull_cuts,
         line = hull.boundary
         if b != OUT:
             line = line.intersection(shapes[b].buffer(0.05))
-            if not _pieces(line):
+            if not pieces_of(line):
                 raise PlacingError(
                     f"rooms {way.room} and {way.to} share no wall")
         near = at or shapes[a]
-        _, spot = _nearest(near, line)
+        _, spot = nearest(near, line)
         if way.style == WINDOW:
-            return _glaze(way, _pieces(line), spot, shapes, hull, hull_cuts)
-        cut, middle = _chord(_pieces(line), spot, way)
-        inner, _ = _nearest(shapes[a], middle)
+            return _glaze(way, pieces_of(line), spot, shapes, hull, hull_cuts)
+        cut, middle = chord(pieces_of(line), spot, way.wide)
+        inner, _ = nearest(shapes[a], middle)
         throat = LineString([
             _beyond(middle, inner, 0.6), middle]).buffer(
                 way.wide / 2, cap_style="flat")
@@ -260,7 +253,7 @@ def _open(way: DeckWay, shapes, outside, hull, cuts, hull_cuts,
             cuts[b].append((*cut, ""))
         return middle
     line = shapes[a].boundary.intersection(shapes[b].buffer(0.02))
-    pieces = _pieces(line)
+    pieces = pieces_of(line)
     if not pieces or max(p.length for p in pieces) < way.wide * 0.8:
         raise PlacingError(f"rooms {way.room} and {way.to} share no wall"
                            if not pieces else
@@ -270,8 +263,8 @@ def _open(way: DeckWay, shapes, outside, hull, cuts, hull_cuts,
         longest = max(pieces, key=lambda p: p.length)
         spot = longest.interpolate(0.5, normalized=True)
     else:
-        _, spot = _nearest(at, unary_union(pieces))
-    cut, middle = _chord(pieces, spot, way)
+        _, spot = nearest(at, unary_union(pieces))
+    cut, middle = chord(pieces, spot, way.wide)
     cuts[a].append((*cut, style))
     return middle
 
@@ -296,30 +289,10 @@ def _glaze(way: DeckWay, pieces, spot: Point, shapes, hull,
     return piece.interpolate(s)
 
 
-def _nearest(a, b) -> tuple[Point, Point]:
-    from shapely.ops import nearest_points
-    return nearest_points(a, b)
-
-
 def _beyond(a: Point, b: Point, by: float) -> tuple[float, float]:
     """On the line from a to b, a little past b."""
     far = a.distance(b) or 1.0
     return (b.x + (b.x - a.x) / far * by, b.y + (b.y - a.y) / far * by)
-
-
-def _chord(pieces: list[LineString], spot: Point, way: DeckWay):
-    """Both ends of an opening along a wall, and its middle."""
-    piece = min(pieces, key=lambda p: p.distance(spot))
-    half = min(way.wide, piece.length) / 2
-    while True:
-        s = min(max(piece.project(spot), half), piece.length - half)
-        a, b = piece.interpolate(s - half), piece.interpolate(s + half)
-        # (a torn wall goes in and out: more of it makes the same gap)
-        if a.distance(b) > way.wide * 0.95 or half + 0.05 > (
-                piece.length / 2) or half > way.wide:
-            break
-        half += 0.05
-    return (a.x, a.y, b.x, b.y), piece.interpolate(s)
 
 
 def _lay_squares(level: Level, shapes, hull) -> dict[Square, str]:

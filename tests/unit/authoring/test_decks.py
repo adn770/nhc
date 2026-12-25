@@ -11,7 +11,7 @@ from nhc.authoring import (
 )
 from nhc.authoring.compile import MARGIN
 from nhc.authoring.draw import draw_level
-from nhc.authoring.shapes import parse_path, parse_shapes
+from nhc.dungeon.shapes import parse_path, parse_shapes
 from nhc.dungeon.model import Terrain, VectorShape
 from nhc.dungeon.placing import PlacingError, parse_phrase
 
