@@ -12,10 +12,13 @@ use super::props::{
     BRASS, CANVAS_SHADE, CLOTH, CRYSTAL, FLAME, GLOW, INK, IRON, LINEN,
     STONE, STONE_DARK, WOOD, WOOD_DARK,
 };
+use super::beast_shapes as beasts;
 use crate::painter::Color;
 
 const LEAF: Color = Color::rgba(0x7C, 0x9C, 0x58, 1.0);
 const LEAF_TOP: Color = Color::rgba(0x98, 0xB2, 0x6C, 1.0);
+/// The shadow of what stands tall.
+const SHADE: Color = Color::rgba(0x3A, 0x34, 0x2C, 0.25);
 const TURF: Color = Color::rgba(0x71, 0x92, 0x4F, 1.0);
 const TURF_DARK: Color = Color::rgba(0x62, 0x82, 0x45, 1.0);
 const SNOW: Color = Color::rgba(0xDC, 0xE4, 0xEC, 1.0);
@@ -27,11 +30,11 @@ const ASH_TOP: Color = Color::rgba(0x9E, 0x94, 0x86, 1.0);
 const DYED_BLUE: Color = Color::rgba(0x58, 0x74, 0x98, 1.0);
 const DYED_GREEN: Color = Color::rgba(0x6A, 0x86, 0x5C, 1.0);
 const BARK: Color = Color::rgba(0x6E, 0x62, 0x56, 1.0);
-const STRAW: Color = Color::rgba(0xE2, 0xCC, 0x84, 1.0);
+pub(super) const STRAW: Color = Color::rgba(0xE2, 0xCC, 0x84, 1.0);
 const WATER: Color = Color::rgba(0x9C, 0xC4, 0xD8, 1.0);
-const BLOOD: Color = Color::rgba(0x94, 0x30, 0x2C, 1.0);
+pub(super) const BLOOD: Color = Color::rgba(0x94, 0x30, 0x2C, 1.0);
 const CLAY: Color = Color::rgba(0xC4, 0x84, 0x5C, 1.0);
-const METAL: Color = Color::rgba(0x8C, 0x94, 0x9C, 1.0);
+pub(super) const METAL: Color = Color::rgba(0x8C, 0x94, 0x9C, 1.0);
 
 pub(crate) enum Shape {
     /// Rectangle: x0, y0, x1, y1, fill, outline width.
@@ -338,17 +341,39 @@ macro_rules! grave {
     };
 }
 
+// A slab on end, seen a little from above and from its right: its face,
+// its thickness in shade, its top, and what grew or fell over it.
 macro_rules! turf_door {
-    ($name:literal, $top:expr) => {
+    ($name:literal, $dark:expr, $top:expr) => {
         one($name, &[
-        E(0.5, 0.52, 0.46, 0.34, $top, 0.8),
-        R(0.16, 0.26, 0.84, 0.44, STONE, 0.9),
-        E(0.30, 0.42, 0.16, 0.10, $top, 0.0),
-        E(0.72, 0.44, 0.14, 0.09, $top, 0.0),
-        L(&[(0.26, 0.70), (0.22, 0.58)], 0.6),
-        L(&[(0.32, 0.70), (0.34, 0.57)], 0.6),
-        L(&[(0.58, 0.74), (0.55, 0.62)], 0.6),
-        L(&[(0.64, 0.74), (0.67, 0.61)], 0.6),
+            // Its shadow, and the ground heaped about its foot.
+            P(&[(0.70, 0.30), (0.99, 0.62), (0.99, 0.82), (0.74, 0.90)], SHADE, 0.0),
+            P(&[(0.04, 0.84), (0.09, 0.74), (0.20, 0.70), (0.80, 0.68), (0.92, 0.73),
+                (0.97, 0.84), (0.90, 0.94), (0.70, 0.98), (0.44, 0.99), (0.18, 0.96)],
+              $dark, 0.9),
+            P(&[(0.70, 0.17), (0.84, 0.10), (0.86, 0.74), (0.74, 0.84)], STONE_DARK, 1.0),
+            P(&[(0.20, 0.19), (0.34, 0.07), (0.58, 0.04), (0.84, 0.10), (0.70, 0.17),
+                (0.46, 0.13)], LINEN, 1.0),
+            P(&[(0.20, 0.19), (0.46, 0.13), (0.70, 0.17), (0.72, 0.46), (0.74, 0.86),
+                (0.17, 0.86), (0.18, 0.50)], STONE, 1.2),
+            L(&[(0.34, 0.36), (0.40, 0.46), (0.37, 0.56), (0.43, 0.66)], 0.6),
+            L(&[(0.40, 0.46), (0.47, 0.49)], 0.5),
+            L(&[(0.60, 0.40), (0.64, 0.52)], 0.5),
+            L(&[(0.76, 0.34), (0.82, 0.30)], 0.5), L(&[(0.77, 0.56), (0.83, 0.51)], 0.5),
+            // What hangs over its top.
+            P(&[(0.16, 0.22), (0.19, 0.13), (0.33, 0.05), (0.58, 0.01), (0.80, 0.05),
+                (0.88, 0.11), (0.87, 0.23), (0.82, 0.18), (0.76, 0.31), (0.69, 0.21),
+                (0.62, 0.24), (0.56, 0.34), (0.48, 0.22), (0.40, 0.21), (0.33, 0.29),
+                (0.27, 0.23), (0.21, 0.35)], $dark, 0.9),
+            P(&[(0.22, 0.17), (0.34, 0.08), (0.58, 0.04), (0.78, 0.08), (0.68, 0.14),
+                (0.46, 0.13)], $top, 0.0),
+            // And what climbs its foot.
+            P(&[(0.10, 0.88), (0.12, 0.76), (0.20, 0.66), (0.26, 0.75), (0.34, 0.72),
+                (0.42, 0.80), (0.52, 0.76), (0.60, 0.68), (0.68, 0.76), (0.78, 0.70),
+                (0.88, 0.80), (0.88, 0.90), (0.62, 0.95), (0.30, 0.95)], $top, 0.9),
+            L(&[(0.24, 0.90), (0.21, 0.80)], 0.6), L(&[(0.29, 0.90), (0.31, 0.80)], 0.6),
+            L(&[(0.53, 0.91), (0.50, 0.82)], 0.6), L(&[(0.58, 0.91), (0.61, 0.80)], 0.6),
+            L(&[(0.76, 0.88), (0.75, 0.79)], 0.6),
         ])
     };
 }
@@ -1010,38 +1035,12 @@ pub(crate) const PROPS: &[Prop] = &[
         L(&[(0.35, 0.26), (0.65, 0.26)], 1.2),
         P(&[(0.38, 0.52), (0.62, 0.52), (0.5, 0.92)], IRON, 1.2),
     ]),
-    one("cow", &[
-        E(0.5, 0.42, 0.21, 0.32, LINEN, 1.2), D(0.42, 0.32, 0.08, WOOD_DARK, 0.0),
-        D(0.58, 0.48, 0.09, WOOD_DARK, 0.0), E(0.5, 0.80, 0.10, 0.13, LINEN, 1.1),
-        L(&[(0.41, 0.74), (0.30, 0.82)], 1.3), L(&[(0.59, 0.74), (0.70, 0.82)], 1.3),
-        L(&[(0.5, 0.10), (0.54, 0.02)], 0.9),
-    ]),
-    one("sheep", &[
-        D(0.40, 0.30, 0.14, LINEN, 1.0), D(0.60, 0.30, 0.14, LINEN, 1.0),
-        D(0.38, 0.50, 0.14, LINEN, 1.0), D(0.62, 0.50, 0.14, LINEN, 1.0),
-        E(0.5, 0.42, 0.18, 0.22, LINEN, 0.0), E(0.5, 0.70, 0.09, 0.12, INK, 0.0),
-    ]),
-    one("pig", &[
-        E(0.5, 0.44, 0.19, 0.28, CLAY, 1.2), D(0.5, 0.74, 0.12, CLAY, 1.1),
-        R(0.44, 0.80, 0.56, 0.88, CLAY, 0.8), L(&[(0.40, 0.66), (0.34, 0.74)], 1.2),
-        L(&[(0.60, 0.66), (0.66, 0.74)], 1.2), L(&[(0.5, 0.16), (0.46, 0.08), (0.52, 0.04)], 0.8),
-    ]),
-    one("chicken", &[
-        P(&[(0.5, 0.20), (0.66, 0.44), (0.60, 0.62), (0.40, 0.62), (0.34, 0.44)],
-          STRAW, 1.1),
-        D(0.5, 0.68, 0.08, LINEN, 1.0), P(&[(0.46, 0.75), (0.54, 0.75), (0.5, 0.84)], FLAME, 0.5),
-        D(0.5, 0.65, 0.03, BLOOD, 0.0),
-    ]),
-    one("goat", &[
-        E(0.5, 0.42, 0.15, 0.27, STONE_DARK, 1.2), E(0.5, 0.74, 0.08, 0.12, STONE_DARK, 1.1),
-        L(&[(0.46, 0.68), (0.36, 0.54)], 1.3), L(&[(0.54, 0.68), (0.64, 0.54)], 1.3),
-        L(&[(0.5, 0.86), (0.5, 0.94)], 1.0),
-    ]),
-    one("horse", &[
-        E(0.5, 0.40, 0.18, 0.28, WOOD_DARK, 1.2),
-        P(&[(0.42, 0.60), (0.58, 0.60), (0.55, 0.92), (0.45, 0.92)], WOOD_DARK, 1.1),
-        L(&[(0.5, 0.56), (0.5, 0.80)], 1.4), L(&[(0.5, 0.12), (0.5, 0.0)], 1.8),
-    ]),
+    one("cow", beasts::COW),
+    one("sheep", beasts::SHEEP),
+    one("pig", beasts::PIG),
+    one("chicken", beasts::CHICKEN),
+    one("goat", beasts::GOAT),
+    one("horse", beasts::HORSE),
     // ── Decks and machines ──
     one("teleporter", &[
         S(12, 0.49, 0.46, METAL, 1.3), D(0.5, 0.5, 0.38, LINEN, 1.0), O(0.29, 0.9),
@@ -1489,7 +1488,7 @@ pub(crate) const PROPS: &[Prop] = &[
         R(0.04, 0.02, 0.96, 0.24, STONE, 1.3),
         P(&[(0.70, 0.78), (0.96, 0.70), (1.00, 0.90), (0.76, 0.98)], STONE_DARK, 1.0),
     ]),
-    turf_door!("turf-door", LEAF),
+    turf_door!("turf-door", TURF, LEAF),
     one("barrow-pit", &[
         P(&[(0.10, 0.40), (0.28, 0.14), (0.62, 0.08), (0.90, 0.34), (0.86, 0.70),
           (0.60, 0.92), (0.24, 0.84)], STONE_DARK, 1.2),
@@ -1502,8 +1501,8 @@ pub(crate) const PROPS: &[Prop] = &[
     ]),
     grave!("snowy-grave-mound", SNOW),
     grave!("ashen-grave-mound", ASH_TOP),
-    turf_door!("snowy-turf-door", SNOW),
-    turf_door!("ashen-turf-door", ASH_TOP),
+    turf_door!("snowy-turf-door", SNOW_DARK, SNOW_TOP),
+    turf_door!("ashen-turf-door", ASH_DARK, ASH_TOP),
     one("snowy-fir", &[
         S(11, 0.49, 0.30, TURF_DARK, 0.55), S(10, 0.38, 0.22, TURF, 0.3),
         P(&[(0.20, 0.42), (0.30, 0.24), (0.48, 0.17), (0.58, 0.24), (0.46, 0.32),
@@ -1530,4 +1529,23 @@ pub(crate) const PROPS: &[Prop] = &[
     hanging!("blue-tapestry", DYED_BLUE),
     hanging!("green-tapestry", DYED_GREEN),
     hanging!("gold-tapestry", BRASS),
+    one("brown-cow", beasts::BROWN_COW),
+    one("bull", beasts::BULL),
+    one("calf", beasts::CALF),
+    one("black-sheep", beasts::BLACK_SHEEP),
+    one("lamb", beasts::LAMB),
+    one("piglets", beasts::PIGLETS),
+    one("grey-horse", beasts::GREY_HORSE),
+    one("donkey", beasts::DONKEY),
+    one("rooster", beasts::ROOSTER),
+    one("chicks", beasts::CHICKS),
+    one("goose", beasts::GOOSE),
+    one("duck", beasts::DUCK),
+    one("dog", beasts::DOG),
+    one("cat", beasts::CAT),
+    one("chicken-coop", beasts::CHICKEN_COOP),
+    one("hay-bale", beasts::HAY_BALE),
+    one("dung-heap", beasts::DUNG_HEAP),
+    one("wheelbarrow", beasts::WHEELBARROW),
+    one("milk-churn", beasts::MILK_CHURN),
 ];

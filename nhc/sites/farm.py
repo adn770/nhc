@@ -25,6 +25,7 @@ from nhc.dungeon.model import (
 from nhc.hexcrawl.model import DungeonRef
 from nhc.sites._ground import beside_doors, cultivate, path_to_edge
 from nhc.sites._interiors import furnish_building, use_of
+from nhc.sites._livestock import stock_yard
 from nhc.sites._types import SiteTier
 from nhc.sites._site import (
     Site, outside_neighbour, paint_outer_grass_ring, paint_surface_doors,
@@ -161,7 +162,8 @@ def assemble_farm(
     for building in buildings:
         furnish_building(building, use_of("farm", building))
     cultivate(surface, site_id, share=0.75, at_most=6,
-              keep_off=beside_doors(site))
+              keep_off=beside_doors(site), pasture=tier is not SiteTier.TINY)
+    stock_yard(site, beside_doors(site))
     return site
 
 

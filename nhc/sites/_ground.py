@@ -18,6 +18,7 @@ from nhc.dungeon.model import (
     Decor, GroundPatch, Level, Rect, SurfaceType, Terrain,
 )
 from nhc.hexcrawl.model import Biome
+from nhc.sites._livestock import graze
 
 Square = tuple[int, int]
 
@@ -141,11 +142,12 @@ def _arable(surface: Level, keep_off: set[Square]) -> set[Square]:
 
 def cultivate(
     surface: Level, site_id: str, *, share: float, at_most: int,
-    keep_off: Iterable[Square] = (),
+    keep_off: Iterable[Square] = (), pasture: bool = False,
 ) -> list[Rect]:
     """Till up to ``share`` of the open land, in ``at_most`` fields.
 
-    Trees and bushes make way for the crops. Returns the fields.
+    Trees and bushes make way for the crops. With ``pasture`` the first
+    field of all is a fenced meadow. Returns the fields.
     """
     rng = random.Random(f"{site_id}:fields")
     off = set(keep_off) | {(d.x, d.y) for d in surface.decor} | {
@@ -156,6 +158,9 @@ def cultivate(
     crops = list(CROPS)
     if rng.random() < 0.5:
         crops[:2] = crops[1::-1]
+    if pasture:
+        crops.remove("meadow")
+        crops.insert(0, "meadow")
     fields: list[Rect] = []
     spots = sorted(free)
     for attempt in range(400):
@@ -202,6 +207,7 @@ def _furnish_field(
     elif kind == "meadow" and min(field.width, field.height) > 3:
         fence_round(surface, field, gap=rng.choice(("north", "south")))
         surface.decor.append(Decor("trough", cx, cy, long=2, dx=0.5))
+        graze(surface, field, {(cx, cy), (cx + 1, cy)})
 
 
 def fence_round(

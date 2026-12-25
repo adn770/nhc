@@ -543,3 +543,12 @@ art on paper".
 - `nhc/core/site_cache.py` — `SiteCacheManager`.
 - `nhc/core/game.py` — `enter_site`, `enter_dungeon`,
   `_enter_sub_hex_assembled`, the `_enter_*_site` macro helpers.
+
+## Beasts and barnyards
+
+`sites/_livestock.py` stocks the farms. `graze` puts a herd in every
+fenced meadow (`HERDS`: the grown, one that is not as the rest, the
+young), and `stock_yard` scatters fowl, a dog, hay and dung about the
+buildings (`YARD`). All but the smallest farms have a pasture. Beasts are scenery:
+they are patted or milked, and none is solid. Their drawings are in
+`beast_shapes.rs`, seen from above with the head to the south.

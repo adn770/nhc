@@ -692,7 +692,8 @@ def sheepfold(c: Country) -> None:
     c.taken |= {(x + i, y + j) for i in range(-3, 4) for j in (-3,)} | {
         (x + i, y + j) for i in (-3, 3) for j in range(-3, 4)}
     for _ in range(c.rng.randint(0, 4)):
-        c.put("sheep", x + c.rng.randint(-2, 2), y + c.rng.randint(-2, 2),
+        c.put(c.rng.choice(("sheep", "sheep", "sheep", "lamb", "black-sheep")),
+              x + c.rng.randint(-2, 2), y + c.rng.randint(-2, 2),
               facing=c.rng.choice(("east", "west", "south")))
     c.put("trough", x, y - 2, long=2, dx=0.5)
 

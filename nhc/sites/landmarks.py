@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from nhc.dungeon.model import Decor, GroundPatch, Rect
 from nhc.hexcrawl.model import Biome, MinorFeatureType as Minor
 from nhc.sites._ground import fence_round
+from nhc.sites._livestock import herd, size_of
 from nhc.sites._placement import squares_about
 from nhc.sites._site import Site
 from nhc.sites._types import SiteTier
@@ -179,11 +180,10 @@ def flock(c: Country, plot: Rect) -> Square:
              {(x, y) for x in range(plot.x, plot.x2)
               for y in range(plot.y, plot.y2)})
     c.taken.add(heart)
-    beasts = c.rng.choice((("sheep",), ("sheep", "goat"), ("goat",),
-                           ("cow",), ("sheep",), ("pig",)))
-    for _ in range(c.rng.randint(4, 10)):
-        c.put(c.rng.choice(beasts), c.rng.randint(plot.x + 1, plot.x2 - 2),
-              c.rng.randint(plot.y + 1, plot.y2 - 2), facing=_facing(c))
+    for beast in herd(c.rng, c.rng.randint(4, 10)):
+        c.put(beast, c.rng.randint(plot.x + 1, plot.x2 - 2),
+              c.rng.randint(plot.y + 1, plot.y2 - 2), facing=_facing(c),
+              size=size_of(beast))
     c.put("hayrick", plot.x + 1, plot.y + 1, size=1.5)
     if c.rng.random() < 0.6:
         c.put("kennel", plot.x2 - 2, plot.y + 1)
