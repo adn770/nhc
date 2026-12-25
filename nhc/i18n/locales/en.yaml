@@ -3170,6 +3170,10 @@ device:
   table_cuts: "The arms wake, and cut where there was nothing to cut. (-{damage} HP)"
   table_sews: "The arms wake and sew you up, with no feeling and small stitches. (+{hp} HP)"
 
+shove:
+  chasm: "{target} loses its footing and goes over the edge."
+  lava: "{target} stumbles into the molten rock. (-{damage} HP)"
+
 brink:
   title: "The floor ends here. Far below, something glimmers."
   step_back: "Step back"

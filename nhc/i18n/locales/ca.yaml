@@ -3534,6 +3534,10 @@ device:
   table_cuts: "Els braços es desperten, i tallen on no hi havia res per tallar. (-{damage} PV)"
   table_sews: "Els braços es desperten i et cusen, sense cap mirament i amb punts menuts. (+{hp} PV)"
 
+shove:
+  chasm: "{target} perd peu i cau daltabaix."
+  lava: "{target} ensopega i fica els peus a la roca fosa. (-{damage} PV)"
+
 brink:
   title: "Aquí s'acaba el terra. Molt avall, alguna cosa lluu."
   step_back: "Fer un pas enrere"

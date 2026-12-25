@@ -12,6 +12,7 @@ from nhc.core.actions._helpers import (
     has_ring_effect, tempered,
 )
 from nhc.core.actions._household import HONED_DAMAGE
+from nhc.core.actions._shove import over_the_edge
 from nhc.core.events import (
     CreatureAttacked,
     CreatureDied,
@@ -391,6 +392,8 @@ class MeleeAttackAction(Action):
                     attacker_name, target_name, self.actor, self.target,
                 )
                 strike_dead(world, self.target, self.actor, events)
+            elif not is_dead(t_health):
+                over_the_edge(world, level, self.actor, self.target, events)
         else:
             events.append(CreatureAttacked(
                 attacker=self.actor, target=self.target,

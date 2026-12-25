@@ -61,10 +61,10 @@ def _drop_henchman_inventory(
 
 def strike_dead(
     world: "World", entity: int, killer: int | None, events: list[Event],
-    said: str = "combat.slain",
+    said: str = "combat.slain", trace: bool = True,
 ) -> None:
-    """Tell of a death, leave the loot and a corpse, and take the
-    creature out of the world."""
+    """Tell of a death, leave the loot and a corpse (unless there is no
+    ``trace`` of it), and take the creature out of the world."""
     health = world.get_component(entity, "Health")
     name = _entity_name(world, entity)
     events.append(CreatureDied(
@@ -76,7 +76,7 @@ def strike_dead(
         said, world, actor=killer, target=entity)))
     _emit_henchman_died(world, entity, events)
     at = world.get_component(entity, "Position")
-    if at is not None:
+    if at is not None and trace:
         # Henchmen drop their inventory, and creatures by their table.
         loot = world.get_component(entity, "LootTable")
         if world.has_component(entity, "Henchman"):

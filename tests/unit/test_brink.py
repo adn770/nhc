@@ -10,11 +10,11 @@ import pytest
 from nhc.core.actions import BumpAction, HoldAction
 from nhc.core.actions._brink import LeapAction, at_the_brink
 from nhc.core.ecs import World
-from nhc.core.events import LevelEntered
+from nhc.core.events import CreatureDied, LevelEntered
 from nhc.core.game import Game
 from nhc.dungeon.model import Level, Rect, Room, Terrain, Tile
 from nhc.entities.components import (
-    Health, Inventory, Player, Position, RegistryId, Stats,
+    AI, Description, Health, Inventory, Player, Position, RegistryId, Stats,
 )
 from nhc.i18n import init
 from nhc.utils.rng import set_seed
@@ -132,3 +132,57 @@ def test_with_no_stairs_one_still_stands_on_the_floor(middle):
     assert Game._place_player_in_entry_room(game)
     pos = world.get_component(hero, "Position")
     assert level.tile_at(pos.x, pos.y).walkable and pos.level_id == "d"
+
+
+# ── Foes go over it too ──────────────────────────────────────
+
+
+def fight(ahead, monkeypatch, luck, kind="goblin", hp=99):
+    """The hero strikes a foe that has the edge behind it."""
+    from nhc.core.actions import MeleeAttackAction, _combat, _shove
+
+    monkeypatch.setattr(_shove, "d20", lambda: luck)
+    monkeypatch.setattr(_combat, "resolve_melee_attack",
+                        lambda *a, **k: (True, 1))
+    world, level, hero = scene(ahead)
+    world.get_component(hero, "Position").x = 1
+    foe = world.create_entity({
+        "Position": Position(x=2, y=1, level_id="d"), "Stats": Stats(),
+        "Health": Health(current=hp, maximum=hp), "AI": AI(),
+        "RegistryId": RegistryId(item_id=kind),
+        "Description": Description(name=kind)})
+    events = run(MeleeAttackAction(hero, foe), world, level)
+    return world, foe, events
+
+
+def test_a_blow_sends_a_foe_down_the_chasm_with_all_it_had(monkeypatch):
+    world, foe, events = fight(Terrain.CHASM, monkeypatch, 19)
+    (died,) = [e for e in events if isinstance(e, CreatureDied)]
+    assert died.entity == foe and died.max_hp == 99
+    assert world.get_component(foe, "Health") is None
+    assert not [d for _, d in world.query("Description")
+                if "goblin" in d.name], "no corpse is left"
+
+
+def test_molten_rock_burns_a_foe(monkeypatch):
+    world, foe, _ = fight(Terrain.LAVA, monkeypatch, 19)
+    assert world.get_component(foe, "Health").current < 98
+    _, _, events = fight(Terrain.LAVA, monkeypatch, 19, hp=4)
+    assert any(isinstance(e, CreatureDied) for e in events)
+
+
+@pytest.mark.parametrize("ahead, luck, kind", [
+    (Terrain.CHASM, 3, "goblin"), (Terrain.CHASM, 19, "bat"),
+    (Terrain.FLOOR, 19, "goblin")])
+def test_a_foe_may_keep_its_feet(monkeypatch, ahead, luck, kind):
+    world, foe, _ = fight(ahead, monkeypatch, luck, kind)
+    assert world.get_component(foe, "Health").current == 98
+
+
+def test_those_said_to_fly_exist():
+    from nhc.core.actions._shove import AIRBORNE
+    from nhc.entities.registry import EntityRegistry
+
+    EntityRegistry.discover_all()
+    for kind in AIRBORNE:
+        assert EntityRegistry.get_creature(kind)
