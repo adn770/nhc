@@ -20,7 +20,8 @@ from nhc.dungeon.generators.cellular import CaveShape
 from nhc.dungeon.inlays import parse_inlay, parse_runs
 from nhc.dungeon.model import Decor, Level, Room, SurfaceType, Terrain
 from nhc.dungeon.placing import (
-    SIDES, Floor, PlacingError, Square, covered, parse_phrase, place, spread,
+    OPPOSITE, SIDES, Floor, Phrase, PlacingError, Square, covered,
+    parse_phrase, place, spread,
 )
 from nhc.rendering.surfaces import usual_wear
 from nhc.rendering.things import THINGS
@@ -115,6 +116,55 @@ FURNISHINGS: dict[str, tuple[str, ...]] = {
                   "urn x2", "cobweb in corner ne"),
     "camp": ("campfire at centre", "straw bed x3", "sack", "logs"),
 }
+
+# What a large room of a kind has besides, or in place of what it says
+# of the same thing in the same kind of place.
+MORE: dict[str, tuple[str, ...]] = {
+    "library": ("bookshelf in rows 2x2 long 3", "armchair x2"),
+    "hall": ("brazier in corners", "bench at south wall long 4"),
+    "chapel": ("bench in rows 2x5 long 2", "candelabrum in corners"),
+    "temple": ("statue along north wall x2", "bench in rows 2x5 long 2"),
+    "throne-room": ("brazier in corners", "statue at south wall x2"),
+    "granary": ("barrel x4 in corner sw", "crate x3 in corner se",
+                "sack x4"),
+    "bathhouse": ("amphora x3 in corner nw", "bench at east wall long 3",
+                  "brazier in corners"),
+    "stable": ("hay bale x3 in corner sw", "trough along east wall x2",
+               "horse"),
+    "barracks": ("weapon rack at north wall", "chest along south wall x4",
+                 "armor stand in corners"),
+    "kitchen": ("workbench at south wall long 3", "crate x3 in corner nw",
+                "basket x2"),
+    "cellar": ("barrel x5 in corner se", "cask along east wall"),
+    "storeroom": ("crate x5 in corner sw", "barrel x3 in corner ne",
+                  "sack x4"),
+    "study": ("bookshelf along east wall", "armchair x2", "rug at centre "
+              "long 4 deep 3"),
+    "tavern": ("round table in rows 4x3 size 1.3", "stool x10",
+               "barrel x3 in corner se"),
+    "guardroom": ("table in rows 2x1", "stool x4", "chest at east wall"),
+    "workshop": ("workbench at south wall long 3", "crate x3 in corner se",
+                 "stool x2"),
+    "laboratory": ("bookshelf along east wall x4", "table in rows 2x1",
+                   "amphora x3 in corner sw", "stool x2"),
+    "armory": ("weapon rack along east wall x3", "crate x3 in corner sw",
+               "workbench at west wall long 2"),
+    "treasury": ("chest along south wall x3", "coins x3",
+                 "amphora x3 in corner nw"),
+}
+LARGE = 90              # squares
+
+SEATS = frozenset({"chair", "stool", "armchair"})
+TABLES = frozenset({"table", "round-table", "desk", "counter", "workbench",
+                    "alchemy-table"})
+# Goods are put down by a wall, one next to another.
+GOODS = frozenset({
+    "sack", "sack-pile", "barrel", "crate", "basket", "hay-bale", "urn",
+    "amphora", "logs", "woodpile", "straw-bed", "cauldron", "milk-churn"})
+# Two steps off a fire, and which way one looks from there to see it.
+ROUND_A_FIRE: dict[str, Square] = {
+    way: SIDES[OPPOSITE[way]] for way in SIDES}
+RUGS = frozenset({"rug", "round-rug"})
 
 # The tapestries of a room are of one cloth.
 TAPESTRIES = ("tapestry", "blue-tapestry", "green-tapestry",
@@ -247,6 +297,127 @@ def reserved_squares(level: Level, room: Room) -> set[Square]:
     return taken
 
 
+def _to_fit(phrase: Phrase, floor: Floor) -> Phrase:
+    """In a room of an even width what stands in its middle is even too,
+    and odd in an odd one: else it would be half a square to one side."""
+    def match(length: int, across: int) -> int:
+        if length % 2 == across % 2:
+            return length
+        return length + 1 if length + 3 <= across else max(1, length - 1)
+
+    wide, high = floor.x1 - floor.x0 + 1, floor.y1 - floor.y0 + 1
+    if (phrase.count or 1) > 1 or phrase.along or phrase.facing or (
+            phrase.long == phrase.deep == 1
+            or THINGS[phrase.thing].span > 1
+            or phrase.thing in TAPESTRIES + ("curtain",)):
+        return phrase
+    if phrase.where == "centre":
+        deep = match(phrase.deep, high) if phrase.thing in RUGS else (
+            phrase.deep)
+        return replace(phrase, long=match(phrase.long, wide), deep=deep)
+    if phrase.where == "wall":
+        side = wide if phrase.arg in ("north", "south") else high
+        return replace(phrase, long=match(phrase.long, side))
+    return phrase
+
+
+def _seats(phrase: Phrase, floor: Floor, added: list[Decor],
+           rng: random.Random) -> list[Decor]:
+    """Seats at the tables, one at each in turn, with their front to it."""
+    ways = []
+    for table in added:
+        if table.thing not in TABLES:
+            continue
+        about = [
+            ((x - i, y - j), side) for x, y in sorted(covered(table))
+            for side, (i, j) in SIDES.items() if floor.free((x - i, y - j))]
+        ways.append(rng.sample(about, len(about)))
+    out: list[Decor] = []
+    while len(out) < (phrase.count or 1) and any(ways):
+        for about in ways:
+            while about:
+                at, side = about.pop()
+                if floor.free(at):
+                    floor.reserved.add(at)
+                    out.append(Decor(phrase.thing, *at, facing=side,
+                                     size=phrase.size))
+                    break
+            if len(out) == (phrase.count or 1):
+                break
+    return out
+
+
+def _goods(phrase: Phrase, floor: Floor, added: list[Decor],
+           rng: random.Random) -> list[Decor]:
+    """By the walls, near those of their kind; or about a campfire."""
+    fire = next((d for d in added if d.thing == "campfire"), None)
+    if fire is not None:
+        about = [
+            ((fire.x + 2 * i, fire.y + 2 * j), side)
+            for side, (i, j) in ROUND_A_FIRE.items()
+            if floor.free((fire.x + 2 * i, fire.y + 2 * j))]
+        if about:
+            some = [Decor(phrase.thing, *at, facing=side, size=phrase.size,
+                          turn=rng.uniform(-15, 15))
+                    for at, side in about[:phrase.count or 1]]
+            floor.reserved |= {(d.x, d.y) for d in some}
+            return some
+    walls = {s for side in SIDES for s in floor.wall(side)}
+    kin = [(d.x, d.y) for d in added if d.thing in GOODS]
+    out: list[Decor] = []
+    for _ in range(phrase.count or 1):
+        free = sorted(s for s in walls if floor.free(s))
+        if not free:
+            break
+        at = min(free, key=lambda s: (min(
+            (abs(s[0] - x) + abs(s[1] - y) for x, y in kin), default=0),
+            rng.random()))
+        kin.append(at)
+        floor.reserved.add(at)
+        front = next((OPPOSITE[side] for side, (i, j) in SIDES.items()
+                      if (at[0] + i, at[1] + j) not in floor.squares), "")
+        out.append(Decor(phrase.thing, *at, facing=front, size=phrase.size,
+                         turn=rng.uniform(-12, 12)))
+    return out
+
+
+def _wishes(kind: str, large: bool) -> list[Phrase]:
+    """What a room is to have, in the order it is put there: rugs, what
+    has its place, and then what finds one about the rest."""
+    base = [parse_phrase(words) for words in FURNISHINGS[kind]]
+    more = [parse_phrase(words) for words in MORE.get(kind, ()) if large]
+
+    def place_of(p: Phrase) -> tuple[str, str, str]:
+        return p.thing, p.where, p.arg if p.where == "wall" else ""
+    instead = {place_of(p) for p in more if p.where}
+    wishes = [p for p in base if place_of(p) not in instead] + more
+
+    def turn(phrase: Phrase) -> int:
+        if phrase.thing in RUGS or phrase.thing == "dais":
+            return 0
+        return 1 if phrase.where or phrase.thing not in SEATS | GOODS else 2
+    return sorted(wishes, key=turn)
+
+
+def _clear(added: list[Decor]) -> list[Decor]:
+    """No bench stands on a dais, and no rug goes under a pillar or a
+    bench: it is made narrower."""
+    dais = {s for d in added if d.thing == "dais" for s in covered(d)}
+    added = [d for d in added
+             if d.thing != "bench" or not covered(d) & dais]
+    under = {s for d in added if d.thing in ("pillar", "bench", "statue")
+             for s in covered(d)}
+    out = []
+    for decor in added:
+        if decor.thing in RUGS:
+            while decor.long > 0 and covered(decor) & under:
+                decor.long -= 2
+            if decor.long < 1:
+                continue
+        out.append(decor)
+    return out
+
+
 def furnish_room(
     level: Level, room: Room, kind: str, rng: random.Random,
 ) -> list[Decor]:
@@ -263,8 +434,14 @@ def furnish_room(
     floor = Floor(squares, reserved_squares(level, room))
     added: list[Decor] = []
     cloth = rng.choice(TAPESTRIES)
-    for words in FURNISHINGS[kind]:
-        phrase = parse_phrase(words)
+    for phrase in _wishes(kind, len(squares) >= LARGE):
+        phrase = _to_fit(phrase, floor)
+        if not phrase.where and phrase.thing in SEATS | GOODS:
+            some = (_seats if phrase.thing in SEATS else _goods)(
+                phrase, floor, added, rng)
+            if some:
+                added.extend(some)
+                continue
         if phrase.thing == "tapestry":
             phrase = replace(phrase, thing=cloth)
         # What would reach over a door, the stairs or other furniture
@@ -284,6 +461,7 @@ def furnish_room(
             if not THINGS[phrase.thing].flat:
                 floor.reserved |= over & floor.squares
             break
+    added = _clear(added)
     level.decor.extend(added)
     return added
 

@@ -418,7 +418,9 @@ class Country:
         long = bottom - top + 3
         thing = thing or over_river(self.surface.id, long)
         if thing == "stepping-stones":      # a row of them
-            middle = (top + bottom) / 2
+            # Over one arm of the water, if it turns back on itself.
+            top = next(y for y in reversed(column) if y - 1 not in column)
+            middle, long = (top + bottom) / 2, bottom - top + 3
             self.surface.decor.append(Decor(
                 thing, x, int(middle), facing="east", long=min(8, long),
                 dy=middle - int(middle)))

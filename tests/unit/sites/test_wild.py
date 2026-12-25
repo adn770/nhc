@@ -8,6 +8,7 @@ import pytest
 
 from nhc.dungeon.bridges import BRIDGES
 from nhc.dungeon.model import Terrain
+from nhc.dungeon.placing import covered
 from nhc.dungeon.settle import settle
 from nhc.hexcrawl.model import Biome
 from nhc.rendering.things import THINGS
@@ -149,3 +150,19 @@ def test_beasts_keep_away_from_the_way_in():
             assert max(abs(x - w // 2), abs(y - (h - 2))) >= 9
             assert site.surface.tile_at(x, y).walkable
     assert 5 < some < 35
+
+
+def test_stepping_stones_do_not_go_far_over_dry_land():
+    seen = 0
+    for seed in range(60):
+        surface = assemble_wild(
+            f"st{seed}", random.Random(seed), biome=Biome.GREENLANDS,
+            water="river").surface
+        for d in surface.decor:
+            if d.thing != "stepping-stones":
+                continue
+            seen += 1
+            dry = [s for s in covered(d) if surface.tile_at(*s) is not None
+                   and surface.tile_at(*s).terrain is not Terrain.WATER]
+            assert len(dry) <= 2, seed
+    assert seen

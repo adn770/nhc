@@ -6,12 +6,14 @@ import random
 
 import pytest
 
-from nhc.dungeon.furnish import FURNISHINGS, furnish_level, furnish_room
+from nhc.dungeon.furnish import (
+    FURNISHINGS, MORE, SEATS, TABLES, furnish_level, furnish_room,
+)
 from nhc.dungeon.model import (
-    EntityPlacement, Level, Rect, Room, SurfaceType, Terrain, Tile,
+    Decor, EntityPlacement, Level, Rect, Room, SurfaceType, Terrain, Tile,
 )
 from nhc.dungeon.placing import (
-    Floor, PlacingError, find_thing, parse_phrase, place,
+    SIDES, Floor, PlacingError, covered, find_thing, parse_phrase, place,
 )
 
 
@@ -226,3 +228,83 @@ def test_rooms_have_the_floor_of_what_they_are():
                 assert room.floor in PAVED[kinds[0]]
         assert plain
     assert len(floors) > 6 and bare > 20
+
+
+# ── rooms that look lived in ─────────────────────────────────
+
+def _bare(w: int, h: int) -> tuple[Level, Room]:
+    level = Level.create_empty("r", "r", 1, w + 2, h + 2)
+    for x in range(1, w + 1):
+        for y in range(1, h + 1):
+            level.set_tile(x, y, Tile(Terrain.FLOOR))
+    room = Room("a", Rect(1, 1, w, h))
+    level.rooms = [room]
+    return level, room
+
+
+def _furnished(kind: str, w: int, h: int, seed: int = 1) -> list[Decor]:
+    level, room = _bare(w, h)
+    return furnish_room(level, room, kind, random.Random(seed))
+
+
+def _centre(d: Decor) -> float:
+    return d.x + 0.5 + d.dx
+
+
+@pytest.mark.parametrize("wide", (9, 10, 11, 12))
+def test_what_stands_in_the_middle_is_in_line(wide):
+    things = {d.thing: d for d in _furnished("chapel", wide, 9)}
+    assert _centre(things["dais"]) == _centre(things["altar"]) == (
+        1 + wide / 2)
+
+
+@pytest.mark.parametrize("kind", ("library", "study", "tavern", "barracks"))
+def test_seats_are_at_the_tables(kind):
+    for seed in range(5):
+        added = _furnished(kind, 9, 8, seed)
+        tables = {s for d in added if d.thing in TABLES for s in covered(d)}
+        seats = [d for d in added if d.thing in SEATS]
+        assert seats
+        for seat in seats:
+            i, j = SIDES[seat.facing]
+            assert (seat.x + i, seat.y + j) in tables
+
+
+def test_goods_are_by_the_walls():
+    for seed in range(5):
+        for d in _furnished("granary", 10, 9, seed):
+            if d.thing == "sack":
+                assert d.x in (1, 10) or d.y in (1, 9)
+
+
+@pytest.mark.parametrize("kind", ("hall", "temple", "throne-room"))
+def test_no_rug_goes_under_what_stands(kind):
+    for w in range(5, 14):
+        added = _furnished(kind, w, 9)
+        rugs = {s for d in added if d.thing == "rug" for s in covered(d)}
+        assert not rugs & {s for d in added if d.thing in (
+            "pillar", "bench", "statue") for s in covered(d)}
+
+
+def test_a_large_room_has_more_in_it():
+    for kind, words in MORE.items():
+        for phrase in words:
+            parse_phrase(phrase)
+        assert len(_furnished(kind, 12, 10)) > len(_furnished(kind, 8, 8))
+
+
+def test_they_sleep_about_the_fire():
+    for seed in range(4):
+        added = _furnished("camp", 10, 9, seed)
+        fire = next(d for d in added if d.thing == "campfire")
+        beds = [d for d in added if d.thing == "straw-bed"]
+        assert len(beds) == 3
+        assert all(max(abs(d.x - fire.x), abs(d.y - fire.y)) == 2
+                   for d in beds)
+
+
+def test_a_fountain_keeps_its_size_in_any_room():
+    for wide in (9, 10):
+        fountain, = [d for d in _furnished("fountain-room", wide, 9)
+                     if d.thing == "fountain"]
+        assert (fountain.long, fountain.deep) == (2, 2)
