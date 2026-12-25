@@ -192,12 +192,17 @@ const GameMap = {
   },
 
   /** Transform-origin convention per view. Hex + flower use
-   * center-top for horizontal centering; the three tile-layer
+   * center-top for horizontal centering while they fit in the
+   * window; wider, they grow to the right only, because what is
+   * left of the zone cannot be scrolled to. The three tile-layer
    * views anchor at 0,0 so the floor SVG aligns with the
    * dungeon canvases. */
-  _originForView(view) {
-    return (view === "hex" || view === "flower")
-      ? "center top" : "0 0";
+  _originForView(view, scale) {
+    if (view !== "hex" && view !== "flower") return "0 0";
+    const zone = document.getElementById("map-zone");
+    const width = this._containerForView(view)?.offsetWidth || 0;
+    return zone && width * scale > zone.clientWidth
+      ? "0 0" : "center top";
   },
 
   /** Apply the scale corresponding to zoom level ``idx`` to the
@@ -207,7 +212,7 @@ const GameMap = {
     const el = this._containerForView(view);
     if (!el) return;
     const scale = this._zoomSteps[idx];
-    el.style.transformOrigin = this._originForView(view);
+    el.style.transformOrigin = this._originForView(view, scale);
     el.style.transform = `scale(${scale})`;
   },
 
