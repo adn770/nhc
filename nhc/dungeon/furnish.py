@@ -22,6 +22,7 @@ from nhc.dungeon.model import Decor, Level, Room, SurfaceType, Terrain
 from nhc.dungeon.placing import (
     SIDES, Floor, PlacingError, Square, covered, parse_phrase, place, spread,
 )
+from nhc.rendering.surfaces import usual_wear
 from nhc.rendering.things import THINGS
 
 FURNISHINGS: dict[str, tuple[str, ...]] = {
@@ -183,6 +184,36 @@ MEDALLIONS: dict[str, tuple[str, ...]] = {
     "fountain-room": ("star", "flower", "braid"),
     "armory": ("frame", "braid"),
 }
+# What the use of a room leaves on its floor, and what time does to
+# those that are nothing in particular (``WEAR`` of rendering/surfaces.py).
+WORN: dict[str, tuple[str, ...]] = {
+    "armory": ("footprints", "stains"), "barracks": ("footprints", "stains"),
+    "bathhouse": ("puddles", "footprints"), "camp": ("ash", "footprints"),
+    "cellar": ("mold", "puddles", "stains"), "chapel": ("inscriptions",),
+    "crypt": ("mold", "inscriptions"), "forge": ("ash", "footprints"),
+    "fountain-room": ("puddles", "moss"), "garden": ("leaves", "pollen"),
+    "granary": ("footprints", "mold"), "guardroom": ("footprints", "stains"),
+    "hall": ("footprints", "stains"), "kitchen": ("stains", "ash"),
+    "laboratory": ("stains", "ash"), "lair": ("blood", "footprints"),
+    "mine": ("footprints", "puddles"), "nest": ("moss", "mold"),
+    "prison": ("inscriptions", "stains", "mold"),
+    "ruin": ("moss", "leaves", "sand"), "shrine": ("inscriptions", "moss"),
+    "storeroom": ("footprints", "sand"),
+    "temple": ("inscriptions", "footprints"),
+    "torture-chamber": ("blood", "stains"),
+    "training": ("footprints", "blood"), "workshop": ("stains", "footprints"),
+    "zoo": ("footprints", "stains"),
+}
+AGED: dict[str, tuple[str, ...]] = {
+    "dungeon": ("moss", "puddles", "stains", "footprints", "inscriptions"),
+    "crypt": ("mold", "inscriptions", "sand", "footprints", "stains"),
+    "cave": ("moss", "puddles", "sand", "footprints"),
+    "castle": ("footprints", "stains", "ash", "leaves"),
+    "abyss": ("ash", "blood", "inscriptions", "footprints"),
+}
+WORN_SHARE = 0.55       # of the rooms of a kind that has its own wear
+AGED_SHARE = 0.3        # of the rest
+
 INLAID = ("mosaic", "opus-romano", "ashlar", "opus-reticulatum",
           "pinwheel")
 INLAID_SHARE = 0.6      # of those rooms, where they are paved
@@ -293,6 +324,17 @@ def _pave(room: Room, kind: str | None, theme: str, seed: object) -> None:
             HOUSE_STYLES[theme])
 
 
+def _wear_down(room: Room, kind: str | None, theme: str, seed: object) -> None:
+    """Leave something on the floor of a room, if nothing is said of it."""
+    if room.wear is not None or "special" in room.tags:
+        return
+    luck = random.Random(f"{seed}:wear:{room.id}")
+    own = kind in WORN
+    if luck.random() < (WORN_SHARE if own else AGED_SHARE):
+        marks = WORN[kind] if own else AGED.get(theme, AGED["dungeon"])
+        room.wear = (*usual_wear(room), luck.choice(marks))
+
+
 def inlay_room(level: Level, room: Room, kind: str, seed: object) -> bool:
     """Lay a pattern into the middle of a room, if there is space."""
     luck = random.Random(f"{seed}:inlay:{room.id}")
@@ -338,6 +380,7 @@ def furnish_level(level: Level, seed: object) -> None:
             bag = bag or luck.sample(common, len(common))
             kind = bag.pop()
         _pave(room, kind, theme, seed)
+        _wear_down(room, kind, theme, seed)
         if kind in MEDALLIONS and room.floor and (
                 "special" not in room.tags) and random.Random(
                     f"{seed}:inlaid:{room.id}").random() < INLAID_SHARE:

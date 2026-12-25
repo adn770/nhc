@@ -52,10 +52,14 @@ def _wrap(stamp_op: StampOpT) -> OpEntryT:
     return entry
 
 
-def _make_stamp_op(*, region_ref: str, mask: int, seed: int) -> StampOpT:
+def _make_stamp_op(
+    *, region_ref: str, mask: int, seed: int, but: tuple[str, ...] = (),
+) -> StampOpT:
+    """``but`` names the regions that keep clear of moss, blood and the
+    rest that lies on a floor."""
     op = StampOpT()
     op.regionRef = region_ref
-    op.subtractRegionRefs = []
+    op.subtractRegionRefs = list(but)
     op.decoratorMask = mask
     op.density = 128
     op.seed = seed
@@ -83,6 +87,15 @@ def _corridor_region_exists(builder: Any) -> bool:
         if rid == "corridor":
             return True
     return False
+
+
+def _no_floor(builder: Any) -> tuple[str, ...]:
+    """Regions where nobody treads and nothing stays: water, lava, a
+    chasm."""
+    names = (r.id.decode() if isinstance(r.id, bytes) else r.id
+             for r in builder.regions)
+    return tuple(n for n in names
+                 if n.partition(".")[0] in ("water", "lava", "chasm"))
 
 
 def emit_stamps(builder: Any) -> list[OpEntryT]:
@@ -125,6 +138,21 @@ def emit_stamps(builder: Any) -> list[OpEntryT]:
             if mask:
                 result.append(_wrap(_make_stamp_op(
                     region_ref=room.id, mask=mask, seed=ctx.seed + 99,
+                    but=_no_floor(builder),
+                )))
+
+    # A cave is one floor with the same grid everywhere, and each of its
+    # rooms adds what it has of its own.
+    if ctx.floor_kind == "cave":
+        for room in level.rooms:
+            if room.wear is None:
+                continue
+            mask = wear_mask(room) & ~(
+                BIT_GRID_LINES | BIT_CRACKS | BIT_SCRATCHES)
+            if mask:
+                result.append(_wrap(_make_stamp_op(
+                    region_ref=room.id, mask=mask, seed=ctx.seed + 99,
+                    but=_no_floor(builder),
                 )))
 
     # GridLines — emitted whenever any non-VOID tile exists. The

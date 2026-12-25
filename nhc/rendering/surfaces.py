@@ -161,21 +161,26 @@ WEAR: dict[str, int] = {
 }
 
 
-def wear_mask(room: Any) -> int:
-    """Decorator bits of a room.
+def usual_wear(room: Any) -> tuple[str, ...]:
+    """What a floor has if nothing is said of it.
 
     Left to itself a plain floor, or the rock of a cave, has the broken
     grid with its cracks and scratches; a paved or boarded one draws its
     own joints, so it keeps only the cracks and scratches, and metal has
     neither.
     """
+    plain = getattr(room, "floor", "") in ("", "plain", "cave")
+    metal = not plain and FLOORS[room.floor](0).family == (
+        MaterialFamily.Metal)
+    return (("grid", "cracks", "scratches") if plain
+            else () if metal else ("cracks", "scratches"))
+
+
+def wear_mask(room: Any) -> int:
+    """Decorator bits of a room."""
     wear = getattr(room, "wear", None)
     if wear is None:
-        plain = getattr(room, "floor", "") in ("", "plain", "cave")
-        metal = not plain and FLOORS[room.floor](0).family == (
-            MaterialFamily.Metal)
-        wear = (("grid", "cracks", "scratches") if plain
-                else () if metal else ("cracks", "scratches"))
+        wear = usual_wear(room)
     mask = 0
     for name in wear:
         mask |= WEAR[name]

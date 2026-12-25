@@ -28,6 +28,7 @@ pub mod raster_ctx;
 pub mod skia;
 pub mod svg;
 pub mod water;
+pub mod wear;
 
 #[cfg(test)]
 pub(crate) mod test_util;

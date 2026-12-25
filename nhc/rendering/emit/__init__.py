@@ -88,7 +88,8 @@ def emit_all(builder: Any) -> tuple[list[Any], list[Any]]:
     v5_ops.extend(emit_shadows(builder))
     v5_ops.extend(emit_hatches(builder))
     v5_ops.extend(_caves_under_rooms(
-        emit_paints(builder), emit_strokes(builder)))
+        emit_paints(builder), emit_strokes(builder),
+        {_text(r.id) for r in v5_regions if r.parentId}))
     v5_ops.extend(emit_stamps(builder))
     v5_ops.extend(emit_roofs(builder))
     v5_ops.extend(emit_paths(builder))
@@ -98,19 +99,24 @@ def emit_all(builder: Any) -> tuple[list[Any], list[Any]]:
     return v5_regions, v5_ops
 
 
-def _caves_under_rooms(paints: list[Any], strokes: list[Any]) -> list[Any]:
+def _text(name: str | bytes | None) -> str:
+    return name.decode() if isinstance(name, bytes) else name or ""
+
+
+def _caves_under_rooms(
+    paints: list[Any], strokes: list[Any], inside: set[str],
+) -> list[Any]:
     """The floors and then the walls, but for caves beside worked rooms.
 
     The wall of a cave winds past its squares. Where its passage meets a
     worked room it would show inside, so there it is drawn first, and the
-    floor of the room covers it.
+    floor of the room covers it. The pools ``inside`` go with their cave.
     """
     def region(entry: Any) -> str:
-        ref = getattr(entry.op, "regionRef", None) or ""
-        return ref.decode() if isinstance(ref, bytes) else ref
+        return _text(getattr(entry.op, "regionRef", None))
 
     def is_cave(entry: Any) -> bool:
-        return region(entry).startswith("cave.")
+        return region(entry).startswith("cave.") or region(entry) in inside
 
     caves = [e for e in paints if is_cave(e)]
     worked = any(region(e) and not is_cave(e) and region(e) != "corridor"

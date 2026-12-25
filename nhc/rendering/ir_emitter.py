@@ -106,10 +106,13 @@ class FloorIRBuilder:
         polygon: PolygonT,
         shape_tag: str = "",
         outline: OutlineT | None = None,
+        parent: str = "",
     ) -> None:
+        """``parent`` names the cave that the region lies in, whose wall
+        cuts what is painted there."""
         region = RegionT()
         region.id = id
-        region.parentId = ""
+        region.parentId = parent
         region.cuts = []
         region.shapeTag = shape_tag
         # When the caller hasn't supplied an explicit outline (e.g. a
@@ -969,44 +972,56 @@ def _rounded(geom: Any) -> Any:
         for part in getattr(geom, "geoms", [geom])])
 
 
-def _cave_pools(ctx: Any, terrain: Any) -> list[Any]:
-    """Shapely polygons of the pools of ``terrain`` inside a cave.
+def _cave_pools(ctx: Any, terrain: Any) -> list[tuple[int, Any]]:
+    """Shapely polygons of the pools of ``terrain`` inside the caves,
+    each with the number of its cave.
 
-    Tile unions with their steps smoothed into a shoreline, reaching
-    the winding wall and cut by it.
+    Tile unions with their steps smoothed into a shoreline. They run on
+    into the rock: the wall winds as the renderer draws it, so it is the
+    renderer that cuts them there.
     """
-    from nhc.rendering._floor_layers import _collect_predicate_components
-    wall = ctx.cave_wall_poly
+    from nhc.rendering._floor_layers import (
+        _collect_cave_systems, _collect_predicate_components,
+    )
     cave = ctx.cave_tiles
-    if wall is None or wall.is_empty:
-        return []
+    systems = _collect_cave_systems(cave)
     components = _collect_predicate_components(
         ctx.level,
         lambda lv, x, y: (x, y) in cave
         and lv.tile_at(x, y).terrain is terrain,
     )
-    return [part for cluster in components for part in _shored(
-        cluster, lambda x, y: (x, y) not in cave, wall)]
+    return [
+        (next(i for i, s in enumerate(systems) if not s.isdisjoint(cluster)),
+         part)
+        for cluster in components
+        for part in _shored(cluster, lambda x, y: (x, y) not in cave)]
 
 
 def _shored(cluster: set[tuple[int, int]], is_rock: Any,
-            wall: Any) -> list[Any]:
+            wall: Any = None) -> list[Any]:
     """A pool with a shoreline, that reaches the wall and is cut by it.
 
     There is no shore where it meets rock: the squares of rock around
-    it count as water here, and the wall cuts them.
+    it count as water here, and the wall cuts them, now if it is given.
     """
     from shapely.geometry import box
     from shapely.ops import unary_union
 
-    rock = {
-        (x + i, y + j) for x, y in cluster
-        for i in (-1, 0, 1) for j in (-1, 0, 1)
-        if (x + i, y + j) not in cluster and is_rock(x + i, y + j)}
+    def rock_about(squares: set[tuple[int, int]]) -> set[tuple[int, int]]:
+        return {(x + i, y + j) for x, y in squares
+                for i in (-1, 0, 1) for j in (-1, 0, 1)
+                if (x + i, y + j) not in cluster and is_rock(x + i, y + j)}
+
+    rock = rock_about(cluster)
+    if wall is None:
+        # Deep enough that no rounded corner comes out of the rock again.
+        rock |= rock_about(rock)
     water = unary_union([
         box(x * CELL, y * CELL, (x + 1) * CELL, (y + 1) * CELL)
         for x, y in set(cluster) | rock])
-    pool = _rounded(water).intersection(wall)
+    pool = _rounded(water)
+    if wall is not None:
+        pool = pool.intersection(wall)
     return [part for part in getattr(pool, "geoms", [pool])
             if part.geom_type == "Polygon" and part.area > CELL * CELL / 4]
 
@@ -1230,11 +1245,12 @@ def emit_regions(builder: FloorIRBuilder) -> None:
         # Pools inside a cavern: rounded shores, cut by its wall.
         if cave_tiles and terrain_kind is not Terrain.GRASS:
             pools = _cave_pools(ctx, terrain_kind)
-            for j, pool in enumerate(pools):
+            for j, (cave, pool) in enumerate(pools):
                 builder.add_region(
                     id=f"{region_prefix}.{len(systems) + j}",
                     polygon=_shapely_to_polygon(pool),
                     shape_tag=region_prefix,
+                    parent=f"cave.{cave}",
                 )
         for i, cluster in enumerate(systems):
             coords = _terrain_cluster_coords(cluster)

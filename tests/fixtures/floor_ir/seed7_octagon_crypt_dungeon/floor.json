@@ -17639,7 +17639,23 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "room_1",
-        "subtractRegionRefs": [],
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
         "decoratorMask": 6,
         "density": 128,
         "seed": 106
@@ -17651,7 +17667,23 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "room_2",
-        "subtractRegionRefs": [],
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
         "decoratorMask": 7,
         "density": 128,
         "seed": 106
@@ -17663,7 +17695,23 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "room_3",
-        "subtractRegionRefs": [],
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
         "decoratorMask": 6,
         "density": 128,
         "seed": 106
@@ -17675,7 +17723,23 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "room_4",
-        "subtractRegionRefs": [],
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
         "decoratorMask": 6,
         "density": 128,
         "seed": 106
@@ -17687,7 +17751,23 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "room_5",
-        "subtractRegionRefs": [],
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
         "decoratorMask": 6,
         "density": 128,
         "seed": 106
@@ -17699,7 +17779,23 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "room_6",
-        "subtractRegionRefs": [],
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
         "decoratorMask": 6,
         "density": 128,
         "seed": 106
@@ -17711,8 +17807,24 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "room_7",
-        "subtractRegionRefs": [],
-        "decoratorMask": 6,
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
+        "decoratorMask": 65542,
         "density": 128,
         "seed": 106
       }
@@ -17723,7 +17835,23 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "room_8",
-        "subtractRegionRefs": [],
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
         "decoratorMask": 6,
         "density": 128,
         "seed": 106
@@ -17735,8 +17863,24 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "room_9",
-        "subtractRegionRefs": [],
-        "decoratorMask": 6,
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
+        "decoratorMask": 8198,
         "density": 128,
         "seed": 106
       }
@@ -17747,8 +17891,24 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "room_10",
-        "subtractRegionRefs": [],
-        "decoratorMask": 6,
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
+        "decoratorMask": 2054,
         "density": 128,
         "seed": 106
       }
@@ -17759,8 +17919,24 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "room_11",
-        "subtractRegionRefs": [],
-        "decoratorMask": 7,
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
+        "decoratorMask": 135,
         "density": 128,
         "seed": 106
       }
@@ -17771,8 +17947,24 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "room_12",
-        "subtractRegionRefs": [],
-        "decoratorMask": 6,
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
+        "decoratorMask": 131078,
         "density": 128,
         "seed": 106
       }
@@ -17783,7 +17975,23 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "room_13",
-        "subtractRegionRefs": [],
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
         "decoratorMask": 7,
         "density": 128,
         "seed": 106
@@ -17795,7 +18003,23 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "room_14",
-        "subtractRegionRefs": [],
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
         "decoratorMask": 7,
         "density": 128,
         "seed": 106
@@ -17807,7 +18031,23 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "room_15",
-        "subtractRegionRefs": [],
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
         "decoratorMask": 6,
         "density": 128,
         "seed": 106
@@ -17819,7 +18059,23 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "room_16",
-        "subtractRegionRefs": [],
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
         "decoratorMask": 6,
         "density": 128,
         "seed": 106
@@ -17831,7 +18087,23 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "room_17",
-        "subtractRegionRefs": [],
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
         "decoratorMask": 6,
         "density": 128,
         "seed": 106
@@ -17843,7 +18115,23 @@
       "op": {
         "__type": "StampOpT",
         "regionRef": "vault_1",
-        "subtractRegionRefs": [],
+        "subtractRegionRefs": [
+          "water.0",
+          "water.1",
+          "water.1s1",
+          "water.1s2",
+          "water.1s3",
+          "water.2",
+          "water.3",
+          "water.4",
+          "water.5",
+          "water.6",
+          "water.7",
+          "water.8",
+          "water.9",
+          "water.10",
+          "water.11"
+        ],
         "decoratorMask": 7,
         "density": 128,
         "seed": 106

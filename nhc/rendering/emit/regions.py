@@ -5,7 +5,7 @@ Phase 4.3a entry point. :func:`emit_regions` walks
 :class:`RegionT`. The v5 Region differs from v4:
 
 - Drops ``kind`` (tooling reads ``id`` to infer role).
-- Adds ``parent_id`` (sub-zone nesting; empty == top-level).
+- Keeps ``parent_id`` (the cave of a pool; empty == top-level).
 - Adds ``cuts`` (openings on perimeter; empty in this scaffold —
   Phase 1.6+ migrates the cut-resolution logic so ``V5Region.cuts``
   is populated from the wall ops' cut data).
@@ -31,17 +31,13 @@ def translate_region(region: Any) -> RegionT:
     """Translate one v4 ``RegionT`` into a ``RegionT``.
 
     Preserves ``id``, ``shape_tag``, and ``outline``. Drops
-    ``kind``. ``parent_id`` is empty (Phase 1.4 doesn't infer
-    parent chains; sub-zones are added later as v5 emit grows).
+    ``kind``. ``parent_id`` is the cave that a pool lies in, if any.
     ``cuts`` is empty until Phase 1.6.
     """
     out = RegionT()
     out.id = region.id
     out.outline = region.outline
-    # parent_id: empty in the scaffold. Phase 2 / future emit
-    # passes will populate this when sub-region emission grows
-    # (e.g. aisle.1 within temple.5).
-    out.parentId = ""
+    out.parentId = getattr(region, "parentId", "") or ""
     out.cuts = []
     out.shapeTag = region.shapeTag or ""
     return out

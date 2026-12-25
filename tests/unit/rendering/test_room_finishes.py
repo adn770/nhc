@@ -52,20 +52,19 @@ def test_a_floor_belongs_to_its_room(floor):
     assert _room(after, second) == _room(before, second)
 
 
-def test_wear_belongs_to_its_room():
-    """Stains are sparse, so each kind gets a few seeds to show up."""
-    for wear in ("moss", "blood", "leaves", "puddles", "ash"):
-        marked = False
-        for seed in range(6):
-            level = _two_rooms()
-            level.rooms[0].wear = ()
-            clean = _image(level, seed)
-            level.rooms[0].wear = (wear,)
-            worn = _image(level, seed)
-            first, second = level.rooms
-            marked |= _room(worn, first) != _room(clean, first)
-            assert _room(worn, second) == _room(clean, second)
-        assert marked, wear
+@pytest.mark.parametrize("wear", [
+    w for w in WEAR if w not in ("ripples", "lava-cracks")])
+def test_wear_belongs_to_its_room(wear):
+    """What a room is said to have is there to see, whatever the seed."""
+    for seed in range(3):
+        level = _two_rooms()
+        level.rooms[0].wear = ()
+        clean = _image(level, seed)
+        level.rooms[0].wear = (wear,)
+        worn = _image(level, seed)
+        first, second = level.rooms
+        assert _room(worn, first) != _room(clean, first)
+        assert _room(worn, second) == _room(clean, second)
 
 
 def test_a_floor_without_wear_is_bare():
@@ -110,3 +109,24 @@ def test_an_irregular_room_has_straight_walls():
 
     assert at(6, 2) < 600 and at(5, 6.5) < 600, "its walls"
     assert at(8, 6.5) < 600 and at(8, 7.5) > 740, "and its opening"
+
+
+@pytest.mark.parametrize("wear", ["footprints", "stains", "sand"])
+def test_nothing_lies_upon_the_water(wear):
+    def pool(marks):
+        level = _two_rooms()
+        room = level.rooms[0]
+        room.wear = marks
+        wet = [(x, y) for x, y in room.floor_tiles()
+               if x < room.rect.x + room.rect.width // 2]
+        for square in wet:
+            level.set_tile(*square, Tile(Terrain.WATER))
+        return level, _image(level), room
+
+    level, clean, room = pool(())
+    _, worn, _ = pool((wear,))
+    assert _room(worn, room) != _room(clean, room)
+    left = Room(id="wet", rect=Rect(
+        room.rect.x, room.rect.y, room.rect.width // 2 - 1,
+        room.rect.height))
+    assert _room(worn, left) == _room(clean, left)

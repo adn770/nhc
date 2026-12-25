@@ -16,10 +16,11 @@
 use flatbuffers::{ForwardsUOffset, Vector};
 
 use super::{material_from_fb, region_path::outline_to_path};
+use crate::geometry::cave_path_from_outline;
 use crate::ir::{PaintOp, Region};
 use crate::painter::families::cave;
 use crate::painter::material::{paint_material, Family};
-use crate::painter::Painter;
+use crate::painter::{FillRule, Painter, PathOps};
 
 pub fn draw<'a>(
     op: PaintOp<'a>,
@@ -46,6 +47,11 @@ pub fn draw<'a>(
         Some(m) => material_from_fb(m),
         None => return false,
     };
+    // What lies in a cave is cut by its wall, as the wall is drawn.
+    let wall = wall_about(&region, regions);
+    if let Some(wall) = &wall {
+        painter.push_clip(wall, FillRule::EvenOdd);
+    }
     // The rock of a cave winds about the squares of a cave level, under
     // a wall that winds the same way; a room drawn by an outline of its
     // own (a cave beside a ship's hull) keeps that outline.
@@ -54,7 +60,28 @@ pub fn draw<'a>(
     } else {
         paint_material(painter, &path, &material);
     }
+    if wall.is_some() {
+        painter.pop_clip();
+    }
     true
+}
+
+/// The winding wall of the cave that a region lies in: the one that the
+/// floor of the cave is filled to (`material_cave(seed=0)`) and that the
+/// stroke of its wall follows.
+pub(super) fn wall_about<'a>(
+    region: &Region<'a>,
+    regions: Vector<'a, ForwardsUOffset<Region<'a>>>,
+) -> Option<PathOps> {
+    let cave = super::find_region(regions, region.parent_id()?)?;
+    if cave.shape_tag() != Some("cave") {
+        return None;
+    }
+    let outline = cave.outline()?;
+    let squares: Vec<(f64, f64)> =
+        outline.vertices()?.iter().map(|p| (p.x() as f64, p.y() as f64)).collect();
+    let wall = cave_path_from_outline(&squares, 0);
+    (!wall.is_empty()).then_some(wall)
 }
 
 #[cfg(test)]
@@ -70,7 +97,7 @@ mod tests {
         RegionArgs, Vec2 as FbVec2,
     };
     use crate::painter::test_util::{MockPainter, PainterCall};
-    use crate::painter::{FillRule, PathOps, SkiaPainter};
+    use crate::painter::SkiaPainter;
     use tiny_skia::Pixmap;
 
     /// Assemble a tiny FloorIR with one Region and one PaintOp
