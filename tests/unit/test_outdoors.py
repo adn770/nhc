@@ -166,6 +166,72 @@ def test_one_goes_down_a_fallen_barrow_by_a_rope(monkeypatch):
     assert spent and room.of("Health").current == 9
 
 
+def test_nobody_goes_down_a_mine_without_a_light(monkeypatch):
+    rolls(monkeypatch, 20)
+    assert work(Room("mine-mouth"), "mine-mouth") == (
+        [t("outdoors.mine_dark")], False)
+    room = Room("mine-mouth", items=("torch",))
+    assert work(room, "mine-mouth")[1] and not _woken(room)
+    rolls(monkeypatch, 1)
+    room = Room("mine-mouth", items=("torch",))
+    assert work(room, "mine-mouth") == ([t("outdoors.mine_wakes")], True)
+    assert _woken(room)
+
+
+def test_another_fire_answers_a_beacon():
+    hw = _world()
+    assert work(Room("beacon"), "beacon", hw) == (
+        [t("outdoors.beacon_cold")], False)
+    lit = Room("beacon", items=("torch",))
+    assert work(lit, "beacon", hw) == ([t("outdoors.beacon_alone")], True)
+    hw.cells[HexCoord(3, 0)].feature = HexFeatureType.KEEP
+    said, spent = work(lit, "beacon", hw)
+    assert spent and HexCoord(3, 0) in hw.revealed and "keep" in said[0]
+
+
+@pytest.mark.parametrize("thing, tool, word", [
+    ("stone-trunk", "pickaxe", "amber_hard"),
+    ("ice-block", "torch", "block_hard")])
+def test_what_is_shut_in_stone_or_ice_wants_a_tool(
+        monkeypatch, thing, tool, word):
+    rolls(monkeypatch, 20)
+    assert work(Room(thing), thing) == ([t(f"outdoors.{word}")], False)
+    assert work(Room(thing, items=(tool,)), thing)[1]
+
+
+@pytest.mark.parametrize("thing", ["ice-block", "shipwreck", "sky-bier"])
+def test_not_all_that_is_robbed_lies_still(monkeypatch, thing):
+    for roll, wakes in ((1, True), (20, False)):
+        rolls(monkeypatch, roll)
+        room = Room(thing, items=("torch",))
+        assert work(room, thing)[1]
+        assert bool(_woken(room)) is wakes
+
+
+def test_a_geyser_scalds_the_slow_and_warms_the_quick(monkeypatch):
+    rolls(monkeypatch, 1)
+    room = Room("geyser", hp=1)
+    assert not work(room, "geyser")[1] and room.of("Health").current == 1
+    rolls(monkeypatch, 20)
+    assert work(room, "geyser")[1] and room.of("Health").current > 1
+
+
+def test_a_pitcher_and_a_tray_may_be_tried_again(monkeypatch):
+    rolls(monkeypatch, 1)
+    assert not work(Room("pitcher-plant", hp=9), "pitcher-plant")[1]
+    assert work(Room("sluice"), "sluice") == (
+        [t("outdoors.gold_none")], False)
+    rolls(monkeypatch, 20)
+    assert work(Room("pitcher-plant"), "pitcher-plant")[1]
+    room = Room("sluice")
+    assert work(room, "sluice")[1]
+
+
+def test_a_hut_of_snow_is_a_place_to_rest():
+    room = Room("igloo", hp=1)
+    assert work(room, "igloo")[1] and room.of("Health").current > 1
+
+
 @pytest.mark.parametrize("lang", ["en", "ca", "es"])
 def test_every_word_is_translated(lang):
     init(lang)

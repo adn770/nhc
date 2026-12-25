@@ -41,7 +41,8 @@ nhc/sites/
   farm.py           # assemble_farm (sub-hex TINY + macro SMALL)
   graveyard.py      # assemble_graveyard + pick_undead_population
   keep.py           # assemble_keep (macro)
-  landmarks.py      # LANDMARKS, assemble_landmark: thirty-one more small places
+  landmarks.py      # LANDMARKS, assemble_landmark: fifty-five more small places
+  sights.py         # the scenes of twenty-four of them
   mage_residence.py # assemble_mage_residence (macro)
   mansion.py        # assemble_mansion (macro)
   orchard.py        # assemble_orchard (sub-hex)
@@ -55,12 +56,12 @@ nhc/sites/
 
 ## Landmarks
 
-Mills, barrows, springs, camps of outlaws: thirty-one kinds of small place
+Mills, barrows, springs, camps of outlaws: fifty-five kinds of small place
 share one kind of site, `landmark`. Each is a row of `LANDMARKS` in
-`landmarks.py`: the scene about its heart (or what fills its fenced
-plot), the tag of the heart, whether it stands by a road or by water,
-and who may be there, friends or foes. What one does at the heart is in
-`nhc/core/actions/_outdoors.py`.
+`landmarks.py`: the scene about its heart (there or in `sights.py`), or
+what fills its fenced plot; the tag of the heart; whether it stands by a
+road or by water; and who may be there, friends or foes. What one does at
+the heart is in `nhc/core/actions/_outdoors.py`.
 
 **Barrows** (`raise_mound`) are round mounds with a standing stone on top
 and a door in the south of the rim, in four states, each with its own

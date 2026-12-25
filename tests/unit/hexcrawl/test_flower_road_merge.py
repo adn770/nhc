@@ -182,3 +182,18 @@ def test_hub_branch_trims_from_start_not_end() -> None:
                 f"exit={seg.exit_macro_edge} still overlaps the "
                 "trunk beyond its anchor cell"
             )
+
+
+def test_roads_through_the_same_edge_always_meet() -> None:
+    """Whatever the seed, two roads do not leave (or enter) a flower
+    side by side through one edge."""
+    for ends in (((0, 3), (1, 3)), ((3, 0), (3, 1))):
+        for seed in range(80):
+            parent = _make_cell([
+                EdgeSegment(type="path", entry_edge=a, exit_edge=b)
+                for a, b in ends])
+            flower = generate_flower(
+                parent, {parent.coord: parent}, seed=seed)
+            roads = [e for e in flower.edges if e.type == "path"]
+            if len(roads) == 2:
+                assert set(roads[0].path) & set(roads[1].path), seed

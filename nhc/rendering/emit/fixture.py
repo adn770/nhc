@@ -245,14 +245,17 @@ def _ops_of(placed: list[Any], seed: int) -> list[OpEntryT]:
         # thing is placed by its middle.
         back = (thing.span - 1) / 2 * item.size
         dx, dy = item.dx - back, item.dy - back
+        # There are more than 256 props: see ``props.rs::paint``.
+        rounds, variant = divmod(thing.variant, 256)
         if not (turns or dx or dy or extent or item.turn) and (
                 item.size == 1.0):
             plain.setdefault((thing.kind, thing.variant), []).append(
-                _make_anchor(item.x, item.y, variant=thing.variant))
+                _make_anchor(item.x, item.y, variant=variant,
+                             group_id=rounds))
             continue
         anchor = _make_anchor(
-            item.x, item.y, variant=thing.variant, orientation=turns,
-            scale=extent)
+            item.x, item.y, variant=variant, orientation=turns,
+            scale=extent, group_id=rounds)
         if item.turn:
             # Any angle: 128ths of a turn, under a flag.
             anchor.orientation = 0x80 | round(

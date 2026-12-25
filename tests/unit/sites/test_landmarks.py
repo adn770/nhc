@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import random
 
 import pytest
@@ -101,7 +102,8 @@ def test_there_are_places_with_friends_and_places_with_foes():
 
 
 @pytest.mark.parametrize("feature", [
-    Minor.WATERMILL, Minor.BEAVER_DAM, Minor.FERRY, Minor.WATERFALL])
+    Minor.WATERMILL, Minor.BEAVER_DAM, Minor.FERRY, Minor.WATERFALL,
+    Minor.GOLD_WASHERS, Minor.FISHING_CAMP, Minor.WASHING_PLACE])
 def test_what_needs_a_river_stands_by_one(feature):
     for seed in range(12):
         site = _site(feature, seed, Biome.GREENLANDS)
@@ -222,3 +224,43 @@ def test_barrows_stand_on_a_bare_moor():
             for x, y, tile in level.iter_world():
                 if ((x - m.x) ** 2 + (y - m.y - m.dy) ** 2) ** 0.5 < m.size / 2:
                     assert tile.feature != "bush", seed
+
+
+def test_the_altar_of_a_drowned_chapel_stands_in_water():
+    for seed in range(12):
+        site = _site(Minor.DROWNED_CHAPEL, seed, Biome.MARSH)
+        x, y = site.heart
+        about = [site.surface.tile_at(x + i, y + j)
+                 for i in range(-4, 5) for j in range(-4, 5)]
+        wet = sum(t is not None and t.terrain is Terrain.WATER
+                  for t in about)
+        assert wet >= 15, seed
+
+
+def test_the_scarecrows_look_at_the_one_in_the_middle():
+    for seed in range(8):
+        site = _site(Minor.SCARECROW_FIELD, seed, Biome.GREENLANDS)
+        watchers = [d for d in site.surface.decor
+                    if d.thing == "scarecrow" and d.turn]
+        assert len(watchers) >= 5, seed
+        x, y = site.heart
+        for d in watchers:
+            away = math.degrees(math.atan2(y - d.y, x - d.x)) - 90
+            assert abs(away - d.turn) < 1e-6
+
+
+def test_a_ship_of_stones_has_a_stem_and_a_stern():
+    for seed in range(8):
+        site = _site(Minor.STONE_SHIP, seed, Biome.HILLS)
+        x, y = site.heart
+        tall = [d for d in site.surface.decor
+                if d.thing == "monolith" and d.y == y and d.size > 1.6]
+        assert {d.x < x for d in tall} == {True, False}, seed
+
+
+def test_camels_only_go_with_caravans_of_dry_lands():
+    for seed in range(8):
+        for biome in (Biome.SANDLANDS, Biome.GREENLANDS):
+            level = _site(Minor.CARAVAN, seed, biome).surface
+            camels = any(d.thing == "camel" for d in level.decor)
+            assert camels is (biome is Biome.SANDLANDS), seed

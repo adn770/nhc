@@ -106,7 +106,7 @@ pub(crate) fn extent(scale: u8) -> (f32, f32) {
 }
 
 /// Kinds here made of equal parts, which repeat when they are long.
-fn repeats(kind: FixtureKind, variant: u8) -> bool {
+fn repeats(kind: FixtureKind, variant: u16) -> bool {
     match kind {
         FixtureKind::Bars | FixtureKind::Bookshelf
             | FixtureKind::WeaponRack => true,
@@ -241,10 +241,12 @@ fn ring(n: usize, outer: f32, inner: f32, turn: f32) -> Vec<(f32, f32)> {
 pub(crate) fn paint(
     kind: FixtureKind, a: &Anchor, scale: f32, painter: &mut dyn Painter,
 ) {
+    // There are more props than one byte tells apart: `group_id`, which
+    // they have no other use for, counts the rounds of 256.
     let variant = if kind == FixtureKind::Prop {
-        a.variant()
+        u16::from(a.variant()) + 256 * a.group_id()
     } else {
-        a.variant() & !PLAN
+        u16::from(a.variant() & !PLAN)
     };
     let (long, deep) = extent(a.scale());
     let mut t = Tile {
@@ -266,7 +268,7 @@ pub(crate) fn paint(
     paint_one(kind, variant, &mut t);
 }
 
-fn paint_one(kind: FixtureKind, variant: u8, t: &mut Tile) {
+fn paint_one(kind: FixtureKind, variant: u16, t: &mut Tile) {
     match kind {
         FixtureKind::Prop => {
             if let Some(prop) = PROPS.get(variant as usize) {
@@ -548,8 +550,24 @@ mod tests {
     }
 
     #[test]
+    fn a_prop_past_the_first_256_is_told_apart_by_its_round() {
+        let last = PROPS.len() - 1;
+        assert!(last >= 256);
+        let drawn = |n: usize| {
+            let a = Anchor::new(
+                0, 0, (n % 256) as u8, 0, 0, 0, (n / 256) as u16, 0, 0);
+            let mut p = MockPainter::default();
+            paint(FixtureKind::Prop, &a, 1.0, &mut p);
+            p.calls
+        };
+        assert!(!drawn(last).is_empty());
+        assert_ne!(drawn(last), drawn(last - 256));
+    }
+
+    #[test]
     fn the_props_fit_the_wire_and_their_tile() {
-        assert!(PROPS.len() <= 256, "variant is a byte");
+        // A byte, and the rounds of 256 in `group_id`.
+        assert!(PROPS.len() < 1 << 16);
         for (i, p) in PROPS.iter().enumerate() {
             assert!(!p.shapes.is_empty(), "{}", p.name);
             assert!(PROPS[..i].iter().all(|q| q.name != p.name), "{}", p.name);

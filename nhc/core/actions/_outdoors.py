@@ -25,6 +25,18 @@ HIDDEN = [("gold", 1.0, "4d6"), ("potion_healing", 0.4),
 IN_BARROW = [("gold", 0.9, "4d6"), ("gem_garnet", 0.4), ("sword", 0.2),
              ("shield", 0.2), ("ring_protection", 0.08),
              ("gem_sapphire", 0.15)]
+IN_MINE = [("gold", 0.7, "3d6"), ("gem_topaz", 0.4), ("pickaxe", 0.2),
+           ("gem_emerald", 0.08), ("gem_ruby", 0.05)]
+IN_HOLD = [("gold", 0.8, "4d6"), ("rope", 0.4), ("lamp_oil", 0.4),
+           ("spyglass", 0.12), ("gem_sapphire", 0.12)]
+ON_BIER = [("gold", 0.7, "3d6"), ("gem_amethyst", 0.4),
+           ("silver_dagger", 0.2), ("ring_protection", 0.05)]
+AMBER = [("gem_topaz", 0.9), ("gem_topaz", 0.4), ("gem_opal", 0.15)]
+SWALLOWED = [("gold", 0.6, "2d6"), ("healing_herbs", 0.5),
+             ("dagger", 0.2), ("gem_garnet", 0.25)]
+IN_ICE = [("gem_opal", 0.35), ("spear", 0.4), ("gold", 0.4, "2d6"),
+          ("gem_diamond", 0.08), ("ring_elements", 0.05)]
+FAR_FIRE = 9    # hexes that a beacon is seen from
 LEFT_BEHIND = [("gold", 0.4, "1d6"), ("torch", 0.4), ("dagger", 0.25),
                ("candles", 0.3)]
 
@@ -128,15 +140,97 @@ def go_down_pit(spot: Spot) -> Outcome:
     return said + more, spent
 
 
+
+def go_down_mine(spot: Spot) -> Outcome:
+    """Old props, old ore, and somebody who has moved in."""
+    if not spot.carries("torch", "lantern"):
+        return [t("outdoors.mine_dark")], False
+    if d20() <= 5 and spot.wake("kobold"):
+        return [t("outdoors.mine_wakes")], True
+    said = []
+    if d20() + spot.stat("dexterity") < 7:
+        said = [t("outdoors.mine_falls", damage=_hurt(spot, "1d4"))]
+    return said + found(spot, spot.drop(IN_MINE)), True
+
+
+def light_beacon(spot: Spot) -> Outcome:
+    """Where somebody keeps another, one learns that there is a place."""
+    if not spot.carries("tinderbox", "torch"):
+        return [t("outdoors.beacon_cold")], False
+    place = point_out(spot.hex_world, FAR_FIRE)
+    if place is None:
+        return [t("outdoors.beacon_alone")], True
+    return [t("outdoors.beacon_answer", **place)], True
+
+
+def rest_in_hut(spot: Spot) -> Outcome:
+    return [t("outdoors.hut", hp=spot.heal(roll_dice("1d6+1")))], True
+
+
+def look_in_hold(spot: Spot) -> Outcome:
+    said = ([t("outdoors.hold_rats")]
+            if d20() <= 6 and spot.wake("giant_rat") else [])
+    return said + found(spot, spot.drop(IN_HOLD)), True
+
+
+def rob_bier(spot: Spot) -> Outcome:
+    """They were laid out with what was theirs, and know it."""
+    said = ([t("outdoors.bier_wakes")]
+            if d20() <= 8 and spot.wake("skeleton") else [])
+    return said + found(spot, spot.drop(ON_BIER)), True
+
+
+def pry_amber(spot: Spot) -> Outcome:
+    if not spot.carries(*TOOLS):
+        return [t("outdoors.amber_hard")], False
+    return found(spot, spot.drop(AMBER)), True
+
+
+def stand_by_geyser(spot: Spot) -> Outcome:
+    if d20() + spot.stat("dexterity") < 9:
+        return [t("outdoors.geyser_scalds",
+                  damage=_hurt(spot, "1d4"))], False
+    return [t("outdoors.geyser_warm", hp=spot.heal(roll_dice("1d6")))], True
+
+
+def reach_in_pitcher(spot: Spot) -> Outcome:
+    if d20() + spot.stat("dexterity") < 11:
+        return [t("outdoors.pitcher_shuts",
+                  damage=_hurt(spot, "1d4"))], False
+    return found(spot, spot.drop(SWALLOWED)), True
+
+
+def break_ice(spot: Spot) -> Outcome:
+    """Iron or fire opens it, and not always onto something dead."""
+    if not spot.carries("torch", *TOOLS):
+        return [t("outdoors.block_hard")], False
+    said = ([t("outdoors.block_wakes")]
+            if d20() <= 5 and spot.wake("frozen_dead") else [])
+    return said + found(spot, spot.drop(IN_ICE)), True
+
+
+def wash_gold(spot: Spot) -> Outcome:
+    if d20() + spot.stat("wisdom") < 11:
+        return [t("outdoors.gold_none")], False
+    return found(spot, spot.drop([("gold", 1.0, "2d6")])), True
+
+
 WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "lookout": look_out, "climb": climb, "bathe": bathe,
     "star": chip_star, "tar": reach_in_tar, "ice": look_under_ice,
     "cleft": squeeze_in, "barrow": break_seal,
     "open barrow": enter_open_barrow, "turf": cut_turf,
-    "barrow pit": go_down_pit,
+    "barrow pit": go_down_pit, "mine": go_down_mine,
+    "beacon": light_beacon, "hut": rest_in_hut, "hold": look_in_hold,
+    "bier": rob_bier, "amber": pry_amber, "geyser": stand_by_geyser,
+    "pitcher": reach_in_pitcher, "ice block": break_ice,
+    "gold": wash_gold,
 }
 WORDS = tuple(f"outdoors.{k}" for k in (
     "tower_view", "tower_known", "tree_fall", "tree_leaves", "tree_view",
     "spring", "star_hard", "tar_keeps", "ice_hand", "ice_dark",
     "cleft_slip", "barrow_sealed", "barrow_wakes", "barrow_robber",
-    "barrow_turf", "barrow_fall"))
+    "barrow_turf", "barrow_fall", "mine_dark", "mine_wakes", "mine_falls",
+    "beacon_cold", "beacon_alone", "beacon_answer", "hut", "hold_rats",
+    "bier_wakes", "amber_hard", "geyser_scalds", "geyser_warm",
+    "pitcher_shuts", "block_hard", "block_wakes", "gold_none"))
