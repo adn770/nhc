@@ -130,8 +130,9 @@ def _flood_reachable(
         if not ft or ft.terrain != Terrain.FLOOR:
             continue
         visited.add((fx, fy))
-        for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
-            stack.append((fx + dx, fy + dy))
+        for near in ((fx - 1, fy), (fx + 1, fy), (fx, fy - 1), (fx, fy + 1)):
+            if near not in visited:
+                stack.append(near)
     return visited
 
 

@@ -1088,8 +1088,11 @@ class Level(FillsDefaults):
 
     def tile_at(self, x: int, y: int) -> Tile | None:
         """Return the tile at world ``(x, y)``, or ``None`` if OOB."""
-        if self.in_bounds(x, y):
-            return self._tiles[y - self.origin_y][x - self.origin_x]
+        # (in_bounds, written out: nothing is called as often as this)
+        x -= self.origin_x
+        y -= self.origin_y
+        if 0 <= x < self.width and 0 <= y < self.height:
+            return self._tiles[y][x]
         return None
 
     def set_tile(self, x: int, y: int, tile: Tile) -> None:

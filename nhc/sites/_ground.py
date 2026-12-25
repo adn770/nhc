@@ -123,19 +123,18 @@ def _arable(surface: Level, keep_off: set[Square]) -> set[Square]:
     ground = ((SurfaceType.FIELD, SurfaceType.GARDEN) if small
               else (SurfaceType.FIELD,))
     step = 0 if small else 1
-    def open_field(x: int, y: int) -> bool:
-        tile = surface.tile_at(x, y)
-        return (tile is not None and tile.terrain is Terrain.GRASS
-                and tile.surface_type in ground
-                and tile.feature in (None, "tree", "bush", "flower")
-                and (x, y) not in keep_off)
-
+    off = set(keep_off)
+    open_field = {
+        (x, y) for x, y, tile in surface.iter_world()
+        if tile.terrain is Terrain.GRASS and tile.surface_type in ground
+        and tile.feature in (None, "tree", "bush", "flower")
+        and (x, y) not in off}
     edge = 1 if small else 3
     return {
-        (x, y) for x, y, _ in surface.iter_world()
+        (x, y) for x, y in open_field
         if edge <= x < surface.width - edge
         and edge <= y < surface.height - edge
-        and all(open_field(x + i, y + j)
+        and all((x + i, y + j) in open_field
                 for i in range(-step, step + 1)
                 for j in range(-step, step + 1))}
 
