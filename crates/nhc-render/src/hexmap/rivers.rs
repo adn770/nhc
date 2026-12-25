@@ -16,7 +16,9 @@ pub(super) const BANK: Color = Color::rgb(0x3d, 0x62, 0x78);
 /// The rim of the water, under the lines of the banks.
 pub(super) const SHALLOW: Color = Color::rgb(0x78, 0xa6, 0xba);
 /// The lines of the banks break off and go on.
-const BANKS: Hand = Hand { on: (5.0, 24.0), off: (1.5, 6.0), gaps: 0.6 };
+const BANKS: Hand = Hand { on: (9.0, 34.0), off: (1.2, 3.2), gaps: 0.3 };
+/// How far from its water the line of a bank is, in scales of the ways.
+pub(super) const EDGE: f32 = 0.6;
 /// Where a river does not reach any water, but dries up.
 const DRY: &[&str] = &["drylands", "sandlands", "deadlands"];
 
@@ -433,7 +435,9 @@ impl Map<'_> {
         Some(River { line, wide, spring: reach.spring, from_sea, end })
     }
 
-    pub(super) fn draw_rivers(&self, p: &mut dyn Painter, rivers: &[River]) {
+    pub(super) fn draw_rivers(
+        &self, p: &mut dyn Painter, rivers: &[River], banks: &[Line],
+    ) {
         let (k, size) = (self.ways_scale(), self.sheet.size);
         for (color, more) in [(SHALLOW, 1.4 * k), (WATER, 0.0)] {
             let paint = Paint::solid(color);
@@ -482,7 +486,7 @@ impl Map<'_> {
                 }
             }
         }
-        self.draw_banks(p, rivers);
+        self.draw_banks(p, banks);
         if self.sheet.kind == Kind::Flower {
             for r in rivers {
                 self.current(p, r);
@@ -518,7 +522,7 @@ impl Map<'_> {
                 let bank = (0..=last)
                     .map(|i| {
                         let d = unit(r.line[i.saturating_sub(1)], r.line[(i + 1).min(last)]);
-                        let by = side * (r.wide[i] + 1.2 * k);
+                        let by = side * (r.wide[i] + 2.0 * EDGE * k);
                         Vec2::new(r.line[i].x + d.y * by, r.line[i].y - d.x * by)
                     })
                     .collect();
@@ -531,14 +535,14 @@ impl Map<'_> {
         out
     }
 
-    fn draw_banks(&self, p: &mut dyn Painter, rivers: &[River]) {
+    fn draw_banks(&self, p: &mut dyn Painter, banks: &[Line]) {
         let k = self.ways_scale();
         let mut lines = [PathOps::new(), PathOps::new()];
-        for (n, bank) in self.bank_lines(rivers).iter().enumerate() {
+        for (n, bank) in banks.iter().enumerate() {
             let mut dice = Dice::new(self.sheet.seed, &[16, n as i32]);
             water::broken(&mut lines, bank, &BANKS, k, &mut dice);
         }
-        water::ink(p, &lines, BANK, (0.55 * k, 1.05 * k));
+        water::ink(p, &lines, BANK, (0.65 * k, 1.05 * k));
     }
 
     /// The still water a river ends in.

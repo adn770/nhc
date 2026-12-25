@@ -51,7 +51,8 @@ hexes with a letter.
   They go round what stands in a hex, but by the foot of the mark of a
   sub-hex. Rivers that share a stretch have the same course there.
 - **Mouths** (`mouths.rs`): at the sea the banks open out until they run
-  into the coast, whose line turns up them, and the water of the river
+  into the coast. Each is one line with no gap, from some way up the
+  river to some way along the shore, whose blue turns to ink; the water
   pales as it goes out. A large river of low land parts about the
   islands of a delta.
 - **Roads** beside a river keep to its left bank, and cross it only

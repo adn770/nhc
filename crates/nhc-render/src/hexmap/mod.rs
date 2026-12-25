@@ -401,8 +401,10 @@ impl<'a> Map<'a> {
         let (mut rivers, roads) = (self.rivers(), self.ways(false));
         let courses: Vec<Line> = rivers.iter().map(|r| r.line.clone()).collect();
         let mut coasts = coasts;
-        let mouths = self.mouths(&mut rivers, &mut coasts);
-        self.draw_rivers(p, &rivers);
+        let mut mouths = self.mouths(&mut rivers, &mut coasts);
+        let mut banks = self.bank_lines(&rivers);
+        self.lead(&mut banks, &mut mouths);
+        self.draw_rivers(p, &rivers, &banks);
         self.draw_mouths(p, &mouths);
         let mut lines = [PathOps::new(), PathOps::new()];
         for (n, shore) in coasts.iter().enumerate() {

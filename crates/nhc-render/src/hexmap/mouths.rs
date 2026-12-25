@@ -1,11 +1,11 @@
 //! Where the rivers meet the sea.
 //!
-//! The banks open out until they run into the coast, whose line turns
-//! up them; the water of the river pales as it goes out, and a large
+//! The banks open out until they run into the coast, each in one line
+//! from the river to the shore; the water of the river pales as it goes out, and a large
 //! river of low land parts about the islands of a delta.
 
 use super::land::{stroke, Dice};
-use super::rivers::{End, River, BANK, SHALLOW, WATER};
+use super::rivers::{End, River, BANK, EDGE, SHALLOW, WATER};
 use super::*;
 
 /// Low lands, where a large river leaves what it carries.
@@ -16,6 +16,11 @@ const LARGE: f32 = 3.1;
 /// how much of it is left there.
 const OUT: &[(f32, f32)] = &[(2.3, 0.3), (1.6, 0.35), (1.0, 0.45), (0.45, 0.65)];
 
+/// How far up the river and along the coast the line of a bank goes on
+/// from a mouth, with no gap: in sizes of a hex.
+const LEAD: f32 = 0.6;
+const SHORE: f32 = 0.35;
+
 pub struct Mouth {
     /// Its two corners on the coast, on the left and on the right of
     /// the river, and the middle between them.
@@ -23,6 +28,12 @@ pub struct Mouth {
     pub at: Vec2,
     /// From the river to each corner.
     pub banks: [Line; 2],
+    /// The banks of the river that come to them, and the coast that
+    /// goes on from the corners.
+    pub leads: [Line; 2],
+    pub shores: [Line; 2],
+    /// How far from the water of the river its banks are.
+    edge: f32,
     /// Out to the sea.
     pub out: Vec2,
     /// Half its width.
@@ -71,6 +82,26 @@ fn walk(coast: &[Vec2], n: usize, by: f32, back: bool) -> usize {
     i
 }
 
+/// Cut from a line the stretch by one of its ends, `long` at most, if it
+/// ends at `p`. What is left begins where it was cut.
+fn cut_at(line: &mut Line, p: Vec2, long: f32) -> Option<Line> {
+    const SAME: f32 = 0.05;
+    if line.len() < 2 {
+        return None;
+    }
+    if far(line[0], p) > SAME {
+        if far(line[line.len() - 1], p) > SAME {
+            return None;
+        }
+        line.reverse();
+    }
+    let whole: f32 = line.windows(2).map(|w| far(w[0], w[1])).sum();
+    let to = walk(line, 0, long.min(whole / 2.0), false);
+    let cut = line[..=to].to_vec();
+    line.drain(..to);
+    Some(cut)
+}
+
 impl Map<'_> {
     /// The mouths of the rivers, and what they leave of the coasts. The
     /// rivers end where their mouths begin.
@@ -90,7 +121,29 @@ impl Map<'_> {
                 river.wide.reverse();
             }
         }
+        let long = SHORE * self.sheet.size;
+        for m in &mut out {
+            for side in 0..2 {
+                m.shores[side] = coasts
+                    .iter_mut()
+                    .find_map(|c| cut_at(c, m.corners[side], long))
+                    .unwrap_or_default();
+            }
+        }
         out
+    }
+
+    /// Take from the banks of the rivers what leads to a mouth.
+    pub(super) fn lead(&self, banks: &mut [Line], mouths: &mut [Mouth]) {
+        let long = LEAD * self.sheet.size;
+        for m in mouths {
+            for side in 0..2 {
+                m.leads[side] = banks
+                    .iter_mut()
+                    .find_map(|b| cut_at(b, m.banks[side][0], long))
+                    .unwrap_or_default();
+            }
+        }
     }
 
     /// The mouth at the last point of a river.
@@ -158,7 +211,8 @@ impl Map<'_> {
         let swapped = left_of(start, ahead, coast[a]) < left_of(start, ahead, coast[b]);
         let corners = if swapped { [coast[b], coast[a]] } else { [coast[a], coast[b]] };
         let at = mix(corners[0], corners[1], 0.5);
-        let open = river.wide[from] / 2.0;
+        let edge = EDGE * k;
+        let open = river.wide[from] / 2.0 + edge;
         let bank = |side: usize| {
             let sign = if side == 0 { 1.0 } else { -1.0 };
             let (p, q) = (on(start, d, 0.0, sign * open), corners[side]);
@@ -173,16 +227,8 @@ impl Map<'_> {
             seaward = Vec2::new(-seaward.x, -seaward.y);
         }
 
-        // The coast turns up the banks.
-        let up = |q: Vec2| -> Line {
-            let bank = if q == corners[0] { &banks[0] } else { &banks[1] };
-            bank.iter().rev().take(bank.len() / 2 + 1).copied().collect()
-        };
-        let mut before = coast[..a].to_vec();
-        before.extend(up(coast[a]));
-        let mut after: Line = up(coast[b]);
-        after.reverse();
-        after.extend_from_slice(&coast[b + 1..]);
+        let before = coast[..=a].to_vec();
+        let mut after = coast[b..].to_vec();
         if round {
             after.extend(before);
             coasts.push(after);
@@ -194,6 +240,9 @@ impl Map<'_> {
             corners,
             at,
             banks,
+            leads: Default::default(),
+            shores: Default::default(),
+            edge,
             out: seaward,
             half,
             coast: coast[a..=b].to_vec(),
@@ -255,15 +304,29 @@ impl Map<'_> {
         }
     }
 
-    /// The lines of the mouths: their banks above where the coast turns
-    /// up them, their islands, and the last ripples of the river.
+    /// The lines of the mouths: their banks, their islands, and the last
+    /// ripples of the river.
     pub(super) fn mouth_lines(&self, p: &mut dyn Painter, mouths: &[Mouth]) {
         let (k, pen) = (self.ways_scale(), self.signs);
         let mut ripples = PathOps::new();
         for m in mouths {
             for bank in &m.banks {
-                let upper = &bank[..bank.len() / 2 + 1];
-                p.stroke_path(&traced(upper), &Paint::solid(BANK), &stroke(0.8 * k));
+                // The line of the river turns into that of the coast.
+                let (thin, thick) = (0.85 * k, 1.5 * pen);
+                let steps = bank.len() - 1;
+                for (i, pair) in bank.windows(2).enumerate() {
+                    let t = (i as f32 + 0.5) / steps as f32;
+                    let t = t * t * (3.0 - 2.0 * t);
+                    let paint = Paint::solid(blend(BANK, INK, t));
+                    p.stroke_path(&traced(pair), &paint, &stroke(thin + (thick - thin) * t));
+                }
+            }
+            for (lines, color, wide) in
+                [(&m.leads, BANK, 0.85 * k), (&m.shores, INK, 1.5 * pen)]
+            {
+                for line in lines.iter().filter(|l| l.len() > 1) {
+                    p.stroke_path(&traced(line), &Paint::solid(color), &stroke(wide));
+                }
             }
             let mut dice = Dice::new(self.sheet.seed, &[18, m.seed[0], m.seed[1]]);
             for far_out in [0.75, 1.25, 1.8] {
@@ -288,6 +351,11 @@ impl Map<'_> {
     }
 }
 
+fn blend(a: Color, b: Color, t: f32) -> Color {
+    let c = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * t).round() as u8;
+    Color::rgb(c(a.r, b.r), c(a.g, b.g), c(a.b, b.b))
+}
+
 /// A closed curve through some points.
 fn rounded(mut ring: Line) -> Line {
     let step = far(ring[0], ring[1]) * 0.2;
@@ -303,13 +371,19 @@ impl Mouth {
     /// The shape of its water: down one bank, along the coast and up
     /// the other.
     pub fn water(&self) -> Line {
-        let mut ring = self.banks[0].clone();
+        // It comes as wide as that of the river, and fills the mouth.
+        let [mut ring, mut other] = self.banks.clone();
+        let many = ring.len() as f32;
+        for (i, (a, b)) in ring.iter_mut().zip(&mut other).enumerate() {
+            let t = self.edge * (1.0 - i as f32 / many) / far(*a, *b).max(1e-3);
+            (*a, *b) = (mix(*a, *b, t), mix(*b, *a, t));
+        }
         let mut coast = self.coast.clone();
         if coast[0] != self.corners[0] {
             coast.reverse();
         }
         ring.extend(coast);
-        ring.extend(self.banks[1].iter().rev());
+        ring.extend(other.iter().rev());
         ring
     }
 

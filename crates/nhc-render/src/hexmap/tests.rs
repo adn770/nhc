@@ -563,16 +563,48 @@ fn a_mouth_opens_from_the_river_to_the_coast() {
         let (above, below) =
             (far(m.banks[0][0], m.banks[1][0]), far(m.corners[0], m.corners[1]));
         assert!(below > above * 1.3, "seed {seed}: {above} {below}");
-        // The coast stops at the corners, and goes on up the banks.
         for (bank, corner) in m.banks.iter().zip(&m.corners) {
             assert!(far(*bank.last().unwrap(), *corner) < 1e-3);
-            let up = bank[bank.len() * 2 / 3];
-            assert!(coasts.iter().flatten().any(|p| far(*p, up) < 1e-3));
         }
         // Between them no line crosses the water.
         let kept: Vec<Vec2> = coasts.iter().flatten().copied().collect();
         let inner = &m.coast[1..m.coast.len() - 1];
         assert!(!inner.is_empty() && inner.iter().all(|p| !kept.contains(p)));
+    }
+}
+
+#[test]
+fn a_bank_is_one_line_from_the_river_to_the_shore() {
+    // A long coast, with room for the line to go on.
+    let mut hexes = String::from("way river 0 0 0 3 4>4\n");
+    for (q, r) in (-2..=2).flat_map(|q| (-2..=2).map(move |r| (q, r))) {
+        let land = if q + 2 * r > 0 { "water" } else { "hills" };
+        hexes += &format!("hex {q} {r} {land}\n");
+    }
+    for seed in 0..40 {
+        let mut s = sheet(&hexes);
+        s.seed = seed;
+        let map = Map::new(&s);
+        let (mut rivers, mut coasts) = (map.rivers(), map.coasts());
+        let mut found = map.mouths(&mut rivers, &mut coasts);
+        let mut banks = map.bank_lines(&rivers);
+        map.lead(&mut banks, &mut found);
+        let long = |l: &Line| l.windows(2).map(|p| far(p[0], p[1])).sum::<f32>();
+        let goes_on = |lines: &[Line], from: Vec2| {
+            lines.iter().any(|l| {
+                far(l[0], from).min(far(l[l.len() - 1], from)) < 0.05
+            })
+        };
+        for (n, bank) in found[0].banks.iter().enumerate() {
+            let (lead, shore) = (&found[0].leads[n], &found[0].shores[n]);
+            assert!(long(lead) > 0.3 * s.size, "seed {seed} {n}: {}", long(lead));
+            assert!(long(shore) > 0.15 * s.size, "seed {seed} {n}: {}", long(shore));
+            assert!(far(lead[0], bank[0]) < 0.05, "seed {seed}");
+            assert!(far(shore[0], bank[bank.len() - 1]) < 0.05, "seed {seed}");
+            // And the broken lines take over where they end.
+            assert!(goes_on(&banks, lead[lead.len() - 1]), "seed {seed}");
+            assert!(goes_on(&coasts, shore[shore.len() - 1]), "seed {seed}");
+        }
     }
 }
 
