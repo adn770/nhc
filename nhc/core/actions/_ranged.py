@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from nhc.core.actions._base import Action
 from nhc.core.actions._death import strike_dead
 from nhc.core.actions._henchman import MAX_HENCHMEN, _count_hired
+from nhc.core.actions._slopes import from_above
 from nhc.core.actions._helpers import (
     _entity_name, _msg, armor_bonus, tempered,
 )
@@ -96,8 +97,9 @@ def launcher(world: "World", item: int) -> str:
 
 
 def _strikes(world: "World", actor: int, target: int, item: int | None,
-             die: str) -> int:
-    """The harm that a missile does, none if it goes wide."""
+             die: str, above: int = 0) -> int:
+    """The harm that a missile does, none if it goes wide. ``above`` is
+    what the ground adds."""
     mine = world.get_component(actor, "Stats")
     theirs = world.get_component(target, "Stats")
     status = world.get_component(actor, "StatusEffect")
@@ -105,7 +107,7 @@ def _strikes(world: "World", actor: int, target: int, item: int | None,
               if item is not None else None)
     magic = weapon.magic_bonus if weapon else 0
     roll = d20()
-    total = (roll + magic + (mine.dexterity if mine else 0)
+    total = (roll + magic + above + (mine.dexterity if mine else 0)
              - (BLIND_PENALTY if status and status.blinded > 0 else 0))
     armour = (10 + (theirs.dexterity if theirs else 0)
               + armor_bonus(world, target))
@@ -161,7 +163,8 @@ def _fly(world: "World", level: "Level", actor: int, item: int,
             "missile.holy", world, target=target, damage=harm)))
     else:
         die = weapon.damage if weapon else BLUNT.get(kind, IMPROVISED)
-        _land(world, actor, target, item, die, events, kind == "torch")
+        _land(world, actor, target, item, die, events, kind == "torch",
+              from_above(world, level, actor, target))
         if not world.has_component(target, "Health"):
             return events
     _bury(world, target, actor, events)
@@ -169,19 +172,20 @@ def _fly(world: "World", level: "Level", actor: int, item: int,
 
 
 def _land(world: "World", actor: int, target: int, item: int | None,
-          die: str, events: list[Event], burns: bool = False) -> None:
+          die: str, events: list[Event], burns: bool = False,
+          above: int = 0) -> None:
     """What comes of a missile once it is in the air."""
     if world.has_component(target, "Beast"):
         from nhc.core.actions._beasts import fell
         events += fell(world, target, _strikes(
-            world, actor, target, item, die) > 0)
+            world, actor, target, item, die, above) > 0)
         return
     ward = world.get_component(target, "StatusEffect")
     if ward is not None and ward.prot_missiles > 0:
         events.append(MessageEvent(text=_msg(
             "hindered.missiles", world, actor=target)))
         return
-    harm = _strikes(world, actor, target, item, die)
+    harm = _strikes(world, actor, target, item, die, above)
     if harm and burns:
         harm = tempered(world, target, harm, "fire")
     if harm:
@@ -211,7 +215,8 @@ class ShootAction(Action):
         events: list[Event] = [MessageEvent(text=_msg(
             f"missile.shoots_{shoots.what}", world, actor=self.actor,
             target=self.target))]
-        _land(world, self.actor, self.target, None, shoots.damage, events)
+        _land(world, self.actor, self.target, None, shoots.damage, events,
+              above=from_above(world, level, self.actor, self.target))
         _bury(world, self.target, self.actor, events)
         return events
 

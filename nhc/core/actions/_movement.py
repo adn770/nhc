@@ -219,6 +219,14 @@ class MoveAction(Action):
                         return await chest_action.execute(world, level)
                 return []
 
+        # Up or down the face of a crag, one may lose one's hold
+        from nhc.core.actions._slopes import climb
+        got_there, said = climb(
+            world, level, self.actor, (pos.x, pos.y), (nx, ny))
+        events += said
+        if not got_there:
+            return events
+
         # Move
         pos.x = nx
         pos.y = ny

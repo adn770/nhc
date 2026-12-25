@@ -3742,7 +3742,14 @@ device:
   table_cuts: "Els braços es desperten, i tallen on no hi havia res per tallar. (-{damage} PV)"
   table_sews: "Els braços es desperten i et cusen, sense cap mirament i amb punts menuts. (+{hp} PV)"
 
+slopes:
+  up: "T'enfiles a dalt del cingle."
+  slip: "Et rellisquen els peus i tornes a ser a baix."
+  down: "Baixes la roca amb compte."
+  fall: "Una pedra cedeix i baixes rodolant. (-{damage} PV)"
+
 shove:
+  crag: "{target} cau cingle avall. (-{damage} PV)"
   chasm: "{target} perd peu i cau daltabaix."
   lava: "{target} ensopega i fica els peus a la roca fosa. (-{damage} PV)"
 

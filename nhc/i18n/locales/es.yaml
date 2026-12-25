@@ -3461,7 +3461,14 @@ device:
   table_cuts: "Los brazos se despiertan, y cortan donde no había nada que cortar. (-{damage} PV)"
   table_sews: "Los brazos se despiertan y te cosen, sin miramientos y con puntos menudos. (+{hp} PV)"
 
+slopes:
+  up: "Trepas a lo alto del peñasco."
+  slip: "Te resbalan los pies y vuelves a estar abajo."
+  down: "Bajas la roca con cuidado."
+  fall: "Una piedra cede y bajas rodando. (-{damage} PV)"
+
 shove:
+  crag: "{target} cae peñasco abajo. (-{damage} PV)"
   chasm: "{target} pierde pie y cae al vacío."
   lava: "{target} tropieza y mete los pies en la roca fundida. (-{damage} PV)"
 

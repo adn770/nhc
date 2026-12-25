@@ -193,6 +193,10 @@ class MeleeAttackAction(Action):
         if unseeing and unseeing.blinded > 0:
             ring_attack -= BLIND_PENALTY
 
+        # And who stands higher strikes better
+        from nhc.core.actions._slopes import from_above
+        ring_attack += from_above(world, level, self.actor, self.target)
+
         hit, damage = resolve_melee_attack(
             a_stats, t_stats, weapon_damage,
             attack_bonus=weapon_magic + ring_attack,

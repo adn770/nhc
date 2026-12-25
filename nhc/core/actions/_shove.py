@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from nhc.core.actions._death import strike_dead
 from nhc.core.actions._helpers import _msg, tempered
+from nhc.core.actions._slopes import cliffs, push_off
 from nhc.core.events import Event, MessageEvent
 from nhc.dungeon.edges import edge_blocks_movement
 from nhc.dungeon.model import Terrain
@@ -46,8 +47,11 @@ def over_the_edge(world: "World", level: "Level", actor: int, target: int,
     a, b = (world.get_component(e, "Position") for e in (actor, target))
     beyond = (2 * b.x - a.x, 2 * b.y - a.y)
     tile = level.tile_at(*beyond)
+    off_a_crag = tile is not None and cliffs(level, b.x, b.y) > cliffs(
+        level, *beyond)
     if (tile is None or tile.feature
-            or tile.terrain not in (Terrain.CHASM, Terrain.LAVA)
+            or not off_a_crag
+            and tile.terrain not in (Terrain.CHASM, Terrain.LAVA)
             or level.interior_edges and 0 in (b.x - a.x, b.y - a.y)
             and edge_blocks_movement(level, (b.x, b.y), beyond)
             or _keeps_off_the_ground(world, target)):
@@ -61,8 +65,11 @@ def over_the_edge(world: "World", level: "Level", actor: int, target: int,
         strike_dead(world, target, actor, events, "shove.chasm", trace=False)
         return
     health = world.get_component(target, "Health")
-    events.append(MessageEvent(text=_msg(
-        "shove.lava", world, target=target, damage=apply_damage(
-            health, tempered(world, target, roll_dice(MOLTEN), "fire")))))
+    if tile.terrain is Terrain.LAVA:
+        events.append(MessageEvent(text=_msg(
+            "shove.lava", world, target=target, damage=apply_damage(
+                health, tempered(world, target, roll_dice(MOLTEN), "fire")))))
+    elif not push_off(world, level, target, beyond, events):
+        return
     if is_dead(health):
         strike_dead(world, target, actor, events)
