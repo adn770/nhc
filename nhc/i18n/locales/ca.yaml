@@ -3470,6 +3470,19 @@ special_room:
     name: "El rellotge de sorra"
     text: "Dues sales que es troben en una cintura estreta, i sorra a terra."
 
+wonder:
+  cocoon_bites: "Del farcell en surt alguna cosa amb massa potes!"
+  cocoon_empty: "El farcell es desfà. Només hi ha pols i fils."
+  sand_fast: "La sorra corre, i tot el que no ets tu va més a poc a poc."
+  sand_round: "La sorra corre cap amunt, i el cap se te'n va al darrere."
+  console_map: "La consola brunzeix, i s'hi il·lumina un mapa del lloc."
+  console_spark: "La consola et llança una espurna. (-{damage} PV)"
+  pod_wakes: "La tapa s'obre. El que hi jeia s'incorpora!"
+  pod_heals: "La tapa s'obre, i una boira tèbia et tanca les ferides. (+{hp} PV)"
+  pod_dust: "La tapa s'obre. Qui hi dormia fa temps que no hi és."
+  toll: "Fas sonar allò que tens davant ({thing}). El so dura molta estona."
+  toll_dead: "{target} es queda de pedra en sentir-ho."
+
 brink:
   title: "Aquí s'acaba el terra. Molt avall, alguna cosa lluu."
   step_back: "Fer un pas enrere"

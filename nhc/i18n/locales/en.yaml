@@ -3106,6 +3106,19 @@ special_room:
     name: "The hourglass"
     text: "Two halls that meet at a narrow waist, and sand on the floor."
 
+wonder:
+  cocoon_bites: "Something with too many legs comes out of the bundle!"
+  cocoon_empty: "The bundle falls apart. Only dust and threads."
+  sand_fast: "The sand runs, and everything but you slows down."
+  sand_round: "The sand runs upwards, and your head goes with it."
+  console_map: "The console hums, and a map of the place glows on it."
+  console_spark: "The console spits a spark at you. (-{damage} HP)"
+  pod_wakes: "The lid slides back. What lay inside sits up!"
+  pod_heals: "The lid slides back, and warm mist closes your wounds. (+{hp} HP)"
+  pod_dust: "The lid slides back. Whoever slept here is long gone."
+  toll: "You strike the {thing}. The sound goes on for a long while."
+  toll_dead: "{target} freezes at the sound."
+
 brink:
   title: "The floor ends here. Far below, something glimmers."
   step_back: "Step back"

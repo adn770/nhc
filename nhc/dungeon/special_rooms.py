@@ -133,7 +133,7 @@ def chapel_of_apses(rng: random.Random, depth: int) -> SpecialRoom:
                    "circle 5 at 2.5:11.5 mirrored 6.5"),
         floor=rng.choice(("opus-romano", "hopscotch", "flagstone")),
         things=("altar on 6.5:2.5 size 1.6",
-                "rug on 6.5:8.5 long 1 deep 6",
+                "rug on 6.5:8.5 long 1 deep 6", "bell on 9.5:4.5",
                 "statue on 1.5:6.5 size 1.2", "statue on 11.5:6.5 size 1.2",
                 "baptismal-font on 1.5:11.5 size 1.2",
                 "sarcophagus on 11.5:11.5",
@@ -162,7 +162,7 @@ def petal_crypt(rng: random.Random, depth: int) -> SpecialRoom:
         (15, 15), (f"flower {n} 15 at 7.5:7.5",),
         floor=rng.choice(("mosaic", "opus-reticulatum")),
         things=("obelisk on 7.5:7.5 size 1.6",
-                f"sarcophagus x{n} in ring {ring} facing in",
+                f"sarcophagus x{n} in ring {ring} facing in", "gong",
                 f"brazier x{n} in ring 4.6 from {180 / n:g}"),
         loot=("gold", "gold", "prize"), guards=2)
 

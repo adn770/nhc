@@ -3189,6 +3189,19 @@ special_room:
     name: "El reloj de arena"
     text: "Dos salas que se encuentran en una cintura estrecha, y arena en el suelo."
 
+wonder:
+  cocoon_bites: "¡Del bulto sale algo con demasiadas patas!"
+  cocoon_empty: "El bulto se deshace. Solo hay polvo e hilos."
+  sand_fast: "La arena corre, y todo lo que no eres tú va más despacio."
+  sand_round: "La arena corre hacia arriba, y la cabeza se te va detrás."
+  console_map: "La consola zumba, y en ella se ilumina un mapa del lugar."
+  console_spark: "La consola te lanza una chispa. (-{damage} PV)"
+  pod_wakes: "La tapa se abre. ¡Lo que yacía dentro se incorpora!"
+  pod_heals: "La tapa se abre, y una niebla tibia te cierra las heridas. (+{hp} PV)"
+  pod_dust: "La tapa se abre. Quien dormía aquí hace tiempo que no está."
+  toll: "Haces sonar lo que tienes delante ({thing}). El sonido dura mucho rato."
+  toll_dead: "{target} se queda de piedra al oírlo."
+
 brink:
   title: "Aquí se acaba el suelo. Muy abajo, algo brilla."
   step_back: "Dar un paso atrás"

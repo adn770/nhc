@@ -194,6 +194,16 @@ def _special_rooms(variety: float) -> float:
     return SPECIAL_ROOM_SHARE if variety > 0 else 0.0
 
 
+def _kept_squares(level: Level) -> set[tuple[int, int]]:
+    """Squares that no stairs are for: those under furniture, in the way
+    to somewhere, or of a special room."""
+    kept = {s for room in level.rooms if "special" in room.tags
+            for s in room.floor_tiles()}
+    return kept | {(x, y) for x, y, tile in level.iter_world()
+                   if getattr(tile, "blocked", False)
+                   or tile.surface_type is SurfaceType.CORRIDOR}
+
+
 def _resolve_click(
     world: World, level: "Level", player_id: int,
     target_x: int, target_y: int,
@@ -2860,12 +2870,13 @@ class Game:
 
         # Place N stairs_up, one per cluster member, spread across
         # the map. Collect floor tiles and partition into N sectors.
+        kept = _kept_squares(self.level)
         floors: list[tuple[int, int]] = []
         for y in range(self.level.height):
             for x in range(self.level.width):
                 tile = self.level.tile_at(x, y)
                 if (tile and tile.terrain is Terrain.FLOOR
-                        and not tile.feature):
+                        and not tile.feature and (x, y) not in kept):
                     floors.append((x, y))
         if not floors:
             return
@@ -2954,12 +2965,13 @@ class Game:
                 if tile and tile.feature == "stairs_up":
                     up_x, up_y = x, y
         # Collect floor candidates far from stairs_up.
+        kept = _kept_squares(self.level)
         candidates: list[tuple[int, int, int]] = []
         for y in range(self.level.height):
             for x in range(self.level.width):
                 tile = self.level.tile_at(x, y)
                 if (tile and tile.terrain is Terrain.FLOOR
-                        and not tile.feature):
+                        and not tile.feature and (x, y) not in kept):
                     dist = abs(x - up_x) + abs(y - up_y)
                     candidates.append((dist, x, y))
         if not candidates:

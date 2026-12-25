@@ -15,6 +15,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from nhc.core.actions import _fittings as fittings
+from nhc.core.actions import _wonders as wonders
 from nhc.core.actions import _household as household
 from nhc.core.actions._furniture import FINDS, rummage
 from nhc.core.actions._spot import (
@@ -174,6 +175,7 @@ WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "cold-fire": light_fire, "den": look_in_den, "portal": use_portal,
     **household.WORKS,
     **fittings.WORKS,
+    **wonders.WORKS,
     "fire": cook_or_warm_up,
 }
 
