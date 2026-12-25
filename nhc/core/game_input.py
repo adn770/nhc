@@ -112,6 +112,26 @@ def find_quaff_action(game: Game) -> Action | None:
         actor=game.player_id, item=item_id, hex_world=game.hex_world)
 
 
+def _aim(game: Game, item: int) -> int | None:
+    """Ask who to throw something at: a creature in sight, or an animal
+    that is hunted or would eat it."""
+    from nhc.core.actions._beasts import in_sight
+
+    world, level = game.world, game.level
+    title = t("ui.throw_target")
+    beasts = in_sight(world, level, item)
+    if not beasts:
+        return game.renderer.show_target_menu(
+            world, level, game.player_id, title=title)
+    creatures = []
+    for eid, _, at in world.query("AI", "Position"):
+        tile = level.tile_at(at.x, at.y)
+        if tile is not None and tile.visible:
+            desc = world.get_component(eid, "Description")
+            creatures.append((eid, desc.name if desc else "???"))
+    return game.renderer.show_selection_menu(title, creatures + beasts)
+
+
 def find_throw_action(game: Game) -> Action | None:
     """Pick a potion, then a visible target to throw it at."""
     # Step 1: pick a throwable item
@@ -124,10 +144,7 @@ def find_throw_action(game: Game) -> Action | None:
         return None
 
     # Step 2: pick a visible target
-    target_id = game.renderer.show_target_menu(
-        game.world, game.level, game.player_id,
-        title=t("ui.throw_target"),
-    )
+    target_id = _aim(game, item_id)
     if target_id is None:
         return None
 
@@ -461,10 +478,7 @@ def resolve_item_action(game: Game, data: dict) -> Action | None:
         return DropAction(actor=game.player_id, item=item_id)
 
     if action == "throw":
-        target_id = game.renderer.show_target_menu(
-            game.world, game.level, game.player_id,
-            title=t("ui.throw_target"),
-        )
+        target_id = _aim(game, item_id)
         if target_id is None:
             return None
         return ThrowAction(

@@ -179,6 +179,7 @@ class Beast:
     fed: bool = False       # by the hero, and goes along
     told: bool = False      # has barked, honked or had its hen
     spent: bool = False     # has been stroked
+    fright: int = 0         # turns it will still run from the hero
 
 
 @dataclass

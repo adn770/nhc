@@ -1847,6 +1847,9 @@ gear:
   nothing_far: "No hi ha res prou lluny perquè valgui la pena."
 
 fauna:
+  felled: "Encertes: {target} cau a terra. Trossos de carn: {many}."
+  missed: "{target} ho sent passar fregant i arrenca a córrer!"
+  tossed: "Ho llances a prop perquè ho vegi {target}: {item}."
   crows: "{entity} tira el cap enrere i canta al nou dia."
   drinks: "{entity} abaixa el cap i beu."
   hides: "{entity} s'esmuny per una escletxa i desapareix."
@@ -2502,6 +2505,11 @@ items:
     gender: "f"
     short: "una bresca que regalima"
     long: "Mel boscana, encara dins la cera. Bé val alguna picada."
+  game_meat:
+    name: "Carn de caça"
+    gender: "f"
+    short: "un tall de carn de caça"
+    long: "Encara és crua. Al foc faria un bon àpat."
   fish:
     name: "Peix"
     gender: "m"

@@ -1704,6 +1704,9 @@ gear:
   nothing_far: "There is nothing far enough to be worth it."
 
 fauna:
+  felled: "{target} falls. You take what meat there is: {many}."
+  missed: "{target} hears it go by, and is off!"
+  tossed: "You throw it down near {target}: {item}."
   crows: "{entity} throws its head back and crows at the new day."
   drinks: "{entity} lowers its head and drinks."
   hides: "{entity} slips into a crack and is gone."
@@ -2281,6 +2284,10 @@ items:
     name: "Honeycomb"
     short: "a dripping honeycomb"
     long: "Wild honey, still in the wax. Worth a sting or two."
+  game_meat:
+    name: "Game Meat"
+    short: "a cut of game"
+    long: "Still raw. It would make a good meal over a fire."
   fish:
     name: "Fish"
     short: "a fresh fish"

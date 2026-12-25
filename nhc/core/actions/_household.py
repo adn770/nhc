@@ -17,7 +17,7 @@ from nhc.rules.advancement import check_level_up
 from nhc.utils.rng import d20, get_rng, roll_dice
 
 # What is better cooked, and what each thing brews.
-RAW = ("fish", "mushroom", "dried_meat")
+RAW = ("fish", "game_meat", "mushroom", "dried_meat")
 BREWS = {
     "healing_herbs": "potion_healing",
     "wolfsbane": "potion_purification",

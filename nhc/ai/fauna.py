@@ -239,6 +239,9 @@ class _Turn:
         """Where the nearest thing to run from is."""
         fears = [at for _, _, at in self.scene.foes if self.away(at) <= DREAD]
         habit, hero = self.habit, self.scene.hero
+        if self.beast.fright > 0:
+            self.beast.fright -= 1
+            fears.append(hero)
         if habit.wary and not self.beast.fed and self.away(hero) <= habit.wary:
             # One can go gently among the fowl.
             if habit.way not in ("fowl", "pond") or self.rng.random() < 0.6:

@@ -361,11 +361,16 @@ class Country:
                 if (x, y) not in busy and self.inside((x, y))
                 and tile.walkable and not tile.feature
                 and max(abs(x - ex), abs(y - ey)) >= WARY}
+        # Under the crown of a tree nobody would see them.
+        shade = {(x + i, y + j) for x, y, tile in self.surface.iter_world()
+                 if tile.feature == "tree"
+                 for i in (-1, 0, 1) for j in (-1, 0, 1)}
         for first, rest, chance, most in _ROAMING.get(self.biome, ()):
             wet = first in ("heron", "duck", "swan")
             homes = sorted(free & shore if wet else {
                 s for s in free
-                if self.surface.tile_at(*s).terrain is not Terrain.WATER})
+                if self.surface.tile_at(*s).terrain is not Terrain.WATER
+                and (first == "squirrel" or s not in shade)})
             if rng.random() > chance or not homes:
                 continue
             x, y = rng.choice(homes)

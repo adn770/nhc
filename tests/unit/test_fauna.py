@@ -480,3 +480,101 @@ def test_pigeons_gather_on_the_square_of_a_town():
     import random
     site = assemble_site("town", "t1", random.Random(4), size_class="town")
     assert sum(d.thing == "pigeon" for d in site.surface.decor) >= 3
+
+
+# ── hunting, and throwing them food ──────────────────────────
+
+def _armed(world, hero, *items):
+    from nhc.entities.components import Equipment, Inventory
+    slots = [world.create_entity(EntityRegistry.get_item(i)) for i in items]
+    world.add_component(hero, "Inventory", Inventory(slots=list(slots)))
+    world.add_component(hero, "Equipment", Equipment(weapon=slots[0]))
+    return slots
+
+
+def _throw(world, level, hero, item, target):
+    from nhc.core.actions import ThrowAction
+    action = ThrowAction(hero, item, target)
+    assert asyncio.run(action.validate(world, level))
+    return asyncio.run(action.execute(world, level))
+
+
+def _lying(world, item):
+    return [e for e, r, _ in world.query("RegistryId", "Position")
+            if r.item_id == item]
+
+
+@pytest.mark.parametrize("roll", (20, 2))
+def test_a_stag_is_hunted_with_a_bow(monkeypatch, roll):
+    from nhc.core.actions import _ranged
+    monkeypatch.setattr(_ranged, "d20", lambda: roll)
+    world, level = World(), _field()
+    hero = _hero(world, 4, 10)
+    bow, _ = _armed(world, hero, "bow", "arrows")
+    stag, doe = _beast(world, "stag", 14, 10), _beast(world, "doe", 16, 10)
+    _throw(world, level, hero, bow, stag)
+    assert world.has_component(stag, "Beast") is (roll == 2)
+    assert len(_lying(world, "game_meat")) == (3 if roll == 20 else 0)
+    assert world.get_component(doe, "Beast").fright
+    before = _at(world, doe)
+    fauna.stir(world, level, hero)
+    assert _at(world, doe)[0] > before[0]
+
+
+def test_only_what_is_hunted_can_be_shot_at():
+    from nhc.core.actions._beasts import in_sight
+    world, level = World(), _field()
+    hero = _hero(world, 4, 10)
+    bow, bread, potion = _armed(world, hero, "bow", "bread", "potion_frost")
+    boar, sheep = _beast(world, "boar", 9, 10), _beast(world, "sheep", 9, 12)
+    assert [e for e, _ in in_sight(world, level, bow)] == [boar]
+    assert {e for e, _ in in_sight(world, level, bread)} == {boar, sheep}
+    assert in_sight(world, level, potion) == []
+    level.tile_at(9, 10).visible = False
+    assert in_sight(world, level, bow) == []
+
+
+def test_food_thrown_to_a_dog_is_eaten():
+    world, level = World(), _field()
+    hero = _hero(world, 8, 10)
+    meat, = _armed(world, hero, "dried_meat")
+    dog = _beast(world, "dog", 12, 10)
+    _throw(world, level, hero, meat, dog)
+    fauna.stir(world, level, hero)
+    assert not _lying(world, "dried_meat")
+    assert world.get_component(dog, "Beast").fed
+
+
+def test_one_is_asked_which_animal_to_throw_at():
+    from types import SimpleNamespace
+
+    from nhc.core.game_input import _aim
+    world, level = World(), _field()
+    hero = _hero(world, 4, 10)
+    bow, = _armed(world, hero, "bow")
+    stag = _beast(world, "stag", 9, 10)
+    foe = _monster(world, 9, 14)
+    asked = []
+    renderer = SimpleNamespace(
+        show_selection_menu=lambda title, items: asked.append(items),
+        show_target_menu=lambda *a, **k: asked.append("creatures"))
+    game = SimpleNamespace(world=world, level=level, player_id=hero,
+                           renderer=renderer)
+    _aim(game, bow)
+    world.destroy_entity(stag)
+    _aim(game, bow)
+    assert [i for i, _ in asked[0]] == [foe, stag]
+    assert asked[1] == "creatures"
+
+
+def test_beasts_are_not_laid_out_under_the_trees():
+    import random
+    for seed in range(10):
+        surface = assemble_wild(f"u{seed}", random.Random(seed),
+                                biome=Biome.FOREST).surface
+        for d in surface.decor:
+            if d.thing in ("stag", "doe", "boar", "fox"):
+                assert not any(
+                    (t := surface.tile_at(d.x + i, d.y + j)) is not None
+                    and t.feature == "tree"
+                    for i in (-1, 0, 1) for j in (-1, 0, 1))

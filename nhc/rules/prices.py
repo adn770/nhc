@@ -243,6 +243,7 @@ ITEM_PRICES: dict[str, int] = {
     "berries":             1,
     "honeycomb":           3,
     "fish":                2,
+    "game_meat":           3,
     "healing_herbs":       8,
     "healing_bandage":     25,
     # --- Gold (not sold in shops, but needed for completeness) ---

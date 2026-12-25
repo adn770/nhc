@@ -241,6 +241,10 @@ Bumping into one does
 what its thing is good for (a stroke, milk); after that the hero and it
 change places, so that none ever closes a way.
 
+Stags, does, boars and rabbits (`Habit.meat`) can be shot or thrown at:
+a hit leaves game to cook, and either way the wild ones about run. Food
+can be thrown to any that would eat it.
+
 The client draws them with `render_prop_to_canvas` of the wasm module,
 and keeps each drawing by thing, size and turn. Until it is loaded, and
 in the terminal, they are letters.

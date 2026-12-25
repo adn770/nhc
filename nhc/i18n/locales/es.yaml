@@ -1778,6 +1778,9 @@ gear:
   nothing_far: "No hay nada lo bastante lejos como para que valga la pena."
 
 fauna:
+  felled: "Aciertas: {target} cae al suelo. Trozos de carne: {many}."
+  missed: "¡{target} lo oye pasar rozando y echa a correr!"
+  tossed: "Lo lanzas cerca para que lo vea {target}: {item}."
   crows: "{entity} echa la cabeza atrás y canta al nuevo día."
   drinks: "{entity} baja la cabeza y bebe."
   hides: "{entity} se escurre por una grieta y desaparece."
@@ -2358,6 +2361,11 @@ items:
     gender: "m"
     short: "un panal que gotea"
     long: "Miel silvestre, aún en la cera. Bien vale algún picotazo."
+  game_meat:
+    name: "Carne de caza"
+    gender: "f"
+    short: "un trozo de carne de caza"
+    long: "Aún está cruda. Al fuego sería una buena comida."
   fish:
     name: "Pescado"
     gender: "m"

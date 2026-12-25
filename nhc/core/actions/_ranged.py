@@ -162,6 +162,8 @@ def _fly(world: "World", level: "Level", actor: int, item: int,
     else:
         die = weapon.damage if weapon else BLUNT.get(kind, IMPROVISED)
         _land(world, actor, target, item, die, events, kind == "torch")
+        if not world.has_component(target, "Health"):
+            return events
     _bury(world, target, actor, events)
     return events
 
@@ -169,6 +171,11 @@ def _fly(world: "World", level: "Level", actor: int, item: int,
 def _land(world: "World", actor: int, target: int, item: int | None,
           die: str, events: list[Event], burns: bool = False) -> None:
     """What comes of a missile once it is in the air."""
+    if world.has_component(target, "Beast"):
+        from nhc.core.actions._beasts import fell
+        events += fell(world, target, _strikes(
+            world, actor, target, item, die) > 0)
+        return
     ward = world.get_component(target, "StatusEffect")
     if ward is not None and ward.prot_missiles > 0:
         events.append(MessageEvent(text=_msg(
@@ -227,6 +234,9 @@ class ThrowAction(Action):
         if not (world.has_component(self.item, "Consumable")
                 or world.has_component(self.item, "Throwable")):
             return False
+        if world.has_component(self.target, "Beast"):
+            from nhc.core.actions._beasts import in_sight
+            return self.target in dict(in_sight(world, level, self.item))
         if not world.has_component(self.target, "Health"):
             return False
         # Target must exist and be visible
@@ -239,6 +249,9 @@ class ThrowAction(Action):
     async def execute(self, world: "World", level: "Level") -> list[Event]:
         if not world.has_component(self.item, "Consumable"):
             return _fly(world, level, self.actor, self.item, self.target)
+        if world.has_component(self.target, "Beast"):
+            from nhc.core.actions._beasts import toss
+            return toss(world, self.actor, self.item, self.target)
         events: list[Event] = []
         inv = world.get_component(self.actor, "Inventory")
         consumable = world.get_component(self.item, "Consumable")

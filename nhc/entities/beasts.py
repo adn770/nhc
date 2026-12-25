@@ -23,7 +23,7 @@ from nhc.rendering.things import THINGS
 
 FOWL = frozenset({"chicken", "rooster", "chicks", "duck", "pigeon"})
 GRASS_EATER = frozenset({"apple", "bread", "berries", "wolfsbane"})
-MEAT_EATER = frozenset({"dried_meat", "fish", "cheese", "rations"})
+MEAT_EATER = frozenset({"dried_meat", "game_meat", "fish", "cheese", "rations"})
 PECKER = frozenset({"bread", "berries", "rations"})
 ANYTHING = GRASS_EATER | MEAT_EATER | {"mushroom", "garlic", "honeycomb"}
 
@@ -44,6 +44,7 @@ class Habit:
     swims: bool = False
     walks: bool = True      # out of the water
     hunts: frozenset[str] = frozenset()
+    meat: int = 0       # pieces of it, for who hunts it
 
 
 def _herd(color: str, stir: float = 0.12, **kw: Any) -> Habit:
@@ -74,13 +75,13 @@ HABITS: dict[str, Habit] = {
     "cat": Habit("cat", "c", "yellow", 0.15, roam=9, eats=MEAT_EATER,
                  hunts=frozenset({"mouse"})),
     "stag": Habit("wild", "q", "yellow", 0.15, wary=7, stride=2, roam=10,
-                  eats=GRASS_EATER, leaves="edge"),
+                  eats=GRASS_EATER, leaves="edge", meat=3),
     "doe": Habit("wild", "q", "yellow", 0.15, wary=7, stride=2, roam=10,
-                 eats=GRASS_EATER, leaves="edge"),
+                 eats=GRASS_EATER, leaves="edge", meat=2),
     "boar": Habit("wild", "q", "bright_black", 0.2, wary=4, roam=10,
-                  eats=ANYTHING, leaves="edge"),
+                  eats=ANYTHING, leaves="edge", meat=3),
     "rabbit": Habit("wild", "r", "white", 0.3, wary=4, stride=2,
-                    eats=GRASS_EATER, leaves="edge"),
+                    eats=GRASS_EATER, leaves="edge", meat=1),
     "squirrel": Habit("wild", "r", "bright_red", 0.45, wary=3, stride=2,
                       eats=GRASS_EATER, leaves="tree"),
     "crow": Habit("wild", "b", "bright_black", 0.3, wary=3,
