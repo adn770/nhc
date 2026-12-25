@@ -53,16 +53,24 @@ def _wide_end(level: Level, at) -> str:
     return max(axis, key=spread)
 
 
-OPPOSITE = {"north": "south", "south": "north",
-            "west": "east", "east": "west"}
+def _dark_end(level: Level, at) -> str:
+    """The side of the square where there is least light."""
+    image = _ink(level, at)
+    n = image.width
+    third = n // 3
+    ends = {
+        "west": (0, 0, third, n), "east": (n - third, 0, n, n),
+        "north": (0, 0, n, third), "south": (0, n - third, n, n)}
+    axis = (("west", "east") if at[1] == 4 else ("north", "south"))
+    return min(axis, key=lambda side: sum(image.crop(ends[side]).tobytes()))
 
 
 @pytest.mark.parametrize("side", AT)
 def test_stairs_go_into_the_wall_they_stand_at(side):
     level = _room(AT[side])
     assert stair_heading(level, *AT[side]) == side
-    # Wide is high: stairs down start wide, at the room.
-    assert _wide_end(level, AT[side]) == OPPOSITE[side]
+    # Down is into the dark, and up is nearer to the eye.
+    assert _dark_end(level, AT[side]) == side
     up = _room(AT[side], "stairs_up")
     assert _wide_end(up, AT[side]) == side
 
@@ -97,9 +105,10 @@ def test_every_kind_of_stairs_has_a_look_for_each_way():
     blank = _room((4, 4))
     blank.tile_at(4, 4).feature = None
     assert _ink(blank, (4, 4)).tobytes() not in seen.values()
-    # (a ladder looks the same from both ends, and is what hangs
-    # under a trapdoor)
-    assert len(set(seen.values())) == 8
+    # (a ladder is what hangs under a trapdoor)
+    assert len(set(seen.values())) == 9
+    for style in ("straight", "spiral", "ladder", "trapdoor", "shaft"):
+        assert seen[style, "stairs_up"] != seen[style, "stairs_down"]
 
 
 def test_big_stairs_cover_more_squares():
@@ -112,14 +121,18 @@ def test_big_stairs_cover_more_squares():
 
 def test_a_spiral_turns_the_same_way_on_both_floors():
     """Down is up in a mirror: the same stair, entered from its top."""
-    def ink(feature):
+    def halves(feature):
         level = _room((4, 4), feature)
         level.stair_looks[4, 4] = StairLook(style="spiral", going="east")
-        image = _ink(level, (4, 4)).point(lambda v: 255 if v < 110 else 0)
+        image = _ink(level, (4, 4))
         n = image.width // 2
-        return [sum(image.crop(box).getdata()) // 255 for box in (
-            (0, 0, 2 * n, n), (0, n, 2 * n, 2 * n))]
-    above, below = ink("stairs_up")
+        return image.crop((0, 0, 2 * n, n)), image.crop((0, n, 2 * n, 2 * n))
+
+    def reach(half):
+        box = half.point(lambda v: 255 if v < 110 else 0).getbbox()
+        return box[3] - box[1]
+    above, below = map(reach, halves("stairs_up"))
     assert below > above, "clockwise from the west, and growing"
-    above, below = ink("stairs_down")
-    assert above != below and below > above
+    # From its top: the wide steps, which have the light, are the same.
+    above, below = (sum(half.tobytes()) for half in halves("stairs_down"))
+    assert below > above

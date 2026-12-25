@@ -1956,10 +1956,7 @@ fn draw_fixture_kind<'a>(
         }
         FixtureKind::Stair => {
             // Anchor.orientation carries the direction (0=up, 1=down)
-            // per design/map_ir_v5.md §7. Theme + fill colour default
-            // to the v4 dungeon palette here; cave-stair styling
-            // returns when the painter takes a substance reference
-            // (deferred until Phase 3.1's PSNR gate flags it).
+            // per design/map_ir_v5.md §7.
             let mut stairs: Vec<(i32, i32, u8)> = Vec::new();
             for i in 0..anchors.len() {
                 let a = anchors.get(i);
@@ -1971,7 +1968,7 @@ fn draw_fixture_kind<'a>(
                     stairs.push(stair);
                 }
             }
-            paint_stairs(painter, &stairs, "dungeon", "#FFFFFF");
+            paint_stairs(painter, &stairs);
         }
         FixtureKind::Web => {
             for i in 0..anchors.len() {

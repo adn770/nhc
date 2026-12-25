@@ -44,6 +44,7 @@ from nhc.authoring.compile import compile_place
 from nhc.authoring.draw import draw_level
 from nhc.authoring.outdoors import ENCLOSURES, ROOF_STYLES, ROOF_TILES
 from nhc.authoring.place import load_place
+from nhc.dungeon.bridges import BRIDGES
 from nhc.dungeon.furnish import FURNISHINGS, PATTERNS, PAVED, furnish_room
 from nhc.dungeon.generator import GenerationParams
 from nhc.dungeon.inlays import parse_inlay, parse_runs
@@ -505,6 +506,21 @@ def thing(name: str, outdoors: bool) -> Image.Image:
     return _plate(level, 1.6)
 
 
+def bridge(name: str) -> Image.Image:
+    """Over a stream, broad and narrow."""
+    level, _ = _chamber(17, 8, outdoors=True)
+    for x in range(19):
+        for y in range(3, 7):
+            level.set_tile(x, y, Tile(
+                Terrain.WATER, surface_type=SurfaceType.FIELD))
+    level.decor = [
+        Decor(name, 7, 4, dx=0.5, dy=0.5, facing="east", long=6, deep=2),
+        Decor(name, 11, 4, dy=0.5, facing="east", long=6)]
+    # Without the ends of the stream, which is cut there.
+    picture = _plate(level, 2.0)
+    return picture.crop((230, 0, picture.width - 230, picture.height))
+
+
 # On paper of their own, washed to its edges.
 HEX_MAPS = frozenset({"world", "world_fog", "land", "mark", "mouth",
                       "flower"})
@@ -624,7 +640,9 @@ def catalogue(places: Path | None = None) -> list[Item]:
             Shot("roof", (k, style), f"roof:{style}")
             for style in ROOF_STYLES)) for k in ROOF_TILES),
         *(Item("roofs", k, (Shot("enclosure", (k,)),)) for k in ENCLOSURES),
-        *(Item(f"things-{n}", k, (Shot("thing", (k, group in OUTDOORS)),),
+        *(Item(f"things-{n}", k, (
+            Shot("bridge", (k,)) if k in BRIDGES
+            else Shot("thing", (k, group in OUTDOORS)),),
                THINGS[k].names[LANG])
           for n, (group, own) in enumerate(GROUPS.items(), 1)
           for k in own),

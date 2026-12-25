@@ -21,6 +21,7 @@ from shapely.ops import unary_union
 from shapely.prepared import prep
 
 from nhc.dungeon.generator import GenerationParams
+from nhc.dungeon.bridges import LONGEST, over_pool
 from nhc.dungeon.generators._bsp_tree import PADDING, _Node
 from nhc.dungeon.inlays import parse_inlay, parse_runs
 from nhc.dungeon.model import (
@@ -577,7 +578,7 @@ def _flood(level: Level, room: Room, plan: SpecialRoom, turn: Turn,
         level.pools += [
             Pool(kind, orient(p)) for p in getattr(shore, "geoms", (shore,))
             if p.geom_type == "Polygon" and p.area > 0.2]
-        _span(level, over)
+        _span(level, over, kind, room.id)
 
 
 def _crossings(level: Level, own: set[Square],
@@ -609,22 +610,37 @@ def _crossings(level: Level, own: set[Square],
             return over         # (walls keep them apart, not the pool)
 
 
-def _span(level: Level, over: set[Square]) -> None:
-    """A bridge over each line of squares."""
+def _span(level: Level, over: set[Square], pool: str, name: str) -> None:
+    """A bridge over each line of squares, as broad as they are."""
     left = set(over)
+    runs: list[tuple[Square, int, int]] = []    # from, how far, how broad
     while left:
         x, y = min(left)
-        run = [(x, y)]
-        dx, dy = (1, 0) if (x + 1, y) in left else (0, 1)
-        while len(run) < 8 and (x + dx * len(run), y + dy * len(run)) in left:
-            run.append((x + dx * len(run), y + dy * len(run)))
-        left -= set(run)
-        middle = (len(run) - 1) / 2
-        i, half = int(middle), middle - int(middle)
+        wide = high = 1
+        while wide < LONGEST and (x + wide, y) in left:
+            wide += 1
+        while high < LONGEST and all(
+                (x + i, y + high) in left for i in range(wide)):
+            high += 1
+        left -= {(x + i, y + j) for i in range(wide) for j in range(high)}
+        runs.append(((x, y), wide, high))
+    beside = [{(x + i, y + j) for i in range(-1, wide + 1)
+               for j in range(-1, high + 1)} for (x, y), wide, high in runs]
+    meet = any((x + i, y + j) in around
+               for n, ((x, y), wide, high) in enumerate(runs)
+               for i in range(wide) for j in range(high)
+               for m, around in enumerate(beside) if m != n)
+    thing = over_pool(f"{level.id}:{name}", pool, meet) if runs else ""
+    for (x, y), wide, high in runs:
+        i, j = (wide - 1) // 2, (high - 1) // 2
+        # The way goes along the longer side; one square, from dry to dry.
+        along = wide > high or wide == high and all(
+            level.tile_at(i, y).terrain is Terrain.FLOOR
+            for i in (x - 1, x + wide))
         level.decor.append(Decor(
-            "bridge", *run[i], facing="south",
-            dx=dx * half, dy=dy * half,
-            long=len(run) if dx else 1, deep=1 if dx else len(run)))
+            thing, x + i, y + j, facing="south" if along else "east",
+            dx=(wide - 1) / 2 - i, dy=(high - 1) / 2 - j,
+            long=wide if along else high, deep=high if along else wide))
 
 
 # ── Things, treasure and whoever is there ────────────────────

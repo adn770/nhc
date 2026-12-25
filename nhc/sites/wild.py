@@ -16,6 +16,7 @@ import math
 import random
 from collections.abc import Callable, Iterable
 
+from nhc.dungeon.bridges import over_river
 from nhc.dungeon.model import (
     Decor, GroundPatch, Level, Rect, SurfaceType, Terrain,
 )
@@ -306,12 +307,13 @@ class Country:
 
     def _cross(self, x: int, thing: str, wide: int = 1) -> None:
         """Something to walk on over the water of a column, or of the
-        two columns of a road."""
+        two columns of a road: a bridge if it is not said what."""
         column = sorted(y for i, y in self.water if x <= i < x + wide)
         if not column:
             return
         top, bottom = column[0], column[-1]
         long = bottom - top + 3
+        thing = thing or over_river(self.surface.id, long)
         if thing == "stepping-stones":      # a row of them
             middle = (top + bottom) / 2
             self.surface.decor.append(Decor(
@@ -375,7 +377,7 @@ class Country:
         self.taken |= dry
         if self.water:
             if over := sorted(squares & self.water):
-                self._cross(over[0][0], "bridge", wide=2)
+                self._cross(over[0][0], "", wide=2)
             else:
                 self._cross(self.w // 3, "stepping-stones")
         for x, y in sorted(dry):

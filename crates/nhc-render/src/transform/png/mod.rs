@@ -32,6 +32,7 @@ pub mod masonry;
 pub mod paint_op;
 pub mod path_op;
 mod beast_shapes;
+mod bridges;
 mod bones;
 mod prop_shapes;
 pub(crate) mod props;

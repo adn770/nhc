@@ -19,6 +19,8 @@ const LEAF: Color = Color::rgba(0x7C, 0x9C, 0x58, 1.0);
 const LEAF_TOP: Color = Color::rgba(0x98, 0xB2, 0x6C, 1.0);
 /// The shadow of what stands tall.
 const SHADE: Color = Color::rgba(0x3A, 0x34, 0x2C, 0.25);
+const PITCH: Color = Color::rgba(0x1C, 0x19, 0x18, 1.0);
+const BRIDGE: &[Shape] = &[R(0.0, 0.0, 1.0, 1.0, STONE, 1.0)];
 const SMOKE: Color = Color::rgba(0xF2, 0xEE, 0xE8, 0.72);
 const SMOKE_THIN: Color = Color::rgba(0xF2, 0xEE, 0xE8, 0.45);
 const TURF: Color = Color::rgba(0x71, 0x92, 0x4F, 1.0);
@@ -2213,5 +2215,20 @@ pub(crate) const PROPS: &[Prop] = &[
         D(1.200, 0.020, 0.200, SMOKE_THIN, 0.0),
         L(&[(0.600, 0.360), (0.680, 0.250), (0.760, 0.270), (0.740, 0.330)], 0.35),
         L(&[(0.900, 0.110), (0.990, 0.040), (1.080, 0.080), (1.050, 0.150)], 0.35),
+    ]),
+    // Stone bridges: `bridges.rs` draws them for their size, not these.
+    one("stone-bridge", BRIDGE), one("humpback-bridge", BRIDGE),
+    one("pier-bridge", BRIDGE), one("slab-bridge", BRIDGE),
+    one("ruined-bridge", BRIDGE), one("statue-bridge", BRIDGE),
+    // A ladder seen from the floor it comes up to.
+    one("ladder-down", &[
+        R(0.14, 0.06, 0.86, 0.90, STONE, 1.4),
+        R(0.22, 0.13, 0.78, 0.82, PITCH, 0.9),
+        R(0.33, 0.62, 0.67, 0.67, WOOD_DARK, 0.0),
+        R(0.33, 0.48, 0.67, 0.54, WOOD_DARK, 0.4),
+        R(0.32, 0.34, 0.68, 0.41, WOOD, 0.5),
+        R(0.31, 0.19, 0.69, 0.27, WOOD, 0.6),
+        P(&[(0.28, 0.02), (0.36, 0.02), (0.38, 0.72), (0.34, 0.72)], WOOD, 0.8),
+        P(&[(0.64, 0.02), (0.72, 0.02), (0.66, 0.72), (0.62, 0.72)], WOOD, 0.8),
     ]),
 ];

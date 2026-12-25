@@ -10,6 +10,7 @@ from collections import deque
 import pytest
 from shapely.geometry import Point
 
+from nhc.dungeon.bridges import BRIDGES
 from nhc.dungeon.edges import edge_blocks_movement
 from nhc.dungeon.generator import GenerationParams
 from nhc.dungeon.generators._special import Laid, lay
@@ -211,7 +212,7 @@ def test_chasms_are_crossed_by_a_bridge():
                         if terrain is Terrain.FLOOR and pool.polygon.contains(
                             Point(s[0] + 0.5, s[1] + 0.5))]
                 assert over
-                assert any(d.thing in ("bridge", "plank")
+                assert any(d.thing in (*BRIDGES, "plank")
                            and (d.x, d.y) in tiles for d in level.decor)
                 return
     pytest.fail("no floor had one")

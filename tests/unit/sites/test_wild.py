@@ -6,6 +6,7 @@ import random
 
 import pytest
 
+from nhc.dungeon.bridges import BRIDGES
 from nhc.dungeon.model import Terrain
 from nhc.dungeon.settle import settle
 from nhc.hexcrawl.model import Biome
@@ -101,7 +102,7 @@ def test_a_road_over_a_river_has_a_crossing():
     for seed in range(8):
         level = _wild(seed, Biome.HILLS, water="river", road=True).surface
         assert any(p.kind == "dirt" for p in level.patches)
-        assert any(d.thing in ("bridge", "stepping-stones")
+        assert any(d.thing in (*BRIDGES, "stepping-stones")
                    for d in level.decor)
 
 
@@ -113,7 +114,7 @@ def test_a_bridge_joins_the_two_ends_of_its_road() -> None:
                 for s in p.squares}
         wet = {(x, y) for x, y, t in level.iter_world()
                if t.terrain is Terrain.WATER}
-        spans = [d for d in level.decor if d.thing == "bridge"]
+        spans = [d for d in level.decor if d.thing in BRIDGES]
         if not spans:
             continue
         found += 1
@@ -131,7 +132,7 @@ def test_a_bridge_joins_the_two_ends_of_its_road() -> None:
             for y in (top - 1, bottom):
                 if 0 <= y < level.height:
                     assert (x, y) in road, (seed, x, y)
-        others = {(o.x, o.y) for o in level.decor if o.thing != "bridge"}
+        others = {(o.x, o.y) for o in level.decor if o.thing not in BRIDGES}
         assert not others & deck, seed
     assert found > 15
 

@@ -16,6 +16,7 @@
 //! keep their weight and round things stay round. Things that are a
 //! row of equal parts repeat instead.
 
+use super::bridges;
 use super::prop_shapes::{Prop, Shape, PROPS};
 use crate::ir::{Anchor, FixtureKind};
 use crate::painter::{
@@ -271,9 +272,18 @@ pub(crate) fn paint(
 fn paint_one(kind: FixtureKind, variant: u16, t: &mut Tile) {
     match kind {
         FixtureKind::Prop => {
-            if let Some(prop) = PROPS.get(variant as usize) {
-                t.prop(prop);
+            let Some(prop) = PROPS.get(variant as usize) else {
+                return;
+            };
+            if let Some(kind) = bridges::named(prop.name) {
+                let (out, x, y) = (t.out, t.x, t.y);
+                bridges::paint(
+                    kind, t.painter, x - out.0 * CELL, y - out.1 * CELL,
+                    1.0 + 2.0 * out.0, 1.0 + 2.0 * out.1, t.pen,
+                    (x / CELL) as i32 * 31 + (y / CELL) as i32);
+                return;
             }
+            t.prop(prop);
         }
         FixtureKind::Altar => {
             t.rect(0.06, 0.24, 0.94, 0.76, STONE, 1.4);

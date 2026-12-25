@@ -157,6 +157,8 @@ def _stair_ops(level: Any) -> tuple[list[OpEntryT], list[Any]]:
                 look.style, "ladder")
             if look.style == "trapdoor" and down:
                 thing = "trapdoor"
+            elif look.style == "ladder" and down:
+                thing = "ladder-down"
             elif look.style == "shaft":
                 thing = "hole" if down else "ceiling-hole"
             things.append(Decor(

@@ -1,53 +1,41 @@
-//! Stairs primitive — Phase 4.3, third deterministic port.
+//! Stairs, seen from above.
 //!
-//! Reproduces `_render_stairs` from `nhc/rendering/_stairs_svg.py`
-//! per the schema's `StairsOp` shape: each stair surfaces as
-//! optional cave-theme fill polygon (when the floor's theme is
-//! "cave") followed by 2 rail lines and 6 step lines, in legacy
-//! emit order.
+//! Which way they go must be plain at a glance, so the two are not one
+//! drawing turned round. A flight **down** is a hole in the floor: a kerb
+//! about it, and steps that get narrower and darker until there is only
+//! the dark. A flight **up** stands on the floor: it casts a shade, and
+//! its steps get wider and lighter as they come nearer to the eye.
 //!
-//! No RNG, no Perlin, no Shapely. Pure trigonometry-free FP
-//! arithmetic on `i32` × cell sizes — stair tile coords are
-//! integers, derived geometry is `f64` formatted with `{:.1}`.
-//!
-//! Two emit paths coexist during Phase 2:
-//!
-//! - The legacy `draw_stairs` SVG-string emitter (used by the FFI
-//!   / `nhc/rendering/ir_to_svg.py` Python path until 2.17 ships
-//!   the `SvgPainter`-based PyO3 export and 2.19 retires the
-//!   Python `ir_to_svg` path).
-//! - The new `paint_stairs` Painter-based emitter (used by the
-//!   Rust `transform/png` path via `SkiaPainter` and, after 2.17,
-//!   by the Rust `ir_to_svg` path via `SvgPainter`).
-//!
-//! Both paths share `CELL` / `N_STEPS` / `WIDE_H` / `NARROW_H` /
-//! `M` so the byte-equality contract holds.
-
+//! Both start at the west and lead to the east; turning them is the
+//! caller's work (`fixture_op::placement`).
 
 use crate::painter::{
     Color, FillRule, LineCap, LineJoin, Paint, Painter, PathOps, Stroke, Vec2,
 };
-// Python's `f"{1.0}"` produces "1.0", but Rust's `format!("{}", 1.0_f64)`
-// strips the trailing zero. The legacy stair renderer formats stroke-
-// widths with bare `{}` (no `:.1f`), so the byte-equal contract requires
-// hardcoded string constants here. Coordinates inside the elements all
-// use `{:.1}` in both legacy and Rust, so they round-trip cleanly.
-const CELL_F: f32 = 32.0;
-const N_STEPS: i32 = 5;
-const WIDE_H_F: f32 = CELL_F * 0.4;
-const NARROW_H_F: f32 = CELL_F * 0.1;
-const M_F: f32 = CELL_F * 0.1;
-const RAIL_WIDTH: f32 = 1.5;
-const STEP_WIDTH: f32 = 1.0;
+
+const CELL: f32 = 32.0;
+const STEPS: usize = 6;
+const OUTLINE: f32 = 1.6;
+const STEP_LINE: f32 = 0.9;
+/// Half the width of a flight at its near and at its far end.
+const UP: (f32, f32) = (8.0, 13.6);
+const DOWN: (f32, f32) = (11.6, 5.0);
+/// Half the width of the hole of a flight down, with its kerb.
+const HOLE: f32 = 11.6;
+const KERB: f32 = 14.4;
 
 /// Discriminant matching `StairDirection` in `floor_ir.fbs`.
 const DIR_DOWN: u8 = 1;
 
-const INK_PAINT: Paint = Paint {
-    color: Color { r: 0, g: 0, b: 0, a: 1.0 },
-};
+const INK: Color = Color::rgba(0x1E, 0x1A, 0x16, 1.0);
+const DARK: Color = Color::rgba(0x1C, 0x19, 0x18, 1.0);
+const SHADE: Color = Color::rgba(0x20, 0x1C, 0x18, 0.26);
+const KERB_STONE: Color = Color::rgba(0xD8, 0xD3, 0xC8, 1.0);
+/// The first and the last step of each.
+const UP_TONES: (f32, f32) = (150.0, 255.0);
+const DOWN_TONES: (f32, f32) = (214.0, 48.0);
 
-fn round_stroke(width: f32) -> Stroke {
+fn stroke(width: f32) -> Stroke {
     Stroke {
         width,
         line_cap: LineCap::Round,
@@ -55,376 +43,225 @@ fn round_stroke(width: f32) -> Stroke {
     }
 }
 
-/// Parse a `#RRGGBB` hex string into an opaque `Paint`. Falls back
-/// to opaque black on malformed input — the legacy PNG handler
-/// did the same.
-fn parse_hex_paint(hex: &str) -> Paint {
-    let parsed = hex
-        .strip_prefix('#')
-        .filter(|s| s.len() == 6)
-        .and_then(|s| {
-            let r = u8::from_str_radix(&s[0..2], 16).ok()?;
-            let g = u8::from_str_radix(&s[2..4], 16).ok()?;
-            let b = u8::from_str_radix(&s[4..6], 16).ok()?;
-            Some((r, g, b))
-        });
-    let (r, g, b) = parsed.unwrap_or((0, 0, 0));
-    Paint::solid(Color::rgb(r, g, b))
+/// The stone of step `i` of `n`: a grey with a little warmth.
+fn tone((from, to): (f32, f32), i: usize, n: usize) -> Color {
+    let v = from + (to - from) * i as f32 / (n - 1) as f32;
+    Color::rgb(v as u8, (v * 0.98) as u8, (v * 0.94) as u8)
 }
-// ── Painter-based emitter (Phase 2.6) ───────────────────────────
 
-/// Paint stairs via the `Painter` trait.
-///
-/// Mirrors `draw_stairs`'s geometry pixel-for-pixel: per stair,
-/// optional cave-theme tapering trapezoid fill (when
-/// `theme == "cave"`), then the two rail strokes, then
-/// `N_STEPS + 1 == 6` step strokes. All ink uses opaque black at
-/// the trait-level Paint; cave fill uses the `#RRGGBB` colour
-/// passed in `fill_color` (falling back to opaque black on
-/// malformed input). Stroke caps and joins are both `Round` for
-/// rails and steps, matching the SVG `stroke-linecap="round"` and
-/// the legacy PNG handler's `LineCap::Round` / `LineJoin::Round`.
-pub fn paint_stairs(
-    painter: &mut dyn Painter,
-    stairs: &[(i32, i32, u8)],
-    theme: &str,
-    fill_color: &str,
-) {
-    let is_cave = theme == "cave";
-    let cave_fill = parse_hex_paint(fill_color);
-    let rail = round_stroke(RAIL_WIDTH);
-    let step = round_stroke(STEP_WIDTH);
+fn shape(painter: &mut dyn Painter, points: &[Vec2], fill: Color, width: f32) {
+    let mut path = PathOps::with_capacity(points.len() + 1);
+    for (i, p) in points.iter().enumerate() {
+        if i == 0 { path.move_to(*p) } else { path.line_to(*p) };
+    }
+    path.close();
+    painter.fill_path(&path, &Paint::solid(fill), FillRule::Winding);
+    if width > 0.0 {
+        painter.stroke_path(&path, &Paint::solid(INK), &stroke(width));
+    }
+}
 
+/// Straight flights: `(x, y, direction)` of each.
+pub fn paint_stairs(painter: &mut dyn Painter, stairs: &[(i32, i32, u8)]) {
     for &(x, y, direction) in stairs {
-        let down = direction == DIR_DOWN;
-        let px = x as f32 * CELL_F;
-        let py = y as f32 * CELL_F;
-        let cy = py + CELL_F / 2.0;
-        let left_x = px + M_F;
-        let right_x = px + CELL_F - M_F;
-
-        if is_cave {
-            let mut path = PathOps::with_capacity(5);
-            if down {
-                path.move_to(Vec2::new(left_x, cy - WIDE_H_F));
-                path.line_to(Vec2::new(right_x, cy - NARROW_H_F));
-                path.line_to(Vec2::new(right_x, cy + NARROW_H_F));
-                path.line_to(Vec2::new(left_x, cy + WIDE_H_F));
-            } else {
-                path.move_to(Vec2::new(left_x, cy - NARROW_H_F));
-                path.line_to(Vec2::new(right_x, cy - WIDE_H_F));
-                path.line_to(Vec2::new(right_x, cy + WIDE_H_F));
-                path.line_to(Vec2::new(left_x, cy + NARROW_H_F));
-            }
-            path.close();
-            painter.fill_path(&path, &cave_fill, FillRule::Winding);
-        }
-
-        let (top_y0, top_y1, bot_y0, bot_y1, wide_start, narrow_end) = if down {
-            (
-                cy - WIDE_H_F,
-                cy - NARROW_H_F,
-                cy + WIDE_H_F,
-                cy + NARROW_H_F,
-                WIDE_H_F,
-                NARROW_H_F,
-            )
+        let left = x as f32 * CELL;
+        let middle = (y as f32 + 0.5) * CELL;
+        if direction == DIR_DOWN {
+            flight_down(painter, left, middle);
         } else {
-            (
-                cy - NARROW_H_F,
-                cy - WIDE_H_F,
-                cy + NARROW_H_F,
-                cy + WIDE_H_F,
-                NARROW_H_F,
-                WIDE_H_F,
-            )
-        };
-
-        stroke_segment(painter, left_x, top_y0, right_x, top_y1, &rail);
-        stroke_segment(painter, left_x, bot_y0, right_x, bot_y1, &rail);
-
-        let span = right_x - left_x;
-        for i in 0..=N_STEPS {
-            let t = i as f32 / N_STEPS as f32;
-            let sx = left_x + span * t;
-            let half = wide_start + (narrow_end - wide_start) * t;
-            stroke_segment(painter, sx, cy - half, sx, cy + half, &step);
+            flight_up(painter, left, middle);
         }
     }
 }
 
-/// Paint a spiral stair: steps about a newel, from the west round to
-/// the west again. As in a straight flight wide is high, so the steps
-/// grow on the way up and shrink on the way down. It climbs clockwise,
-/// so seen from above it goes down the other way round: both floors
-/// draw the same stair.
+fn across(x0: f32, h0: f32, x1: f32, h1: f32, y: f32) -> [Vec2; 4] {
+    [Vec2::new(x0, y - h0), Vec2::new(x1, y - h1),
+     Vec2::new(x1, y + h1), Vec2::new(x0, y + h0)]
+}
+
+/// Where the steps of a flight begin and end, each `grow` times as long
+/// as the one before.
+fn edges(from: f32, to: f32, grow: f32) -> [f32; STEPS + 1] {
+    let all: f32 = (0..STEPS).map(|i| grow.powi(i as i32)).sum();
+    let mut out = [from; STEPS + 1];
+    for i in 0..STEPS {
+        out[i + 1] = out[i] + (to - from) * grow.powi(i as i32) / all;
+    }
+    out
+}
+
+fn flight_up(painter: &mut dyn Painter, left: f32, y: f32) {
+    let (x0, x1) = (left + 1.6, left + CELL - 1.6);
+    let half = |x: f32| UP.0 + (UP.1 - UP.0) * (x - x0) / (x1 - x0);
+    // The higher, the longer its shade.
+    shape(painter, &across(x0 + 2.0, UP.0, x1 + 3.4, UP.1 + 4.4, y), SHADE, 0.0);
+    let at = edges(x0, x1, 1.13);
+    for i in 0..STEPS {
+        let (a, b) = (at[i], at[i + 1]);
+        shape(painter, &across(a, half(a), b, half(b), y),
+              tone(UP_TONES, i, STEPS), STEP_LINE);
+        if i > 0 {
+            // The step above it stands over this edge.
+            let lip = a - 1.5;
+            shape(painter, &across(lip, half(lip), a, half(a), y), SHADE, 0.0);
+        }
+    }
+    outline(painter, &across(x0, UP.0, x1, UP.1, y), 1.9);
+}
+
+fn flight_down(painter: &mut dyn Painter, left: f32, y: f32) {
+    let (x0, x1) = (left + 1.6, left + CELL - 1.6);
+    let end = x1 - 2.8;
+    shape(painter, &across(x0, KERB, x1, KERB, y), KERB_STONE, OUTLINE);
+    shape(painter, &across(x0, HOLE, end, HOLE, y), DARK, STEP_LINE);
+    // They stop short of the end, where nothing can be seen.
+    let last = end - 4.0;
+    let half = |x: f32| DOWN.0 + (DOWN.1 - DOWN.0) * (x - x0) / (last - x0);
+    let at = edges(x0, last, 0.88);
+    for i in 0..STEPS {
+        let (a, b) = (at[i], at[i + 1]);
+        shape(painter, &across(a, half(a), b, half(b), y),
+              tone(DOWN_TONES, i, STEPS), STEP_LINE);
+    }
+}
+
+fn outline(painter: &mut dyn Painter, points: &[Vec2], width: f32) {
+    let mut path = PathOps::with_capacity(points.len() + 1);
+    for (i, p) in points.iter().enumerate() {
+        if i == 0 { path.move_to(*p) } else { path.line_to(*p) };
+    }
+    path.close();
+    painter.stroke_path(&path, &Paint::solid(INK), &stroke(width));
+}
+
+/// A spiral stair: steps about a newel, from the west round to the west
+/// again. It climbs clockwise, so seen from above it goes down the other
+/// way round: both floors draw the same stair. Up and down differ as in
+/// a straight flight.
 pub fn paint_spiral_stair(
     painter: &mut dyn Painter, (x, y, direction): (i32, i32, u8),
 ) {
-    const STEPS: usize = 11;
+    const TREADS: usize = 11;
     const SWEEP: f32 = std::f32::consts::TAU * 0.92;
-    let cx = (x as f32 + 0.5) * CELL_F;
-    let cy = (y as f32 + 0.5) * CELL_F;
-    let (low, high, newel) = (CELL_F * 0.21, CELL_F * 0.47, CELL_F * 0.08);
-    let (from, to, sweep) = if direction == DIR_DOWN {
-        (high, low, -SWEEP)
+    let down = direction == DIR_DOWN;
+    let cx = (x as f32 + 0.5) * CELL;
+    let cy = (y as f32 + 0.5) * CELL;
+    let newel = CELL * 0.08;
+    let (from, to, sweep, tones) = if down {
+        (CELL * 0.42, CELL * 0.20, -SWEEP, DOWN_TONES)
     } else {
-        (low, high, SWEEP)
+        (CELL * 0.24, CELL * 0.48, SWEEP, UP_TONES)
     };
     let point = |t: f32, r: f32| {
         let angle = std::f32::consts::PI + sweep * t;
         Vec2::new(cx + r * angle.cos(), cy + r * angle.sin())
     };
-    let outer = |t: f32| point(t, from + (to - from) * t);
-
-    let mut body = PathOps::new();
-    body.move_to(point(0.0, newel));
-    for i in 0..=STEPS * 4 {
-        body.line_to(outer(i as f32 / (STEPS * 4) as f32));
+    // The part of the stair between two of its turns.
+    let wedge = |t0: f32, t1: f32, more: f32| {
+        let mut points = vec![point(t0, newel)];
+        for i in 0..=4 {
+            let t = t0 + (t1 - t0) * i as f32 / 4.0;
+            points.push(point(t, from + (to - from) * t + more * t));
+        }
+        points.push(point(t1, newel));
+        points
+    };
+    if down {
+        let ring = |r: f32| -> Vec<Vec2> {
+            (0..32).map(|i| {
+                let a = std::f32::consts::TAU * i as f32 / 32.0;
+                Vec2::new(cx + r * a.cos(), cy + r * a.sin())
+            }).collect()
+        };
+        shape(painter, &ring(CELL * 0.49), KERB_STONE, OUTLINE);
+        shape(painter, &ring(CELL * 0.42), DARK, STEP_LINE);
     }
-    body.line_to(point(1.0, newel));
-    body.close();
-    let white = Paint::solid(Color::rgb(0xFF, 0xFF, 0xFF));
-    painter.fill_path(&body, &white, FillRule::Winding);
-    painter.stroke_path(&body, &INK_PAINT, &round_stroke(RAIL_WIDTH));
-    for i in 1..STEPS {
-        let t = i as f32 / STEPS as f32;
-        let (a, b) = (point(t, newel), outer(t));
-        stroke_segment(painter, a.x, a.y, b.x, b.y, &round_stroke(STEP_WIDTH));
+    let each = 1.0 / TREADS as f32;
+    if !down {
+        for i in 0..TREADS {
+            let t = i as f32 * each;
+            shape(painter, &wedge(t, t + each, CELL * 0.12), SHADE, 0.0);
+        }
     }
-    painter.fill_circle(cx, cy, newel, &INK_PAINT);
-}
-
-fn stroke_segment(
-    painter: &mut dyn Painter,
-    x1: f32,
-    y1: f32,
-    x2: f32,
-    y2: f32,
-    stroke: &Stroke,
-) {
-    let mut path = PathOps::with_capacity(2);
-    path.move_to(Vec2::new(x1, y1));
-    path.line_to(Vec2::new(x2, y2));
-    painter.stroke_path(&path, &INK_PAINT, stroke);
+    for i in 0..TREADS {
+        let t = i as f32 * each;
+        shape(painter, &wedge(t, t + each, 0.0), tone(tones, i, TREADS),
+              STEP_LINE);
+    }
+    painter.fill_circle(cx, cy, newel, &Paint::solid(INK));
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{paint_stairs, NARROW_H_F, RAIL_WIDTH, STEP_WIDTH, WIDE_H_F};
-    use crate::painter::{
-        Color, FillRule, LineCap, LineJoin, Paint, PathOp, PathOps, Stroke, Vec2,
-    };
+    use super::*;
+    use crate::painter::test_util::{MockPainter, PainterCall};
+    use crate::painter::PathOp;
 
-    /// Records every Painter call for the paint_* unit tests so
-    /// we can assert call counts and per-call geometry without
-    /// rasterising. Mirrors `primitives::shadow::tests::CaptureCalls`
-    /// — only the methods stairs actually uses are non-unreachable.
-    #[derive(Default)]
-    struct CaptureCalls {
-        calls: Vec<Call>,
-    }
-
-    #[derive(Debug)]
-    enum Call {
-        FillPath(Vec<PathOp>, Paint, FillRule),
-        StrokePath(Vec<PathOp>, Paint, Stroke),
-    }
-
-    impl crate::painter::Painter for CaptureCalls {
-        fn fill_rect(&mut self, _: crate::painter::Rect, _: &Paint) {
-            unreachable!("stairs primitive never fills rects");
-        }
-        fn stroke_rect(
-            &mut self,
-            _: crate::painter::Rect,
-            _: &Paint,
-            _: &Stroke,
-        ) {
-            unreachable!("stairs primitive never strokes rects");
-        }
-        fn fill_circle(&mut self, _: f32, _: f32, _: f32, _: &Paint) {
-            unreachable!("stairs primitive never paints circles");
-        }
-        fn fill_ellipse(
-            &mut self,
-            _: f32,
-            _: f32,
-            _: f32,
-            _: f32,
-            _: &Paint,
-        ) {
-            unreachable!("stairs primitive never paints ellipses");
-        }
-        fn fill_polygon(&mut self, _: &[Vec2], _: &Paint, _: FillRule) {
-            unreachable!("stairs primitive never paints polygons");
-        }
-        fn stroke_polyline(&mut self, _: &[Vec2], _: &Paint, _: &Stroke) {
-            unreachable!("stairs primitive never strokes polylines");
-        }
-        fn fill_path(&mut self, path: &PathOps, paint: &Paint, rule: FillRule) {
-            self.calls.push(Call::FillPath(path.ops.clone(), *paint, rule));
-        }
-        fn stroke_path(&mut self, path: &PathOps, paint: &Paint, stroke: &Stroke) {
-            self.calls.push(Call::StrokePath(path.ops.clone(), *paint, *stroke));
-        }
-        fn begin_group(&mut self, _: f32) {
-            unreachable!("stairs primitive never opens a group");
-        }
-        fn end_group(&mut self) {
-            unreachable!("stairs primitive never closes a group");
-        }
-        fn push_clip(&mut self, _: &PathOps, _: FillRule) {
-            unreachable!("stairs primitive never pushes a clip");
-        }
-        fn pop_clip(&mut self) {
-            unreachable!("stairs primitive never pops a clip");
-        }
-        fn push_transform(&mut self, _: crate::painter::Transform) {
-            unreachable!("stairs primitive never pushes a transform");
-        }
-        fn pop_transform(&mut self) {
-            unreachable!("stairs primitive never pops a transform");
-        }
-        fn stamp_cached_sprite(
-            &mut self,
-            _: crate::painter::SpriteCacheKey,
-            _: crate::painter::Rect,
-            _: f32,
-            _: f32,
-            _: &mut dyn FnMut(&mut dyn crate::painter::Painter),
-        ) {
-            unreachable!("stairs primitive never stamps cached sprites");
-        }
-    }
-    fn round_endpoints(call: &Call) -> Option<((f32, f32), (f32, f32))> {
-        match call {
-            Call::StrokePath(ops, _, _) => match (ops.first(), ops.get(1)) {
-                (Some(PathOp::MoveTo(a)), Some(PathOp::LineTo(b))) => {
-                    Some(((a.x, a.y), (b.x, b.y)))
-                }
-                _ => None,
-            },
-            _ => None,
-        }
-    }
-
-    fn stroke_of(call: &Call) -> Stroke {
-        match call {
-            Call::StrokePath(_, _, s) => *s,
-            _ => panic!("expected StrokePath, got {:?}", call),
-        }
-    }
-
-    fn stroke_paint(call: &Call) -> Paint {
-        match call {
-            Call::StrokePath(_, p, _) => *p,
-            _ => panic!("expected StrokePath, got {:?}", call),
-        }
-    }
-
-    #[test]
-    fn paint_stairs_dungeon_emits_two_rails_plus_six_steps() {
-        // Non-cave theme → no fill_path call; 2 rail strokes
-        // followed by 6 step strokes = 8 stroke_path calls.
-        let mut p = CaptureCalls::default();
-        paint_stairs(&mut p, &[(0, 0, 0)], "dungeon", "#aaaaaa");
-
-        assert_eq!(p.calls.len(), 8, "8 stroke calls, no fills");
-        for call in &p.calls {
-            assert!(
-                matches!(call, Call::StrokePath(..)),
-                "non-cave path emits no fills: got {:?}",
-                call
-            );
-        }
-
-        // First two are rails (RAIL_WIDTH); remaining six are
-        // steps (STEP_WIDTH). Both use Round caps and joins, and
-        // both ink with opaque black (ignoring fill_color, which
-        // only feeds the cave-theme polygon).
-        let black = Paint::solid(Color::rgb(0, 0, 0));
-        for rail_idx in 0..2 {
-            let s = stroke_of(&p.calls[rail_idx]);
-            assert_eq!(s.width, RAIL_WIDTH, "rail width @ {rail_idx}");
-            assert_eq!(s.line_cap, LineCap::Round);
-            assert_eq!(s.line_join, LineJoin::Round);
-            assert_eq!(stroke_paint(&p.calls[rail_idx]), black);
-        }
-        for step_idx in 2..8 {
-            let s = stroke_of(&p.calls[step_idx]);
-            assert_eq!(s.width, STEP_WIDTH, "step width @ {step_idx}");
-            assert_eq!(s.line_cap, LineCap::Round);
-            assert_eq!(s.line_join, LineJoin::Round);
-            assert_eq!(stroke_paint(&p.calls[step_idx]), black);
-        }
-    }
-
-    #[test]
-    fn paint_stairs_cave_emits_fill_then_rails_then_steps() {
-        // Cave theme → 1 fill_path (cave trapezoid) + 2 rails +
-        // 6 steps = 9 calls in that order.
-        let mut p = CaptureCalls::default();
-        paint_stairs(&mut p, &[(0, 0, 1)], "cave", "#F5EBD8");
-
-        assert_eq!(p.calls.len(), 9);
-        match &p.calls[0] {
-            Call::FillPath(ops, paint, rule) => {
-                assert_eq!(*rule, FillRule::Winding);
-                // Cave fill paint must be the parsed #F5EBD8 at
-                // full alpha. 0xF5=245, 0xEB=235, 0xD8=216.
-                assert_eq!(paint.color, Color::rgb(0xF5, 0xEB, 0xD8));
-                // MoveTo + 3 LineTo + Close = 5 ops.
-                assert_eq!(ops.len(), 5);
-                assert!(matches!(ops[0], PathOp::MoveTo(_)));
-                assert!(matches!(ops[1], PathOp::LineTo(_)));
-                assert!(matches!(ops[2], PathOp::LineTo(_)));
-                assert!(matches!(ops[3], PathOp::LineTo(_)));
-                assert_eq!(ops[4], PathOp::Close);
+    /// The opaque fills, in order: (lightness, least x, height).
+    fn fills(p: &MockPainter) -> Vec<(u8, f32, f32)> {
+        p.calls.iter().filter_map(|call| match call {
+            PainterCall::FillPath(path, paint, ..) if paint.color.a == 1.0 => {
+                let points: Vec<Vec2> = path.ops.iter().filter_map(|op| match op {
+                    PathOp::MoveTo(q) | PathOp::LineTo(q) => Some(*q),
+                    _ => None,
+                }).collect();
+                let low = |f: fn(&Vec2) -> f32| {
+                    points.iter().map(f).fold(f32::MAX, f32::min)
+                };
+                let high = points.iter().map(|q| q.y).fold(f32::MIN, f32::max);
+                Some((paint.color.r, low(|q| q.x), high - low(|q| q.y)))
             }
-            other => panic!("first call must be FillPath, got {:?}", other),
-        }
-        // Remaining 8 are stroke calls (rails then steps).
-        for call in &p.calls[1..] {
-            assert!(matches!(call, Call::StrokePath(..)), "got {:?}", call);
-        }
-        // Same width contract as the dungeon path.
-        for rail_idx in 1..3 {
-            assert_eq!(stroke_of(&p.calls[rail_idx]).width, RAIL_WIDTH);
-        }
-        for step_idx in 3..9 {
-            assert_eq!(stroke_of(&p.calls[step_idx]).width, STEP_WIDTH);
+            _ => None,
+        }).collect()
+    }
+
+    fn flight(direction: u8) -> Vec<(u8, f32, f32)> {
+        let mut p = MockPainter::default();
+        paint_stairs(&mut p, &[(0, 0, direction)]);
+        fills(&p)
+    }
+
+    fn spiral(direction: u8) -> Vec<(u8, f32, f32)> {
+        let mut p = MockPainter::default();
+        paint_spiral_stair(&mut p, (0, 0, direction));
+        fills(&p)
+    }
+
+    #[test]
+    fn going_up_gets_lighter_and_wider() {
+        let steps = flight(0);
+        assert_eq!(steps.len(), STEPS);
+        for pair in steps.windows(2) {
+            assert!(pair[1].0 > pair[0].0 && pair[1].1 > pair[0].1
+                    && pair[1].2 > pair[0].2, "{pair:?}");
         }
     }
 
     #[test]
-    fn paint_stairs_up_vs_down_invert_rail_orientation() {
-        // Up stair @ (0,0): top rail starts at left_x, cy-NARROW
-        // (3.2, 12.8) and ends at right_x, cy-WIDE (28.8, 3.2).
-        // Down stair @ (0,0): top rail starts at left_x, cy-WIDE
-        // (3.2, 3.2) and ends at right_x, cy-NARROW (28.8, 12.8).
-        // The y of the start of the top rail flips between them.
-        let mut up = CaptureCalls::default();
-        paint_stairs(&mut up, &[(0, 0, 0)], "dungeon", "#fff");
-        let mut dn = CaptureCalls::default();
-        paint_stairs(&mut dn, &[(0, 0, 1)], "dungeon", "#fff");
-
-        let up_rail0 = round_endpoints(&up.calls[0]).expect("up rail 0");
-        let dn_rail0 = round_endpoints(&dn.calls[0]).expect("dn rail 0");
-
-        // Both top rails start at the same x (left_x = 3.2).
-        assert_eq!(up_rail0.0 .0, 3.2);
-        assert_eq!(dn_rail0.0 .0, 3.2);
-        // But the start y flips: Up = cy - NARROW (12.8), Down = cy - WIDE (3.2).
-        let cy = 16.0_f32;
-        assert!((up_rail0.0 .1 - (cy - NARROW_H_F)).abs() < 1e-4);
-        assert!((dn_rail0.0 .1 - (cy - WIDE_H_F)).abs() < 1e-4);
+    fn going_down_gets_narrower_and_ends_in_the_dark() {
+        let all = flight(1);
+        let (hole, steps) = (all[1], &all[2..]);
+        assert!(hole.0 < 40, "a dark hole under the steps: {hole:?}");
+        assert_eq!(steps.len(), STEPS);
+        for pair in steps.windows(2) {
+            assert!(pair[1].0 < pair[0].0 && pair[1].1 > pair[0].1
+                    && pair[1].2 < pair[0].2, "{pair:?}");
+        }
+        assert!(steps[STEPS - 1].0 < 60);
     }
 
     #[test]
-    fn paint_stairs_empty_input_emits_nothing() {
-        let mut p = CaptureCalls::default();
-        paint_stairs(&mut p, &[], "dungeon", "#fff");
+    fn a_spiral_darkens_down_and_lightens_up() {
+        let (up, down) = (spiral(0), spiral(1));
+        assert!(up.windows(2).all(|p| p[1].0 > p[0].0));
+        assert!(down[2..].windows(2).all(|p| p[1].0 < p[0].0));
+        assert!(down[1].0 < 40);
+    }
+
+    #[test]
+    fn no_stairs_nothing_drawn() {
+        let mut p = MockPainter::default();
+        paint_stairs(&mut p, &[]);
         assert!(p.calls.is_empty());
     }
 }
