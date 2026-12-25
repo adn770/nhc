@@ -32,6 +32,7 @@ from nhc.hexcrawl.mode import Difficulty, WorldType
 from nhc.hexcrawl.pack import load_pack
 from nhc.i18n import t
 from nhc.rules.chargen import generate_character, trait_text
+from nhc.utils.rng import get_rng
 
 if TYPE_CHECKING:
     from nhc.core.game import Game
@@ -126,8 +127,6 @@ class HexSession:
           * the target is a feature hex (cave / settlement / etc.)
             -- those invite "enter", not a random ambush
         """
-        import random as _random
-
         from nhc.hexcrawl.encounter_pipeline import (
             rate_for_biome,
             roll_encounter,
@@ -144,7 +143,7 @@ class HexSession:
         cell = game.hex_world.get_cell(target)
         if cell is None or cell.feature is not HexFeatureType.NONE:
             return
-        rng = game._encounter_rng or _random.Random()
+        rng = game._encounter_rng or get_rng()
         # When the caller has left `encounter_rate` at its init
         # default, use the per-biome table so mountain passes
         # feel different from greenlands trails. Explicit overrides
@@ -357,7 +356,6 @@ class HexSession:
             rate_for_biome,
             roll_encounter,
         )
-        import random as _random
 
         game = self.game
         intent, data = await self.renderer.get_input()
@@ -579,7 +577,6 @@ class HexSession:
         self, target_sub: HexCoord,
     ) -> None:
         """Roll encounter at sub-hex level (~15% of macro rate)."""
-        import random as _random
         from nhc.hexcrawl.encounter_pipeline import (
             rate_for_biome,
             roll_encounter,
@@ -599,7 +596,7 @@ class HexSession:
         sub_cell = cell.flower.cells.get(target_sub)
         if sub_cell is None:
             return
-        rng = game._encounter_rng or _random.Random()
+        rng = game._encounter_rng or get_rng()
         base_rate = rate_for_biome(sub_cell.biome) * 0.15
         rate = base_rate * sub_cell.encounter_modifier
         enc = roll_encounter(

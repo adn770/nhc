@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from nhc.core.actions._base import Action
 from nhc.core.events import Event, MessageEvent
 from nhc.i18n import t
+from nhc.utils.rng import get_rng
 
 if TYPE_CHECKING:
     from nhc.core.ecs import World
@@ -43,7 +44,7 @@ class WellInteractAction(Action):
         super().__init__(actor)
         self.well_id = well_id
         self.hex_world = hex_world
-        self.rng = rng or _random.Random()
+        self.rng = rng or get_rng()
 
     async def validate(self, world: "World", level: "Level") -> bool:
         if not world.has_component(self.well_id, "WellDrink"):

@@ -13,6 +13,7 @@ from nhc.core.actions._base import Action
 from nhc.core.events import Event, MessageEvent
 from nhc.hexcrawl.model import Biome, HexFeatureType, MinorFeatureType
 from nhc.i18n import t
+from nhc.utils.rng import get_rng
 
 if TYPE_CHECKING:
     from nhc.core.ecs import World
@@ -83,7 +84,7 @@ class SearchSubHexAction(Action):
         self.ecs_world = ecs_world
         self.trodden = trodden
         self.hex_world = hex_world
-        self.rng = rng or random.Random()
+        self.rng = rng or get_rng()
 
     def validate_sync(self) -> bool:
         macro = self.hex_world.exploring_hex
@@ -156,7 +157,7 @@ class ForageSubHexAction(Action):
         super().__init__(actor)
         self.ecs_world = ecs_world
         self.hex_world = hex_world
-        self.rng = rng or random.Random()
+        self.rng = rng or get_rng()
 
     def validate_sync(self) -> bool:
         return (
@@ -215,7 +216,7 @@ class RestSubHexAction(Action):
         super().__init__(actor)
         self.hex_world = hex_world
         self.ecs_world = ecs_world
-        self.rng = rng or random.Random()
+        self.rng = rng or get_rng()
 
     def validate_sync(self) -> bool:
         return (

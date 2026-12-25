@@ -3315,13 +3315,11 @@ class Game:
         when there's no active dungeon to flee from (no-op on the
         overland).
         """
-        import random as _random
-
         if self.level is None or not self.world_type is WorldType.HEXCRAWL:
             return False
         # Damage roll first so the HP state is observable before
         # the dungeon is popped (rendering hooks may read it).
-        rng = self._encounter_rng or _random.Random()
+        rng = self._encounter_rng or get_rng()
         hp = self.world.get_component(self.player_id, "Health")
         if hp is not None and hp.current > 1:
             damage = rng.randint(1, 6)
@@ -3351,8 +3349,6 @@ class Game:
           a later UI-polish piece; today the pipeline just clears
           the pending state and emits a flavour message.
         """
-        import random as _random
-
         from nhc.hexcrawl.encounter import generate_encounter_arena
         from nhc.hexcrawl.encounter_pipeline import EncounterChoice
         from nhc.hexcrawl.seed import dungeon_seed
@@ -3386,7 +3382,7 @@ class Game:
             return True
 
         if choice is EncounterChoice.FLEE:
-            rng = self._encounter_rng or _random.Random()
+            rng = self._encounter_rng or get_rng()
             hp = self.world.get_component(self.player_id, "Health")
             if hp is not None:
                 # 1d4: a bruise, not a killing blow.

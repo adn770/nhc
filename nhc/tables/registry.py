@@ -14,6 +14,7 @@ from nhc.tables.formatter import StrFormatFormatter
 from nhc.tables.loader import load_lang
 from nhc.tables.roller import roll as _roll_entry
 from nhc.tables.types import Table, TableEffect, TableEntry, TableResult
+from nhc.utils.rng import get_rng
 
 
 class UnknownTableError(Exception):
@@ -66,7 +67,7 @@ class TableRegistry:
                 )
 
         if rng is None:
-            rng = random.Random()
+            rng = get_rng()
 
         entry = _roll_entry(table, rng, context)
         variant_index = _pick_variant_index(entry, rng)

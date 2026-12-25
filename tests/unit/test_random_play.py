@@ -58,7 +58,10 @@ def test_it_goes_down_a_dungeon_from_special_room_to_special_room():
 
 
 def test_it_plays_the_same_with_the_same_seed():
-    assert random_play.play(3, 40).said == random_play.play(3, 40).said
+    for seed in (3, 4):
+        first, again = (random_play.play(seed, 150) for _ in range(2))
+        assert first.said == again.said
+        assert first.views == again.views
 
 
 def test_it_closes_a_menu_some_time():
