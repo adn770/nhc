@@ -16,8 +16,8 @@ probability gate from the Rust binding.
 from __future__ import annotations
 
 from typing import Any
-from zlib import crc32
 
+from nhc.rendering.emit.rooftops import on_the_roofs
 from nhc.rendering.ir._fb.Anchor import AnchorT
 from nhc.rendering.ir._fb.FixtureKind import FixtureKind
 from nhc.rendering.ir._fb.FixtureOp import FixtureOpT
@@ -207,42 +207,6 @@ def _stair_ops(level: Any) -> tuple[list[OpEntryT], list[Any]]:
         single.insert(0, _wrap(_make_fixture_op(
             region_ref="", kind=FixtureKind.Stair, anchors=plain, seed=0)))
     return single, things
-
-
-# What has a chimney over it, and how many of them smoke.
-_FIRES = frozenset({"hearth", "oven", "stove"})
-_SMOKING = 6            # of ten
-_MOST_CHIMNEYS = 2
-_CHIMNEY = 1.6          # larger than its fire, to be seen on a map
-_OFF_EAVES = 0.5        # squares
-
-
-def _chimneys(site: Any) -> list[Any]:
-    """The chimneys of the houses of a site: each over a fire that there
-    is inside, so that who sees the roof knows where the kitchen is."""
-    from nhc.dungeon.model import Decor
-
-    out: list[Any] = []
-    for building in getattr(site, "buildings", None) or []:
-        if getattr(building, "roofless", False) or not building.floors:
-            continue
-        inside = building.base_shape.floor_tiles(building.base_rect)
-
-        def clear(x: int, y: int, i: int, j: int) -> float:
-            """How far to move off the eaves, that way."""
-            return _OFF_EAVES * (((x - i, y - j) not in inside)
-                                 - ((x + i, y + j) not in inside))
-
-        fires = [d for d in building.floors[0].decor
-                 if d.thing in _FIRES and (d.x, d.y) in inside]
-        smokes = crc32(building.id.encode()) % 10 < _SMOKING
-        for n, fire in enumerate(fires[:_MOST_CHIMNEYS]):
-            out.append(Decor(
-                "smoking-chimney" if smokes and n == 0 else "chimney",
-                fire.x, fire.y, size=_CHIMNEY,
-                dx=clear(fire.x, fire.y, 1, 0),
-                dy=clear(fire.x, fire.y, 0, 1)))
-    return out
 
 
 def _extent_byte(item: Any) -> int:
@@ -493,10 +457,10 @@ def emit_fixtures(builder: Any) -> list[OpEntryT]:
     # 7. Things: the centrepiece tags of small sites, and decor.
     result.extend(_thing_ops(level, seed, stair_things))
     result.extend(_ops_of(_way_marks(level), seed))
-    # The chimneys stand on the roofs, above all but the crowns of trees.
+    # Chimneys and the like stand on the roofs, above all but the crowns of trees.
     site = getattr(builder, "site", None)
     if site is not None and level is getattr(site, "surface", None):
-        result.extend(_ops_of(_chimneys(site), seed))
+        result.extend(_ops_of(on_the_roofs(site), seed))
 
     # Stable-sort by canopy height so taller features paint last and
     # cover the shorter ones planted beneath them (e.g. a tree's canopy
