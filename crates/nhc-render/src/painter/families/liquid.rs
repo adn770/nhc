@@ -164,7 +164,11 @@ fn pool<P: Painter + ?Sized>(
             }
         }
     }
-    let rim = uncut(region);
+    if material.style == 1 {
+        crust(painter, region, (x0, y0, x1, y1), tones, material.seed);
+    }
+    // Only water goes on beyond the map; the brim of the rest is whole.
+    let rim = if material.style == 0 { uncut(region) } else { region.clone() };
     let light = tones.highlight.with_alpha(0.5);
     painter.stroke_path(&rim, &Paint::solid(light), &round(14.0));
     let dark = tones.shadow.with_alpha(0.6);
@@ -172,8 +176,55 @@ fn pool<P: Painter + ?Sized>(
     painter.pop_clip();
 }
 
+/// How far apart the plates of a crust are.
+const PLATES: f32 = 30.0;
+const CRUST: Color = Color::rgb(0x7A, 0x3A, 0x2C);
+
+/// What has cooled on lava: plates that drift, lit from below at their
+/// edges, with open fire between them.
+fn crust<P: Painter + ?Sized>(
+    painter: &mut P, region: &PathOps, (x0, y0, x1, y1): (f32, f32, f32, f32),
+    tones: &LiquidPalette, seed: u64,
+) {
+    let rings = lines(region);
+    let rim = Near::new(rings.iter().flat_map(|l| water::even(l, 6.0)), PLATES);
+    let span = |a: f32, b: f32| (a / PLATES).floor() as i32..(b / PLATES).ceil() as i32;
+    for j in span(y0, y1) {
+        for i in span(x0, x1) {
+            let mut dice = Dice::new(seed, &[76, i, j]);
+            // They gather in some parts and leave others open.
+            let (ci, cj) = (i.div_euclid(3), j.div_euclid(3));
+            let many = Dice::new(seed, &[77, ci, cj]).between(0.15, 0.85);
+            let at = Vec2::new(
+                (i as f32 + dice.between(0.35, 0.65)) * PLATES,
+                (j as f32 + dice.between(0.35, 0.65)) * PLATES,
+            );
+            let r = PLATES * dice.between(0.22, 0.46);
+            let wet = rings.iter().filter(|l| inside(l, at)).count() % 2 == 1;
+            if dice.unit() > many || !wet || rim.within(at, r * 1.27 + 3.0) {
+                continue;
+            }
+            let sides = 5 + (dice.unit() * 4.0) as i32;
+            let mut plate = PathOps::new();
+            for n in 0..sides {
+                let turn = (n as f32 + dice.between(-0.3, 0.3)) / sides as f32
+                    * std::f32::consts::TAU;
+                let far = r * dice.between(0.75, 1.1);
+                let p = Vec2::new(at.x + far * 1.15 * turn.cos(), at.y + far * turn.sin());
+                if n == 0 { plate.move_to(p); } else { plate.line_to(p); }
+            }
+            plate.close();
+            let glow = Paint::solid(tones.highlight.with_alpha(0.55));
+            painter.stroke_path(&plate, &glow, &round(5.0));
+            let cooled = CRUST.with_alpha(dice.between(0.6, 0.85));
+            painter.fill_path(&plate, &Paint::solid(cooled), FillRule::Winding);
+            painter.stroke_path(&plate, &Paint::solid(tones.shadow), &round(1.0));
+        }
+    }
+}
+
 /// The lines of a path, one for each time the pen is put down.
-fn lines(path: &PathOps) -> Vec<Line> {
+pub(super) fn lines(path: &PathOps) -> Vec<Line> {
     let mut out: Vec<Line> = Vec::new();
     for op in &path.ops {
         match *op {
@@ -434,6 +485,28 @@ mod tests {
             }
             other => panic!("expected FillPath, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn plates_drift_on_lava_and_on_nothing_else() {
+        let plates = |style: u8| {
+            let mut p = MockPainter::default();
+            let mut lake = PathOps::new();
+            lake.move_to(Vec2::new(0.0, 0.0))
+                .line_to(Vec2::new(400.0, 0.0))
+                .line_to(Vec2::new(400.0, 300.0))
+                .line_to(Vec2::new(0.0, 300.0))
+                .close();
+            paint(&mut p, &lake, &Material::new(Family::Liquid, style, 0, 0, 5));
+            p.calls.iter().filter_map(|c| match c {
+                PainterCall::FillPath(path, _, _) => bounds(path),
+                _ => None,
+            }).filter(|b| b.2 - b.0 < 60.0).collect::<Vec<_>>()
+        };
+        assert!(plates(1).len() > 15);
+        assert!(plates(1).iter().all(|b| b.0 > 0.0 && b.1 > 0.0
+            && b.2 < 400.0 && b.3 < 300.0));
+        assert!(plates(0).is_empty());
     }
 
     /// A pond as it comes: no side runs along an axis.
