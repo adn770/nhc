@@ -357,3 +357,20 @@ Then use the tools from Claude Code:
 - `search_tiles` -- locate tiles by terrain or feature
 - `get_autosave_info` -- inspect autosave state and diagnostics
 - `get_henchman_sheets` -- inspect henchman character sheets
+
+## The gallery
+
+`scripts/gallery.py` draws everything the game can draw, over a thousand
+pictures, and a page to look through them, in `debug/mostres/index.html`:
+
+```bash
+.venv/bin/python scripts/gallery.py                      # some two minutes
+.venv/bin/python scripts/gallery.py --only walls,doors   # some sections
+.venv/bin/python scripts/gallery.py --places ~/maps      # and those places
+```
+
+What it shows comes from the lists of the game (`LANDMARKS`, `THINGS`,
+`SPECIAL_ROOMS`...), so a new row in one of them needs nothing here. For a
+new *list*, add a line to `catalogue()`, a function that draws one of its
+things, a section in `scripts/gallery_ca.yaml` and a row in
+`tests/unit/test_gallery.py`, which sees to it that nothing is left out.

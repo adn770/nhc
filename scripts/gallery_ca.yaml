@@ -1,0 +1,403 @@
+# The words of the gallery's page (scripts/gallery.py), in Catalan.
+# The order here is that of the page. What the game itself has a name
+# for is not repeated.
+page:
+  title: "NHC: tot el que sabem dibuixar"
+  lead: "Tot surt de les llistes del joc mateix. Cliqueu una imatge per veure-la sencera, i feu servir les fletxes per passar d'una a l'altra."
+  count: "{things} coses, {pictures} imatges"
+  search: "Cerca: mina, porta, camell…"
+  none: "No hi ha res que es digui així."
+  close: "Tanca"
+  previous: "Anterior"
+  next: "Següent"
+  menu: "Índex"
+sections:
+  worlds:
+    group: "El mapa"
+    title: "Mons"
+    size: large
+    text: "Sis mons sencers i, al final, la boira."
+  lands:
+    group: "El mapa"
+    title: "Terres"
+    size: medium
+    text: "Cada terreny, amb els seus signes i la seva textura."
+  marks:
+    group: "El mapa"
+    title: "Marques"
+    size: small
+    text: "Tot el que pot haver-hi en un hexàgon."
+  mouths:
+    group: "El mapa"
+    title: "Desembocadures"
+    size: medium
+    text: "Rius cada cop més amples que arriben al mar."
+  flowers:
+    group: "El mapa"
+    title: "Flors"
+    size: medium
+    text: "L'interior d'un hexàgon de cada terra, sense riu i amb riu."
+  wild:
+    group: "A l'aire lliure"
+    title: "Camp obert"
+    size: medium
+    text: "On el mapa no marca res també es pot entrar: sol, amb riu, amb llac i amb camí."
+  towns:
+    group: "A l'aire lliure"
+    title: "Pobles i ciutats"
+    size: large
+  houses:
+    group: "A l'aire lliure"
+    title: "Cases, torres i castells"
+    size: medium
+  places:
+    group: "A l'aire lliure"
+    title: "Llocs petits"
+    size: medium
+  landmarks:
+    group: "A l'aire lliure"
+    title: "Llocs singulars"
+    size: medium
+    text: "Cada lloc, tres vegades i, si pot ser, en tres terres diferents."
+  figures:
+    group: "A l'aire lliure"
+    title: "Grans figures"
+    size: medium
+    text: "Tallades al vessant d'un turó o premsades en un prat."
+  interiors:
+    group: "A dins"
+    title: "Edificis per dins"
+    size: medium
+    text: "Un edifici de cada ofici, pis per pis."
+  floors:
+    group: "A dins"
+    title: "Pisos de masmorra"
+    size: large
+    text: "Cada tema, cada planta i els pisos que han quedat inundats, plens de verd o erms."
+  special:
+    group: "A dins"
+    title: "Sales especials"
+    size: medium
+  rooms:
+    group: "A dins"
+    title: "Sales moblades"
+    size: medium
+    text: "La mateixa sala amb els mobles i el paviment de cada ús."
+  written:
+    group: "A dins"
+    title: "Llocs escrits a mà"
+    size: large
+    text: "Els que algú ha dibuixat en un fitxer: cases, masmorres, naus i viles."
+  terrains:
+    group: "Els materials"
+    title: "Aigua, lava i deixalles"
+    size: medium
+    text: "El que hi ha en un pis a més del paviment, i el que hi queda escampat."
+  paving:
+    group: "Els materials"
+    title: "Paviments"
+    size: small
+  grounds:
+    group: "Els materials"
+    title: "Terres de fora"
+    size: small
+    text: "Cadascun sobre herba, amb la seva vora."
+  wear:
+    group: "Els materials"
+    title: "Desgast"
+    size: small
+    text: "El que el temps deixa sobre un paviment."
+  walls:
+    group: "Els materials"
+    title: "Parets"
+    size: small
+  doors:
+    group: "Els materials"
+    title: "Portes i finestres"
+    size: small
+  stairs:
+    group: "Els materials"
+    title: "Escales"
+    size: small
+  roofs:
+    group: "Els materials"
+    title: "Teulades i muralles"
+    size: medium
+  outlines:
+    group: "Els materials"
+    title: "Formes"
+    size: small
+    text: "Per retallar sales i incrustar paviments."
+  patterns:
+    group: "Els materials"
+    title: "Medallons"
+    size: small
+    text: "Dibuixos incrustats al mig d'una sala."
+  runs:
+    group: "Els materials"
+    title: "Línies"
+    size: small
+  things-1:
+    group: "Els objectes"
+    title: "Culte i sepultura"
+    size: small
+  things-2:
+    group: "Els objectes"
+    title: "Pedra treballada"
+    size: small
+  things-3:
+    group: "Els objectes"
+    title: "Magatzem"
+    size: small
+  things-4:
+    group: "Els objectes"
+    title: "Mobles"
+    size: small
+  things-5:
+    group: "Els objectes"
+    title: "Foc"
+    size: small
+  things-6:
+    group: "Els objectes"
+    title: "Passos i mecanismes"
+    size: small
+  things-7:
+    group: "Els objectes"
+    title: "Restes i plantes"
+    size: small
+  things-8:
+    group: "Els objectes"
+    title: "Campament, mas i riba"
+    size: small
+  things-9:
+    group: "Els objectes"
+    title: "Taller i laboratori"
+    size: small
+  things-10:
+    group: "Els objectes"
+    title: "Armes i presó"
+    size: small
+  things-11:
+    group: "Els objectes"
+    title: "Mina"
+    size: small
+  things-12:
+    group: "Els objectes"
+    title: "Naus i màquines"
+    size: small
+  things-13:
+    group: "Els objectes"
+    title: "Llocs singulars"
+    size: small
+  things-14:
+    group: "Els objectes"
+    title: "Senyals per a mapes"
+    size: small
+words:
+  "fog": "Boira del que no s'ha explorat"
+  "river": "amb riu"
+  "lake": "amb llac"
+  "road": "amb camí"
+  "up": "cap amunt"
+  "down": "cap avall"
+  "floor-0": "planta baixa"
+  "floor-1": "primer pis"
+  "floor-2": "segon pis"
+  "hamlet": "Llogaret"
+  "village": "Poble"
+  "town": "Vila"
+  "city": "Ciutat"
+  "village-lands": "El mateix poble a cada terra"
+  "tower-mage": "Torre de mag"
+  "mansion-mage": "Casalot de mag"
+  "mage_residence": "Casa de mag"
+  "barn": "Graner"
+  "inn": "Hostal"
+  "keep": "Castell"
+  "keep-yard": "Pati del castell"
+  "mage": "Casa de mag"
+  "residential": "Casa de veïns"
+  "shop": "Botiga"
+  "stable": "Estable"
+  "temple": "Temple"
+  "training": "Sala d'armes"
+  "tower": "Torre"
+  "horse": "Cavall"
+  "giant": "Gegant"
+  "serpent": "Serp"
+  "sun": "Sol"
+  "spiral": "Espiral"
+  "rings": "Anells"
+  "dungeon": "Masmorra"
+  "crypt": "Cripta"
+  "cave": "Cova"
+  "sewer": "Clavegueres"
+  "castle": "Soterranis de castell"
+  "forest": "Bosc"
+  "abyss": "Abisme"
+  "mine": "Mina"
+  "settlement": "Poblat"
+  "fungal_cavern": "Caverna de fongs"
+  "lava_chamber": "Cambra de lava"
+  "underground_lake": "Llac subterrani"
+  "procedural:radial": "Planta radial"
+  "procedural:crypt": "Planta de cripta"
+  "procedural:mine": "Planta de mina"
+  "flooded": "Inundat"
+  "overgrown": "Ple de verd"
+  "barren": "Erm"
+  "treasury": "Tresoreria"
+  "armory": "Armeria"
+  "library": "Biblioteca"
+  "shrine": "Capelleta"
+  "garden": "Jardí"
+  "zoo": "Gàbies"
+  "nest": "Niu"
+  "lair": "Cau"
+  "barracks": "Dormitori de tropa"
+  "bedroom": "Dormitori"
+  "cellar": "Celler"
+  "forge": "Farga"
+  "hall": "Sala gran"
+  "kitchen": "Cuina"
+  "prison": "Presó"
+  "study": "Estudi"
+  "ruin": "Ruïna"
+  "tavern": "Taverna"
+  "throne-room": "Sala del tron"
+  "bathhouse": "Banys"
+  "chapel": "Capella"
+  "granary": "Graner"
+  "guardroom": "Cos de guàrdia"
+  "laboratory": "Laboratori"
+  "torture-chamber": "Cambra de tortura"
+  "workshop": "Taller"
+  "fountain-room": "Sala de la font"
+  "storeroom": "Magatzem"
+  "camp": "Campament"
+  "circle": "Cercle"
+  "ellipse": "El·lipse"
+  "rect": "Rectangle"
+  "hexagon": "Hexàgon"
+  "octagon": "Octàgon"
+  "ring": "Anell"
+  "wedge": "Falca"
+  "star": "Estrella"
+  "gear": "Engranatge"
+  "flower": "Flor"
+  "crescent": "Lluna"
+  "triangle": "Triangle"
+  "cross": "Creu"
+  "arch": "Arc"
+  "lens": "Lent"
+  "heart": "Cor"
+  "drop": "Gota"
+  "polygon": "Polígon"
+  "blob": "Taca"
+  "tube": "Tub"
+  "disc": "Disc"
+  "runes": "Runes"
+  "braid": "Trena"
+  "frame": "Marc"
+  "plain": "Llis"
+  "cobblestone": "Empedrat"
+  "setts": "Llambordes en espiga"
+  "mosaic": "Mosaic"
+  "brick": "Maó"
+  "flagstone": "Lloses"
+  "fieldstone": "Pedra de camp"
+  "pinwheel": "Molinet"
+  "hopscotch": "Xarranca"
+  "crazy-paving": "Lloses trencades"
+  "ashlar": "Carreus"
+  "oak": "Roure"
+  "pine": "Pi"
+  "walnut": "Noguera"
+  "weathered-wood": "Fusta vella"
+  "parquet": "Parquet"
+  "herringbone": "Espiga"
+  "deck-plate": "Planxa de coberta"
+  "hex-plate": "Planxa hexagonal"
+  "radial-plate": "Planxa radial"
+  "grating": "Reixeta"
+  "tread-plate": "Planxa antilliscant"
+  "ribbed-plate": "Planxa nervada"
+  "ribbed-plate-upright": "Planxa nervada dreta"
+  "black-glass": "Vidre negre"
+  "circuit": "Circuit"
+  "scales": "Escates"
+  "membrane": "Membrana"
+  "machinery": "Maquinària"
+  "stone": "Pedra"
+  "drystone": "Pedra seca"
+  "adobe": "Tova"
+  "iron": "Ferro"
+  "bulkhead": "Mampara"
+  "hull": "Buc"
+  "partition": "Envà de fusta"
+  "stone-partition": "Envà de pedra"
+  "wood": "Fusta"
+  "banded": "Fusta amb ferros"
+  "bronze": "Bronze"
+  "magical": "Màgica"
+  "portcullis": "Rastell"
+  "gate": "Portal"
+  "archway": "Arcada"
+  "iris": "Diafragma"
+  "sliding": "Corredissa"
+  "blast": "Blindada"
+  "force-field": "Camp de força"
+  "window": "Finestra"
+  "straight": "Tram recte"
+  "ladder": "Escala de mà"
+  "trapdoor": "Trapa"
+  "shaft": "Pou"
+  "lift": "Elevador"
+  "hatch": "Escotilla"
+  "pipe": "Canonada"
+  "cable": "Cable"
+  "duct": "Conducte"
+  "stripe": "Franja"
+  "track": "Via"
+  "chain": "Cadena"
+  "root": "Arrel"
+  "fissure": "Fissura"
+  "groove": "Solc"
+  "grid": "Quadrícula"
+  "cracks": "Esquerdes"
+  "scratches": "Rascades"
+  "ripples": "Ondes"
+  "lava-cracks": "Esquerdes de lava"
+  "moss": "Molsa"
+  "blood": "Sang"
+  "ash": "Cendra"
+  "puddles": "Bassals"
+  "frost": "Gebre"
+  "mold": "Floridura"
+  "leaves": "Fulles"
+  "snow": "Neu"
+  "sand": "Sorra"
+  "pollen": "Pol·len"
+  "stains": "Taques"
+  "inscriptions": "Inscripcions"
+  "footprints": "Petjades"
+  "shingle": "Teula de fusta"
+  "thatch": "Palla"
+  "slate": "Pissarra"
+  "fishscale": "Escata de peix"
+  "staggered": "Teula a trencajunt"
+  "gable": "dos vessants"
+  "pyramid": "quatre vessants"
+  "dome": "cúpula"
+  "flat": "pla"
+  "palisade": "Palissada"
+  "fortification": "Muralla"
+  "world": "Món"
+  "water": "Aigua"
+  "grass": "Herba"
+  "lava": "Lava"
+  "chasm": "Avenc"
+  "litter-dungeon": "Deixalles d'una masmorra"
+  "litter-crypt": "Deixalles d'una cripta"
+  "litter-cave": "Deixalles d'una cova"
+  "litter-abyss": "Deixalles de l'abisme"
