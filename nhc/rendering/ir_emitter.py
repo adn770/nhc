@@ -1212,8 +1212,7 @@ def emit_regions(builder: FloorIRBuilder) -> None:
                         shape_tag=region_prefix,
                     )
                     continue
-            if (soft and terrain_kind is not Terrain.GRASS
-                    and len(cluster) > 2):
+            if soft:
                 pools = _shored(cluster, solid, ctx.dungeon_poly)
                 for j, pool in enumerate(pools):
                     builder.add_region(

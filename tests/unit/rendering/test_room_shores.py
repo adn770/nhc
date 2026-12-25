@@ -54,3 +54,16 @@ def test_an_authored_one_keeps_to_its_squares():
     assert all(abs(a[0] - b[0]) < 0.01 or abs(a[1] - b[1]) < 0.01
                for p in shores(level) for a, b in zip(
                    p.exterior.coords, p.exterior.coords[1:]))
+
+
+def test_so_do_the_green_patches():
+    level = next(level for level in (generate_level(GenerationParams(
+        width=80, height=40, depth=3, seed=s)) for s in range(60))
+        if sum(t.terrain is Terrain.GRASS for *_, t in level.iter_world())
+        > 20)
+    ir = FloorIRT.InitFromObj(
+        FloorIR.GetRootAs(bytes(build_floor_ir(level, seed=1)), 0))
+    outlines = [[(v.x, v.y) for v in r.outline.vertices]
+                for r in ir.regions if r.id.decode().startswith("grass.")]
+    assert any(abs(a[0] - b[0]) > 0.3 and abs(a[1] - b[1]) > 0.3
+               for p in outlines for a, b in zip(p, p[1:]))

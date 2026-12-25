@@ -186,6 +186,9 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
     # cover any pond they surround.
     ground = getattr(level.metadata, "ground", "") if getattr(
         level, "metadata", None) else ""
+    if not ground and getattr(
+            getattr(level, "metadata", None), "soft_shores", False):
+        ground = "forest-floor"     # no lawns down there
     for rid in terrain_region_ids["grass"]:
         result.append(_wrap(_make_paint_op(
             region_ref=rid,
