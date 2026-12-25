@@ -3469,6 +3469,12 @@ special_room:
   hourglass:
     name: "El rellotge de sorra"
     text: "Dues sales que es troben en una cintura estreta, i sorra a terra."
+  round-cells:
+    name: "Les cel·les rodones"
+    text: "Quatre portes de ferro, esquena contra esquena, i palla al darrere."
+  buried-ship:
+    name: "La nau enterrada"
+    text: "Un buc de metall fosc, sencer, amb la roca tancada al voltant. Quant de temps fa que és aquí?"
   sealed-tomb:
     name: "La tomba segellada"
     text: "Unes pedres amb runes envolten un pilar gruixut. Sona a buit."

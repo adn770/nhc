@@ -3188,6 +3188,12 @@ special_room:
   hourglass:
     name: "El reloj de arena"
     text: "Dos salas que se encuentran en una cintura estrecha, y arena en el suelo."
+  round-cells:
+    name: "Las celdas redondas"
+    text: "Cuatro puertas de hierro, espalda contra espalda, y paja detrás."
+  buried-ship:
+    name: "La nave enterrada"
+    text: "Un casco de metal oscuro, entero, con la roca cerrada alrededor. ¿Cuánto tiempo lleva aquí?"
   sealed-tomb:
     name: "La tumba sellada"
     text: "Unas piedras con runas rodean un pilar grueso. Suena a hueco."

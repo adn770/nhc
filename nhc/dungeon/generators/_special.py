@@ -679,6 +679,10 @@ def _fill(level: Level, room: Room, plan: SpecialRoom | Chamber, laid: Laid,
     for what in plan.loot:
         if free:
             level.entities.append(_treasure(level, what, free.pop(), rng))
+    if isinstance(plan, Chamber) and plan.prisoner and free:
+        level.entities.append(EntityPlacement(
+            "creature", "adventurer", *free.pop(),
+            {"adventurer_level": max(1, level.depth // 2)}))
     for creature in _guards(level, plan.guards, rng):
         if free:
             x, y = free.pop()

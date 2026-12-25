@@ -252,6 +252,44 @@ def test_two_of_a_floor_are_not_alike():
         pytest.fail("never two")
 
 
+def one(kind, monkeypatch, depth=6):
+    from nhc.dungeon.generators import _special
+
+    monkeypatch.setattr(_special, "kinds_for", lambda *_: {kind: 1.0})
+    for seed in range(40):
+        level = floor(seed, depth=depth, width=120)
+        if any(kind in r.tags for r in level.rooms):
+            yield level
+
+
+def test_somebody_may_be_held_in_the_cells(monkeypatch):
+    held = 0
+    for level in one("round-cells", monkeypatch):
+        cells = [r for r in level.rooms if "chamber" in r.tags]
+        assert len(cells) == 4
+        for cell in cells:
+            door, = [level.tile_at(*s) for s in cell.floor_tiles()
+                     if level.tile_at(*s).feature]
+            assert door.feature == "door_locked"
+            held += any(e.entity_id == "adventurer"
+                        and (e.x, e.y) in cell.floor_tiles()
+                        for e in level.entities)
+    assert held >= 5
+
+
+def test_a_ship_has_all_its_parts_each_with_its_own_hatch(monkeypatch):
+    seen = 0
+    for level in one("buried-ship", monkeypatch):
+        parts = [r for r in level.rooms if "chamber" in r.tags]
+        assert len(parts) == 3
+        for part in parts:
+            assert part.walls == "bulkhead" and len(part.floor_tiles()) > 9
+            assert sum(bool(level.tile_at(*s).feature)
+                       for s in part.floor_tiles()) == 1
+        seen += 1
+    assert seen
+
+
 # ── Drawn ──────────────────────────────────────────────────────
 
 

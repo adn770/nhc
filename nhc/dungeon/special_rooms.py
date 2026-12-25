@@ -35,6 +35,7 @@ class Chamber:
     things: tuple[str, ...] = ()
     loot: Loot = ()
     guards: int = 0
+    prisoner: bool = False          # who would go along with whoever comes
 
 
 @dataclass(frozen=True)
@@ -432,6 +433,56 @@ def three_idols(rng: random.Random, depth: int) -> SpecialRoom:
         guards=3, seal="idol")
 
 
+def round_cells(rng: random.Random, depth: int) -> SpecialRoom:
+    """Four cells back to back, in the middle of a round hall."""
+    held = rng.randrange(4) if rng.random() < 0.6 else -1
+    rich = rng.choice([i for i in range(4) if i != held])
+    cells = []
+    for i in range(4):
+        x, y = compass(90 * i + 45, 2.6, (8.5, 8.5))
+        cells.append(Chamber(
+            (f"wedge 11 at 8.5:8.5 from {90 * i} to {90 * i + 90}",),
+            compass(90 * i + 45, 5.5, (8.5, 8.5)),
+            floor="flagstone", style="iron", shut="door_locked",
+            things=(f"straw-bed on {x:.1f}:{y:.1f}", "bones"),
+            loot=("chest", "prize") if i == rich else (),
+            guards=int(i not in (held, rich) and rng.random() < 0.5),
+            prisoner=i == held))
+    return SpecialRoom(
+        (17, 17), ("circle 17 at 8.5:8.5",),
+        floor=rng.choice(("flagstone", "cobblestone", "setts")),
+        things=("torch x4 in ring 16 from 45", "stocks", "bones x2"),
+        chambers=tuple(cells), loot=("gold",), guards=3)
+
+
+def buried_ship(rng: random.Random, depth: int) -> SpecialRoom:
+    """All of one: a bridge, a hold and the engines, on their own keel."""
+    hull = "ellipse 19x8 at 10.5:6.5"
+    dark = {"walls": "bulkhead", "style": "sliding"}
+    return SpecialRoom(
+        (21, 13), ("rough ellipse 21.6x13.6 at 10.5:6.5",),
+        floor="cave", wear=("ash", "cracks", "scratches"),
+        things=("wreckage x5", "crack x3", "loose-cables x2", "pylon"),
+        chambers=(
+            Chamber((hull, "cut rect 14x9 at 14:6.5"), (5.5, 3.6),
+                    floor="deck-plate", **dark,
+                    things=("console on 2.5:6.5 facing east",
+                            "pilot-seat on 4:6.5 facing west"),
+                    loot=("gem", "prize")),
+            Chamber((hull, "cut rect 7x9 at 3.5:6.5",
+                     "cut rect 7x9 at 17.5:6.5"), (10.5, 10.5),
+                    floor="hex-plate", **dark,
+                    things=("cryo-pod on 8.5:4.5", "cryo-pod on 10.5:4.5",
+                            "open-pod on 12.5:4.5", "crate x2",
+                            "data-bank on 8.5:8.5"),
+                    loot=("prize",), guards=2),
+            Chamber((hull, "cut rect 14x9 at 7:6.5"), (15.5, 3.7),
+                    floor="grating", **dark, shut="door_locked",
+                    things=("reactor on 16.5:6.5 size 2",),
+                    loot=("prize", "prize"))),
+        loot=("gold",), guards=2)
+
+
 @dataclass(frozen=True)
 class Sort:
     """Where a kind of special room is found."""
@@ -470,6 +521,8 @@ SPECIAL_ROOMS: dict[str, Sort] = {
     "ring-maze": Sort(ring_maze, ("dungeon", "crypt", "castle", "abyss")),
     "great-hand": Sort(great_hand),
     "hourglass": Sort(hourglass, ("dungeon", "crypt", "castle", "abyss")),
+    "round-cells": Sort(round_cells, ("dungeon", "castle", "abyss")),
+    "buried-ship": Sort(buried_ship, deep=6, weight=0.5),
     "sealed-tomb": Sort(sealed_tomb),
     "three-idols": Sort(three_idols, ("dungeon", "crypt", "castle",
                                       "abyss")),

@@ -3105,6 +3105,12 @@ special_room:
   hourglass:
     name: "The hourglass"
     text: "Two halls that meet at a narrow waist, and sand on the floor."
+  round-cells:
+    name: "The round cells"
+    text: "Four iron doors, back to back, and straw behind them."
+  buried-ship:
+    name: "The buried ship"
+    text: "A hull of dark metal, whole, with the rock closed about it. How long has it been here?"
   sealed-tomb:
     name: "The sealed tomb"
     text: "Stones carved with runes stand about a thick pillar. It sounds hollow."
