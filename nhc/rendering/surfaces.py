@@ -69,6 +69,7 @@ FLOORS: dict[str, Callable[[int], Any]] = {
     "forest-floor": _earth(m.EARTH_FOREST_FLOOR),
     "marsh": _earth(m.EARTH_MARSH),
     "ash": _earth(m.EARTH_ASH),
+    "chalk": _earth(m.EARTH_CHALK),
     # The rock of a cave, as a cave level has it (``walls: cave``)
     "cave": lambda seed: m.material_cave(seed=0),
     # Cultivated
@@ -102,13 +103,14 @@ GROUNDS: dict[str, tuple[str, str]] = {
     "gravel": ("grava", "gravilla"),
     "cobbled-dirt": ("terra empedrada", "tierra empedrada"),
     "snow": ("neu", "nieve"), "ash": ("cendra", "ceniza"),
+    "chalk": ("creta", "creta"),
     "ploughed": ("llaurat", "labrado"), "wheat": ("blat", "trigo"),
     "stubble": ("rostoll", "rastrojo"), "vegetables": ("hort", "huerto"),
     "vineyard": ("vinya", "viña"),
 }
 # Wild ground has no straight edges.
 WILD = frozenset({"meadow", "heath", "forest-floor", "marsh", "mud", "sand",
-                  "snow", "ash", "dry-grass", "dirt"})
+                  "snow", "ash", "chalk", "dry-grass", "dirt"})
 
 
 def find_ground(word: str) -> str:

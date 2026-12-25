@@ -179,7 +179,7 @@ flowing edge. They all serve as `outdoors.ground` and as the floor of a room too
 | | |
 |---|---|
 | Cultivated | `ploughed`, `wheat`, `stubble`, `vegetables`, `vineyard` |
-| Wild | `grass`, `dry-grass`, `meadow`, `heath`, `forest-floor`, `marsh`, `sand`, `snow`, `ash` |
+| Wild | `grass`, `dry-grass`, `meadow`, `heath`, `forest-floor`, `marsh`, `sand`, `snow`, `ash`, `chalk` |
 | Trodden | `dirt`, `mud`, `gravel`, `cobbled-dirt` |
 
 ```yaml

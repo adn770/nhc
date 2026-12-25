@@ -781,7 +781,7 @@ FINDS_OF: dict[Biome, tuple[Callable[[Country], None], ...]] = {
     Biome.FOREST: (brambles, cold_camp, wild_bees, mushrooms, herbs, woodcutters,
                    old_stones, pit_trap, lost_traveller, fallen_shrine),
     Biome.HILLS: (brambles, sheepfold, cold_camp, old_stones, lone_grave, herbs,
-                  lost_traveller, big_nest, great_figure("snow")),
+                  lost_traveller, big_nest, great_figure("chalk")),
     Biome.MOUNTAIN: (big_nest, lost_traveller, old_stones, cold_camp,
                      fallen_shrine),
     Biome.MARSH: (lost_traveller, herbs, mushrooms, fallen_shrine,

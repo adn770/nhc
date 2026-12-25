@@ -530,7 +530,7 @@ def _figure(site_id: str, rng: random.Random, tag: str, *, biome: Biome,
     """A hillside with a horse, a giant or a sun cut into its turf."""
     land = begin(site_id, rng, biome, tier, road, water, theme)
     kind = {Biome.SANDLANDS: "gravel", Biome.ICELANDS: "gravel",
-            Biome.DRYLANDS: "sand"}.get(biome, "snow")
+            Biome.DRYLANDS: "sand"}.get(biome, "chalk")
     heart = None
     for name in rng.sample(sorted(CUT), len(CUT)):
         if heart := draw(land, CUT[name], kind):

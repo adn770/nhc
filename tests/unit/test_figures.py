@@ -73,3 +73,16 @@ def test_one_can_make_a_wish_at_its_heart(luck, said, monkeypatch):
     assert room.level.decor[0].used
     if said == "wish_luck":
         assert room.of("StatusEffect").blessed >= wonders.LUCK
+
+
+def test_a_figure_on_a_green_hill_is_cut_down_to_chalk() -> None:
+    from nhc.hexcrawl.model import Biome, MinorFeatureType
+    from nhc.sites.landmarks import assemble_landmark
+
+    for biome, ground in ((Biome.HILLS, "chalk"), (Biome.DRYLANDS, "sand"),
+                          (Biome.ICELANDS, "gravel")):
+        site = assemble_landmark(
+            "f", random.Random(3), feature=MinorFeatureType.HILL_FIGURE,
+            biome=biome)
+        assert ground in {p.kind for p in site.surface.patches}
+        assert "snow" not in {p.kind for p in site.surface.patches}
