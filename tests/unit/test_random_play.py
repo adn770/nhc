@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import importlib.util
+import logging
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -23,8 +26,29 @@ def test_it_wanders_the_land():
 
 
 def test_its_games_can_be_saved(caplog):
+    caplog.set_level(logging.DEBUG, "nhc")
     random_play.play(1, 60)
-    assert "Autosave" not in caplog.text
+    assert [r for r in caplog.records if "Autosave" in r.message]
+    assert not [r.message for r in caplog.records
+                if r.levelno >= logging.ERROR]
+
+
+def test_it_waits_for_the_last_save(monkeypatch):
+    """A save made behind one's back may start late, and the folder it
+    goes to is about to be thrown away."""
+    from nhc.core import autosave
+
+    began = []
+
+    class Late(threading.Thread):
+        def run(self):
+            began.append(self)
+            time.sleep(0.5)
+            super().run()
+
+    monkeypatch.setattr(autosave.threading, "Thread", Late)
+    random_play.play(1, 60)
+    assert began and not any(thread.is_alive() for thread in began)
 
 
 def test_it_goes_down_a_dungeon_from_special_room_to_special_room():

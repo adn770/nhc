@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 
 _save_lock = threading.Lock()
 
+THREAD = "autosave"      # the name of the threads that write it
 _DEFAULT_DIR = Path.home() / ".nhc" / "saves"
 _DEFAULT_PATH = _DEFAULT_DIR / "autosave.nhc"
 AUTOSAVE_VERSION = 2
@@ -230,12 +231,14 @@ def autosave(
 ) -> None:
     """Save complete game state to disk (fast binary format).
 
-    Payload is snapshotted on the calling thread; pickle, compress,
-    and write run in a background thread when *blocking* is False.
+    The state is pickled on the calling thread: the payload holds the
+    live objects of the game, which goes on changing them. Compressing
+    and writing it, which is most of the work, runs in a background
+    thread when *blocking* is False.
     """
     save_dir_resolved, save_path = _resolve(save_dir)
     try:
-        payload = _build_payload(game)
+        payload = pickle.dumps(_build_payload(game), protocol=5)
         turn = game.turn
     except Exception:
         logger.error("Autosave payload build failed", exc_info=True)
@@ -246,9 +249,7 @@ def autosave(
             with _save_lock:
                 save_dir_resolved.mkdir(parents=True, exist_ok=True)
                 key = _load_or_create_key(save_dir)
-                compressed = zlib.compress(
-                    pickle.dumps(payload, protocol=5), level=1,
-                )
+                compressed = zlib.compress(payload, level=1)
                 data = _sign(key, compressed)
                 tmp_path = save_path.with_suffix(".tmp")
                 tmp_path.write_bytes(data)
@@ -260,7 +261,8 @@ def autosave(
     if blocking:
         _write()
     else:
-        threading.Thread(target=_write, daemon=True).start()
+        threading.Thread(
+            target=_write, name=THREAD, daemon=True).start()
 
 
 def auto_restore(game: "Game", save_dir: Path | None = None) -> bool:

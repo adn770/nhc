@@ -20,6 +20,7 @@ import faulthandler
 import random
 import sys
 import tempfile
+import threading
 import traceback
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
@@ -31,6 +32,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import nhc.core.game as game_module
+from nhc.core.autosave import THREAD
 from nhc.entities.registry import EntityRegistry
 from nhc.hexcrawl.mode import GameMode
 from nhc.i18n import init as i18n_init
@@ -174,6 +176,10 @@ def play(seed: int, turns: int, *, dungeon: bool = False, lang: str = "ca",
             game_module.SPECIAL_ROOM_SHARE = share
             if patience:
                 faulthandler.cancel_dump_traceback_later()
+            # The last save may still be on its way to the folder.
+            for thread in threading.enumerate():
+                if thread.name == THREAD:
+                    thread.join()
     return client.played
 
 

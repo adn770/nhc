@@ -251,6 +251,31 @@ class TestRoundTrip:
         assert game2._seen_creatures == {10, 20}
 
 
+class TestBehindTheScenes:
+    def test_what_happens_after_a_save_is_not_in_it(
+        self, tmp_path, monkeypatch,
+    ):
+        """The game goes on while its save is still being written."""
+        from nhc.core import autosave as module
+
+        late = []
+
+        class Late(module.threading.Thread):
+            def start(self):
+                late.append(self)
+
+        monkeypatch.setattr(module.threading, "Thread", Late)
+        game = _make_game()
+        game.level.name = "before"
+        autosave(game, tmp_path, blocking=False)
+        game.level.name = "after"
+        late[0].run()
+
+        restored = _make_game()
+        assert auto_restore(restored, tmp_path)
+        assert restored.level.name == "before"
+
+
 class TestPickleRoundTrip:
     """Test the full pickle+zlib serialization path."""
 
