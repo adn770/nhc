@@ -223,7 +223,7 @@ def test_a_spyglass_shows_the_land_once_a_day():
 def test_every_piece_of_gear_exists_and_what_is_no_gear_is_not_used():
     for kind in gear.GEAR:
         assert EntityRegistry.get_item(kind)
-    room = Room(items=("rope",))
+    room = Room(items=("chalk",))
     action = UseItemAction(room.hero, room.of("Inventory").slots[0])
     assert not asyncio.run(action.validate(room.world, room.level))
 
@@ -238,7 +238,7 @@ def test_every_word_is_translated(lang):
 def test_the_web_client_offers_to_use_it():
     from nhc.rendering.web_client import item_types
 
-    room = Room(items=("net", "rope", "bread"))
+    room = Room(items=("net", "chalk", "bread"))
     types = [item_types(room.world, i) for i in room.of("Inventory").slots]
     assert types == [["tool"], [], ["consumable"]]
 
@@ -372,3 +372,171 @@ def test_all_of_them_come_through_the_door():
                 asyncio.run(action.execute(room.world, room.level))
     xs = [room.world.get_component(o, "Position").x for o in orcs]
     assert max(xs) < 8, xs
+
+
+# ── the rest of the pack ─────────────────────────────────────
+
+def _helpless(room, x=4, y=3):
+    from nhc.entities.components import StatusEffect
+    return _foe(room, x, y, StatusEffect=StatusEffect(webbed=5))
+
+
+@pytest.mark.parametrize("kind", ["drill", "mirror"])
+def test_one_can_see_who_is_behind_a_door(kind):
+    room = _behind_a_door(Room(items=(kind,)))
+    item = room.of("Inventory").slots[0]
+    assert _use(room, item) == [t("gear.no_door")]
+    room.of("Position").x = 7
+    assert _use(room, item) == [t("gear.peek_nobody")]
+    _foe(room, 12, 3), _foe(room, 13, 3)
+    assert "orc (2)" in _use(room, item)[0]
+
+
+@pytest.mark.parametrize("kind", ["metal_file", "saw"])
+def test_a_lock_can_be_cut(kind, lucky):
+    room = Room(items=(kind,))
+    item = room.of("Inventory").slots[0]
+    assert _use(room, item) == [t("gear.no_lock")]
+    room.level.tile_at(4, 3).feature = "door_locked"
+    _use(room, item)
+    assert room.level.tile_at(4, 3).feature == "door_closed"
+
+
+@pytest.mark.parametrize("kind", ["padlock", "chain"])
+def test_a_door_can_be_locked(kind):
+    room = Room(items=(kind,))
+    room.level.tile_at(4, 3).feature = "door_closed"
+    _use(room, room.of("Inventory").slots[0])
+    assert room.level.tile_at(4, 3).feature == "door_locked"
+
+
+@pytest.mark.parametrize("kind", ["manacles", "rope"])
+def test_the_helpless_are_taken_prisoner_for_one_reward(kind, lucky):
+    from nhc.core.actions._death import strike_dead
+
+    room = Room(items=(kind,))
+    item = room.of("Inventory").slots[0]
+    free = _foe(room, 4, 4)
+    assert _use(room, item) == [t("gear.nobody_helpless")]
+    held = _helpless(room)
+    _use(room, item)
+    ai = room.world.get_component(held, "AI")
+    assert ai.behavior == "idle" and room.of("Player").xp > 0
+    assert room.world.get_component(free, "AI").behavior != "idle"
+    events = []
+    strike_dead(room.world, held, room.hero, events)
+    assert events[0].max_hp == 0
+
+
+def test_a_hook_fetches_what_is_out_of_reach():
+    room = Room(items=("grappling_hook",))
+    hook = room.of("Inventory").slots[0]
+    assert _use(room, hook) == [t("gear.nothing_to_fetch")]
+    rope = EntityRegistry.get_item("rope")
+    rope["Position"] = Position(7, 3, "t")
+    room.world.create_entity(rope)
+    _use(room, hook)
+    assert room.lying() == ["rope"]
+
+
+def test_garlic_and_wolfsbane_keep_their_own_enemies_off(lucky):
+    for herb, parts, kind in (("garlic", {"Undead": Undead()}, None),
+                              ("wolfsbane", {}, "wolf")):
+        room = Room(items=(herb,))
+        if kind:
+            made = EntityRegistry.get_creature(kind)
+            made["Position"] = Position(6, 3, "t")
+            foe = room.world.create_entity(made)
+        else:
+            foe = _foe(room, **parts)
+        orc = _foe(room, 6, 6)
+        _use(room, room.of("Inventory").slots[0])
+        assert room.world.get_component(foe, "AI").state == "fleeing"
+        assert room.world.get_component(orc, "AI").state == "engaged"
+        assert room.carried() == []
+
+
+def test_paint_hides_one_and_a_bladder_lets_one_dive():
+    room = Room(items=("face_paint", "air_bladder"))
+    paint, bladder = list(room.of("Inventory").slots)
+    _use(room, paint)
+    _use(room, bladder)
+    status = room.of("StatusEffect")
+    assert status.invisible > 0 and status.water_breathing > 0
+
+
+def test_false_jewels_distract_the_greedy():
+    room = Room(items=("fake_jewels",))
+    greedy, beast = _foe(room, 5, 3), _foe(room, 5, 5)
+    room.world.get_component(greedy, "AI").faction = "goblinoid"
+    room.world.get_component(beast, "AI").faction = "beast"
+    _use(room, room.of("Inventory").slots[0])
+    held = [getattr(room.world.get_component(e, "StatusEffect"),
+                    "paralyzed", 0) for e in (greedy, beast)]
+    assert held[0] > 0 and held[1] == 0
+
+
+def test_light_burns_something():
+    room = Room(items=("candles", "tinderbox", "lantern", "lamp_oil"))
+    candles, _, lantern, _ = list(room.of("Inventory").slots)
+    _use(room, candles)
+    short = room.of("StatusEffect").infravision
+    _use(room, lantern)
+    assert 0 < short < room.of("StatusEffect").infravision
+    assert room.carried() == ["tinderbox", "lantern"]
+    assert _use(room, lantern) == [t("gear.no_oil")]
+
+
+def test_a_drink_of_water_once_a_day():
+    room = Room(items=("waterskin",))
+    skin = room.of("Inventory").slots[0]
+    _use(room, skin)
+    assert room.of("Health").current > 5
+    assert _use(room, skin) == [t("gear.skin_empty")]
+
+
+def test_pans_and_a_flame_make_a_kitchen():
+    room = Room(items=("pots_and_pans", "fish"))
+    pans = room.of("Inventory").slots[0]
+    assert _use(room, pans) == [t("gear.no_flame")]
+    room.give("tinderbox")
+    _use(room, pans)
+    assert "fish" not in room.carried() and room.of("Hunger").current > 300
+
+
+def test_a_diary_teaches_and_wants_ink():
+    room = Room(items=("blank_book",))
+    book = room.of("Inventory").slots[0]
+    assert _use(room, book) == [t("gear.no_ink")]
+    room.give("quill_and_ink")
+    _use(room, book)
+    xp = room.of("Player").xp
+    assert xp > 0
+    _use(room, book)
+    assert room.of("Player").xp == xp
+
+
+def test_dice_win_until_they_do_not(monkeypatch):
+    room = Room(items=("loaded_dice",))
+    dice = room.of("Inventory").slots[0]
+    assert _use(room, dice) == [t("gear.dice_alone")]
+    drunk = _foe(room, 4, 3)
+    room.world.get_component(drunk, "AI").behavior = "idle"
+    monkeypatch.setattr(gear, "d20", lambda: 15)
+    _use(room, dice)
+    assert room.of("Player").gold > 0
+    monkeypatch.setattr(gear, "_rested", lambda *a: True)
+    monkeypatch.setattr(gear, "d20", lambda: 1)
+    _use(room, dice)
+    assert room.world.get_component(drunk, "AI").behavior != "idle"
+    assert room.carried() == []
+
+
+def test_a_rod_is_used_beside_water():
+    from nhc.dungeon.model import Terrain
+    room = Room(items=("fishing_rod",))
+    rod = room.of("Inventory").slots[0]
+    assert _use(room, rod) == [t("gear.no_water")]
+    room.level.tile_at(4, 3).terrain = Terrain.WATER
+    assert _use(room, rod)[0] in (t("nature.fish_none"),
+                                  t("nature.fish_caught"))

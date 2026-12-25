@@ -3,6 +3,7 @@
 from nhc.entities.components import (
     AI, BlocksMovement, Health, LootTable, Renderable,
     RequiresMagicWeapon, Stats, Weapon,
+    Wolfkin,
 )
 from nhc.entities.registry import EntityRegistry, creature_desc
 
@@ -16,6 +17,7 @@ def create_werewolf() -> dict:
         "Stats": Stats(strength=3, dexterity=3, constitution=3),
         "Health": Health(current=18, maximum=18),
         "Weapon": Weapon(damage="1d8"),
+        "Wolfkin": Wolfkin(),
         "AI": AI(behavior="aggressive_melee", morale=9, faction="beast"),
         "BlocksMovement": BlocksMovement(),
         "RequiresMagicWeapon": RequiresMagicWeapon(),

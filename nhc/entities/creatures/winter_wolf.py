@@ -8,6 +8,7 @@ from nhc.entities.components import (
     Renderable,
     Stats,
     Weapon,
+    Wolfkin,
 )
 from nhc.entities.registry import EntityRegistry, creature_desc
 
@@ -21,6 +22,7 @@ def create_winter_wolf() -> dict:
         "Health": Health(current=17, maximum=17),
         "Weapon": Weapon(damage="2d4"),
         "FrostBreath": FrostBreath(dice="1d6"),
+        "Wolfkin": Wolfkin(),
         "AI": AI(behavior="aggressive_melee", morale=8),
         "BlocksMovement": BlocksMovement(),
     }

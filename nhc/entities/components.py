@@ -59,6 +59,8 @@ class AI:
     cowed: bool = False
     # Where a noise came from, until one has been to look.
     heard: tuple[int, int] | None = None
+    # A prisoner: the reward for beating it has been given.
+    bound: bool = False
 
 
 @dataclass
@@ -382,6 +384,11 @@ class StatusEffect:
     water_breathing: int = 0  # turns remaining (survive water tiles)
     confused: int = 0       # turns remaining (random movement)
     blinded: int = 0        # turns remaining (cannot see, reduced FOV)
+
+
+@dataclass
+class Wolfkin:
+    """Tag: a wolf or a lycanthrope, that cannot abide wolfsbane."""
 
 
 @dataclass

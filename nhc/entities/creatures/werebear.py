@@ -3,6 +3,7 @@
 from nhc.entities.components import (
     AI, BlocksMovement, Health, LootTable, Renderable,
     RequiresMagicWeapon, Stats, Weapon,
+    Wolfkin,
 )
 from nhc.entities.registry import EntityRegistry, creature_desc
 
@@ -16,6 +17,7 @@ def create_werebear() -> dict:
         "Stats": Stats(strength=5, dexterity=2, constitution=4),
         "Health": Health(current=27, maximum=27),
         "Weapon": Weapon(damage="1d10"),
+        "Wolfkin": Wolfkin(),
         "AI": AI(behavior="guard", morale=10, faction="neutral"),
         "BlocksMovement": BlocksMovement(),
         "RequiresMagicWeapon": RequiresMagicWeapon(),

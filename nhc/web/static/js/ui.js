@@ -222,6 +222,9 @@ const UI = {
     if (types.includes("throwable")) {
       actions.push({ action: "throw", label: L.throw || "Throw" });
     }
+    if (types.includes("missile") && item.equipped) {
+      actions.push({ action: "throw", label: L.shoot || "Shoot" });
+    }
     if (NHC.stats && NHC.stats.has_henchmen) {
       actions.push({ action: "give", label: L.give || "Give" });
     }

@@ -68,7 +68,10 @@ def strike_dead(
     health = world.get_component(entity, "Health")
     name = _entity_name(world, entity)
     events.append(CreatureDied(
-        entity=entity, killer=killer, max_hp=health.maximum))
+        entity=entity, killer=killer,
+        # There is nothing to learn from killing a prisoner.
+        max_hp=0 if getattr(world.get_component(entity, "AI"),
+                            "bound", False) else health.maximum))
     events.append(MessageEvent(text=_msg(
         said, world, actor=killer, target=entity)))
     _emit_henchman_died(world, entity, events)

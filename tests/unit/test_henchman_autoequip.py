@@ -2,6 +2,7 @@
 
 import pytest
 
+from nhc.rules.chargen import WEAPON_TABLE
 from nhc.ai.henchman_ai import auto_equip_best, decide_henchman_action
 from nhc.core.actions import GiveItemAction, PickupItemAction
 from nhc.core.ecs import World
@@ -451,10 +452,7 @@ class TestHenchmanStartingItems:
         assert len(items) > 0
         # Should have at least a weapon from chargen
         has_weapon = any(
-            item_id in (
-                "dagger", "club", "short_sword", "sword",
-                "spear", "axe", "mace",
-            )
+            item_id in WEAPON_TABLE
             for item_id in items
         )
         assert has_weapon

@@ -57,8 +57,10 @@ def _on_this_side(level: "Level", start: Square, reach: int,
     return seen
 
 
-def listen(world: "World", level: "Level", actor: int) -> list[Event]:
-    """Put an ear to a closed door beside one, if there is any."""
+def beyond(world: "World", level: "Level", actor: int,
+           ) -> list[int] | None:
+    """Who is on the far side of a closed door beside one; None if there
+    is no such door."""
     pos = world.get_component(actor, "Position")
     here = (pos.x, pos.y)
     for dx, dy in STEPS:
@@ -73,10 +75,7 @@ def listen(world: "World", level: "Level", actor: int) -> list[Event]:
                 _closed_door_blocks(level, *here, *there)):
             break
     else:
-        return []
-    stats = world.get_component(actor, "Stats")
-    if d20() + (stats.wisdom if stats else 0) < 7:
-        return [MessageEvent(text=t("door.unsure"))]
+        return None
     near = _on_this_side(level, here, HEARING)
     # A door in the middle of its square has the square to itself.
     starts = [there] if ahead.walkable else []
@@ -87,9 +86,18 @@ def listen(world: "World", level: "Level", actor: int) -> list[Event]:
     far: set[Square] = set()
     for start in starts:
         far |= _on_this_side(level, start, HEARING, near)
-    heard = [eid for eid, _, at in world.query("AI", "Position")
-             if at.level_id == pos.level_id
-             and (at.x, at.y) in far - near]
+    return [eid for eid, _, at in world.query("AI", "Position")
+            if at.level_id == pos.level_id and (at.x, at.y) in far - near]
+
+
+def listen(world: "World", level: "Level", actor: int) -> list[Event]:
+    """Put an ear to a closed door beside one, if there is any."""
+    heard = beyond(world, level, actor)
+    if heard is None:
+        return []
+    stats = world.get_component(actor, "Stats")
+    if d20() + (stats.wisdom if stats else 0) < 7:
+        return [MessageEvent(text=t("door.unsure"))]
     if not heard:
         key = "silence"
     elif any(world.has_component(eid, "Undead") for eid in heard):

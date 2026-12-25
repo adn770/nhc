@@ -1,4 +1,4 @@
-"""Ranged actions: throw potions and zap wands."""
+"""Ranged actions: throw things, shoot arrows and zap wands."""
 
 from __future__ import annotations
 
@@ -7,15 +7,18 @@ from typing import TYPE_CHECKING
 
 from nhc.core.actions._base import Action
 from nhc.core.actions._death import strike_dead
-from nhc.core.actions._helpers import _entity_name, tempered
+from nhc.core.actions._helpers import (
+    _entity_name, _msg, armor_bonus, tempered,
+)
+from nhc.core.actions._spot import Spot
 from nhc.core.events import (
-    DoorOpened, Event, ItemUsed, MessageEvent,
+    CreatureAttacked, DoorOpened, Event, ItemUsed, MessageEvent,
 )
 from nhc.dungeon.model import SurfaceType, Terrain
-from nhc.entities.components import Poison, StatusEffect
+from nhc.entities.components import Poison, Position, StatusEffect
 from nhc.i18n import t
 from nhc.rules.combat import apply_damage, heal as do_heal, is_dead
-from nhc.utils.rng import get_rng, roll_dice
+from nhc.utils.rng import d20, get_rng, roll_dice, roll_dice_max
 
 if TYPE_CHECKING:
     from nhc.core.ecs import World
@@ -32,8 +35,113 @@ def _bury(
         strike_dead(world, target, killer, events)
 
 
+# What shoots, and must be in hand for it. A sling finds its own stones.
+LAUNCHERS = ("bow", "crossbow", "sling")
+LAST_ARROW = 0.05       # of a quiver, at each shot
+IMPROVISED = "1d3"      # what was not made to be thrown
+BLUNT = {"hammer": "1d4", "torch": "1d4", "crowbar": "1d4"}
+HOLY_WATER = "2d6"
+BLIND_PENALTY = 4
+
+WORDS = tuple(f"missile.{k}" for k in (
+    "not_in_hand", "no_arrows", "shoot", "last_arrow", "holy", "splash"))
+
+
+def launcher(world: "World", item: int) -> str:
+    """The kind of bow or sling that an item is, if it is one."""
+    known = world.get_component(item, "RegistryId")
+    kind = known.item_id.split("_plus")[0] if known else ""
+    return kind if kind in LAUNCHERS else ""
+
+
+def _strikes(world: "World", actor: int, target: int, item: int,
+             die: str) -> int:
+    """The harm that a missile does, none if it goes wide."""
+    mine = world.get_component(actor, "Stats")
+    theirs = world.get_component(target, "Stats")
+    status = world.get_component(actor, "StatusEffect")
+    weapon = world.get_component(item, "Weapon")
+    magic = weapon.magic_bonus if weapon else 0
+    roll = d20()
+    total = (roll + magic + (mine.dexterity if mine else 0)
+             - (BLIND_PENALTY if status and status.blinded > 0 else 0))
+    armour = (10 + (theirs.dexterity if theirs else 0)
+              + armor_bonus(world, target))
+    if roll == 1 or roll < 20 and total < armour:
+        return 0
+    harm = roll_dice_max(die) if roll == 20 else roll_dice(die)
+    return max(1, harm + magic)
+
+
+def _fly(world: "World", level: "Level", actor: int, item: int,
+         target: int) -> list[Event]:
+    """Shoot from a bow, or throw what is no potion."""
+    spot = Spot(world, level, actor, "bed", 0, 0)
+    equip = world.get_component(actor, "Equipment")
+    known = world.get_component(item, "RegistryId")
+    kind = known.item_id if known else ""
+    weapon = world.get_component(item, "Weapon")
+    shot = launcher(world, item)
+    said: list[str] = []
+    if shot:
+        if equip is None or equip.weapon != item:
+            return [MessageEvent(text=t("missile.not_in_hand"))]
+        quiver = None if shot == "sling" else spot.carried(("arrows",))
+        if quiver is None and shot != "sling":
+            return [MessageEvent(text=t("missile.no_arrows"))]
+        said.append(t("missile.shoot", target=_entity_name(world, target)))
+        if quiver and get_rng().random() < LAST_ARROW:
+            spot.use_up(quiver[0])
+            said.append(t("missile.last_arrow"))
+    else:
+        said.append(t("ui.throw_at", item=_entity_name(world, item),
+                      target=_entity_name(world, target)))
+        spot.world.get_component(actor, "Inventory").slots.remove(item)
+        if equip is not None and equip.weapon == item:
+            equip.weapon = None
+        at = world.get_component(target, "Position")
+        world.add_component(item, "Position", Position(
+            x=at.x, y=at.y, level_id=at.level_id))
+    events: list[Event] = [MessageEvent(text=line) for line in said]
+
+    # Whoever is shot at wants to know who it was.
+    ai, here = world.get_component(target, "AI"), spot.pos
+    if ai is not None and not world.has_component(target, "Henchman"):
+        ai.heard = (here.x, here.y)
+
+    ward = world.get_component(target, "StatusEffect")
+    if kind == "holy_water":
+        world.destroy_entity(item)
+        if not world.has_component(target, "Undead"):
+            return events + [MessageEvent(text=t("missile.splash"))]
+        harm = apply_damage(
+            world.get_component(target, "Health"), roll_dice(HOLY_WATER))
+        events.append(MessageEvent(text=_msg(
+            "missile.holy", world, target=target, damage=harm)))
+    elif ward is not None and ward.prot_missiles > 0:
+        events.append(MessageEvent(text=_msg(
+            "hindered.missiles", world, actor=target)))
+    else:
+        die = weapon.damage if weapon else BLUNT.get(kind, IMPROVISED)
+        harm = _strikes(world, actor, target, item, die)
+        if harm and kind == "torch":
+            harm = tempered(world, target, harm, "fire")
+        if harm:
+            harm = apply_damage(world.get_component(target, "Health"), harm)
+        events.append(CreatureAttacked(
+            attacker=actor, target=target, damage=harm, hit=harm > 0))
+        events.append(MessageEvent(text=_msg(
+            "combat.hit" if harm else "combat.miss", world,
+            actor=actor, target=target, damage=harm)))
+    _bury(world, target, actor, events)
+    return events
+
+
 class ThrowAction(Action):
-    """Throw a potion at a target creature, applying its effect."""
+    """Throw something at a target creature, or shoot at it.
+
+    A potion has its effect on whoever it hits.
+    """
 
     def __init__(self, actor: int, item: int, target: int) -> None:
         super().__init__(actor)
@@ -44,8 +152,10 @@ class ThrowAction(Action):
         inv = world.get_component(self.actor, "Inventory")
         if not inv or self.item not in inv.slots:
             return False
-        consumable = world.get_component(self.item, "Consumable")
-        if not consumable:
+        if not (world.has_component(self.item, "Consumable")
+                or world.has_component(self.item, "Throwable")):
+            return False
+        if not world.has_component(self.target, "Health"):
             return False
         # Target must exist and be visible
         tpos = world.get_component(self.target, "Position")
@@ -55,6 +165,8 @@ class ThrowAction(Action):
         return tile is not None and tile.visible
 
     async def execute(self, world: "World", level: "Level") -> list[Event]:
+        if not world.has_component(self.item, "Consumable"):
+            return _fly(world, level, self.actor, self.item, self.target)
         events: list[Event] = []
         inv = world.get_component(self.actor, "Inventory")
         consumable = world.get_component(self.item, "Consumable")

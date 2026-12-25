@@ -122,7 +122,8 @@ HELM_SHIELD_TABLE = [
 ]
 
 # Weapon: player gets one weapon (d6 tier)
-WEAPON_TABLE = ["dagger", "club", "short_sword", "sword", "spear", "axe", "mace"]
+WEAPON_TABLE = ["dagger", "club", "short_sword", "sword", "spear", "axe", "mace",
+                "bow", "sling"]
 
 # Loot table (roll 2x from this — matches Knave "Saqueig" table)
 LOOT_TABLE = [
@@ -181,6 +182,8 @@ def _roll_starting_equipment(rng) -> list[str]:
 
     # One weapon
     items.append(rng.choice(WEAPON_TABLE))
+    if items[0] == "bow":
+        items.append("arrows")
 
     # Armor roll
     armor = _roll_table(ARMOR_TABLE, rng)

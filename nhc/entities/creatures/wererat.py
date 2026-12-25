@@ -2,6 +2,7 @@
 
 from nhc.entities.components import (
     AI, Health, LootTable, Renderable, RequiresMagicWeapon, Stats, Weapon,
+    Wolfkin,
 )
 from nhc.entities.registry import EntityRegistry, creature_desc
 
@@ -14,6 +15,7 @@ def create_wererat() -> dict:
         "Stats": Stats(strength=2, dexterity=4, constitution=2),
         "Health": Health(current=14, maximum=14),
         "Weapon": Weapon(damage="1d6"),
+        "Wolfkin": Wolfkin(),
         "AI": AI(behavior="aggressive_melee", morale=8, faction="beast"),
         "RequiresMagicWeapon": RequiresMagicWeapon(),
         "LootTable": LootTable(entries=[("gold", 0.7, "2d6"),

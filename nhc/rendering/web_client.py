@@ -21,6 +21,7 @@ import nhc_render
 
 from nhc.core.actions._gear import gear_kind
 from nhc.core.actions._helpers import armor_bonus
+from nhc.core.actions._ranged import launcher
 from nhc.dungeon.model import (
     CircleShape,
     HybridShape,
@@ -485,6 +486,8 @@ def item_types(world: "World", item: int) -> list[str]:
     for component in ("Consumable", "Wand", "Ring", "Throwable"):
         if world.has_component(item, component):
             types.append(component.lower())
+    if launcher(world, item):
+        types = ["weapon", "missile"]
     if gear_kind(world, item):
         types.append("tool")
     return types
@@ -708,7 +711,9 @@ class WebClient(GameClient):
                         "id": eid,
                         "name": d.name if d else "???",
                         "equipped": True,
-                        "types": [typ],
+                        "types": [typ] + [
+                            k for k in item_types(world, eid)
+                            if k in ("throwable", "missile")],
                     })
 
         static = {
@@ -771,6 +776,7 @@ class WebClient(GameClient):
             "drop": tr("ui.action_drop"),
             "give": tr("ui.action_give"),
             "throw": tr("ui.action_throw"),
+            "shoot": tr("ui.action_shoot"),
             # Toolbar
             "toolbar_pickup": tr("ui.toolbar_pickup"),
             "toolbar_inventory": tr("ui.toolbar_inventory"),
@@ -1708,6 +1714,7 @@ class WebClient(GameClient):
             desc = world.get_component(eid, "Description")
             targets.append((eid, desc.name if desc else "???"))
         if not targets:
+            self.add_message(tr("ui.no_target"))
             return None
         return self._request_menu(title, targets)
 
