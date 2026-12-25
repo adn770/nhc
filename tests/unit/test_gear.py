@@ -240,7 +240,7 @@ def test_the_web_client_offers_to_use_it():
 
     room = Room(items=("net", "chalk", "bread"))
     types = [item_types(room.world, i) for i in room.of("Inventory").slots]
-    assert types == [["tool"], [], ["consumable"]]
+    assert types == [["tool"], [], ["consumable", "throwable"]]
 
 
 @pytest.mark.parametrize("kind", ["bell", "whistle"])

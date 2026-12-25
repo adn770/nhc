@@ -17,6 +17,7 @@ from nhc.core.actions._helpers import _msg, tempered
 from nhc.core.actions._household import _done, _rested, in_danger
 from nhc.core.actions._spot import Outcome, Spot, found
 from nhc.core.events import Event, MessageEvent
+from nhc.entities.components import Poison
 from nhc.i18n import t
 from nhc.rules.combat import apply_damage, is_dead
 from nhc.utils.rng import d20, get_rng, roll_dice
@@ -27,6 +28,12 @@ if TYPE_CHECKING:
     from nhc.dungeon.model import Level
 
 Square = tuple[int, int]
+CAGED = ("giant_rat", "giant_centipede", "zombie")
+# What a fountain below ground may do, and how often.
+WATERS = {"heals": 3, "bless": 2, "eyes": 2, "skin": 2, "coins": 3,
+          "sick": 2, "dizzy": 2}
+UNDERGROUND = frozenset({"dungeon", "crypt", "cave", "castle", "abyss",
+                         "mine", "sacred"})
 HEARING = 9             # squares beyond a door
 MANY = 3
 CIRCLE_TURNS = 80
@@ -170,6 +177,54 @@ def enter_circle(spot: Spot) -> Outcome:
     return [t("fit.circle_sleeps")], True
 
 
+def pull(spot: Spot) -> Outcome:
+    """A lever opens what is hidden, or else what is locked; and one
+    that does neither may have opened a cage."""
+    here = spot.pos
+    for feature, said in (("door_secret", "secret"), ("door_locked", "lock")):
+        doors = [(chebyshev(here.x, here.y, x, y), x, y)
+                 for x, y, tile in spot.level.iter_world()
+                 if tile.feature == feature]
+        if doors:
+            _, x, y = min(doors)
+            spot.level.tile_at(x, y).feature = "door_closed"
+            return [t(f"fit.lever_{said}")], True
+    if d20() <= 7 and spot.wake(get_rng().choice(CAGED)):
+        return [t("fit.lever_cage")], True
+    return [t("fit.lever_nothing")], True
+
+
+# ── strange fountains ────────────────────────────────────────
+
+def is_strange(spot: Spot) -> bool:
+    """Whether the water of a fountain is of the sort found below."""
+    about = spot.level.metadata
+    return ("fountain" in spot.thing and about is not None
+            and getattr(about, "theme", "") in UNDERGROUND)
+
+
+def _water() -> str:
+    return get_rng().choices(list(WATERS), weights=list(WATERS.values()))[0]
+
+
+def taste(spot: Spot) -> list[str]:
+    what, hp, coins = _water(), 0, ""
+    status = spot.status()
+    if what == "heals":
+        hp = spot.heal(1000)
+    elif what == "sick":
+        spot.world.add_component(spot.actor, "Poison", Poison(
+            damage_per_turn=1, turns_remaining=3))
+    elif what == "coins":
+        coins = ", ".join(spot.drop([("gold", 1.0, "3d6")]))
+    else:
+        name, turns = {
+            "bless": ("blessed", 60), "eyes": ("infravision", 200),
+            "dizzy": ("confused", 8), "skin": ("protected", 100)}[what]
+        setattr(status, name, max(getattr(status, name), turns))
+    return [t(f"fit.water_{what}", hp=hp, items=coins)]
+
+
 # ── rest and company ─────────────────────────────────────────
 
 def sit(spot: Spot) -> Outcome:
@@ -185,7 +240,7 @@ def pat(spot: Spot) -> Outcome:
 
 WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "coals": tip_coals, "ore": dig_ore, "niche": open_niche,
-    "circle": enter_circle, "sit": sit, "pat": pat,
+    "circle": enter_circle, "sit": sit, "pat": pat, "pull": pull,
 }
 READY: dict[str, Callable[[Spot], bool]] = {
     "coals": lambda s: bool(_beside(s)),
@@ -197,4 +252,6 @@ WORDS = tuple(f"door.{k}" for k in (
     f"fit.{k}" for k in (
         "coals_idle", "coals_tipped", "coals_burn", "ore_no_pick",
         "ore_hard", "ore_yields", "niche_wakes", "circle_guards",
-        "circle_calls", "circle_sleeps", "sit", "sit_no", "pat"))
+        "circle_calls", "circle_sleeps", "sit", "sit_no", "pat",
+        "lever_secret", "lever_lock", "lever_cage", "lever_nothing",
+        *(f"water_{k}" for k in WATERS)))

@@ -1703,7 +1703,25 @@ gear:
   incense: "You light the incense. Its smoke clears your mind, and you feel blessed."
   nothing_far: "There is nothing far enough to be worth it."
 
+beast:
+  tamed: "{entity} eats out of your hand, and will not leave your side!"
+  calmed: "{entity} wolfs it down, and loses all interest in you."
+  eats: "{entity} stops to eat it, but goes on eyeing you."
+  not_hungry: "It falls to the floor. That was not what was wanted."
+  grown: "{name} has grown stronger by your side! (level {level})"
+
 fit:
+  lever_secret: "You pull the lever. Somewhere a wall slides aside."
+  lever_lock: "You pull the lever. Somewhere a lock springs open."
+  lever_cage: "You pull the lever. A hatch opens beside you, and something comes out!"
+  lever_nothing: "You pull the lever. It gives a clank, and nothing more."
+  water_heals: "The water is warm and sweet. Your wounds close. (+{hp} HP)"
+  water_sick: "The water tastes of rust. Your stomach turns."
+  water_coins: "Something shines at the bottom: {items}."
+  water_bless: "The water tastes of light. You feel blessed."
+  water_eyes: "The water is black. When you look up, the dark is no longer dark."
+  water_dizzy: "The water bubbles in your head. The floor sways."
+  water_skin: "The water is as thick as resin. Your skin hardens."
   coals_idle: "A brazier of red-hot coals. It would be a nasty thing to have tipped over one."
   coals_tipped: "You kick the brazier over!"
   coals_burn: "The coals burn {target} for {damage}!"

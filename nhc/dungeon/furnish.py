@@ -95,7 +95,27 @@ FURNISHINGS: dict[str, tuple[str, ...]] = {
                         "bloodstain x2"),
     "workshop": ("workbench at north wall long 3", "loom", "woodpile",
                  "grindstone", "crate x2 in corner sw"),
+    "fountain-room": ("fountain at centre", "statue in corners",
+                      "bench at south wall long 2"),
+    "storeroom": ("crate x5 in corner nw", "barrel x3 in corner se",
+                  "urn x2", "cobweb in corner ne"),
+    "camp": ("campfire at centre", "straw bed x3", "sack", "logs"),
 }
+
+# What the rooms with nothing special about them may have been, by the
+# theme of the floor.
+COMMON_ROOMS: dict[str, tuple[str, ...]] = {
+    "dungeon": ("guardroom", "barracks", "cellar", "kitchen", "prison",
+                "torture-chamber", "study", "workshop", "hall", "ruin",
+                "laboratory", "storeroom", "camp", "fountain-room"),
+    "crypt": ("chapel", "crypt", "hall", "ruin", "fountain-room", "camp"),
+    "cave": ("mine", "camp", "ruin", "lair", "storeroom"),
+    "castle": ("guardroom", "barracks", "kitchen", "bedroom", "forge",
+               "hall", "study", "training", "chapel", "storeroom",
+               "bathhouse", "fountain-room", "granary"),
+}
+COMMON_SHARE = 0.4      # of those rooms that are not bare
+LEVER_SHARE = 0.6       # of the floors with a secret door
 
 
 def reserved_squares(level: Level, room: Room) -> set[Square]:
@@ -158,10 +178,43 @@ def furnish_room(
     return added
 
 
+def _put_lever(level: Level, rng: random.Random) -> None:
+    """Where there is a secret door, there may be a lever for it."""
+    if not any(tile.feature == "door_secret"
+               for _, _, tile in level.iter_world()) or (
+            rng.random() >= LEVER_SHARE):
+        return
+    for room in rng.sample(level.rooms, len(level.rooms)):
+        squares = {s for s in room.floor_tiles()
+                   if (tile := level.tile_at(*s)) is not None
+                   and tile.terrain is Terrain.FLOOR}
+        if not squares:         # all under water
+            continue
+        floor = Floor(squares, reserved_squares(level, room))
+        for side in rng.sample(list(SIDES), len(SIDES)):
+            try:
+                level.decor.extend(place(
+                    parse_phrase(f"lever at {side} wall"), floor, rng))
+                return
+            except PlacingError:
+                continue
+
+
 def furnish_level(level: Level, seed: object) -> None:
-    """Furnish every room whose tags name a furnishing."""
+    """Furnish every room whose tags name a furnishing, and some of
+    those that are nothing in particular."""
+    theme = level.metadata.theme if level.metadata else ""
+    common = COMMON_ROOMS.get(theme, COMMON_ROOMS["dungeon"])
+    luck = random.Random(f"{seed}:common")
+    bag: list[str] = []
+    _put_lever(level, random.Random(f"{seed}:lever"))
     for room in level.rooms:
         kind = next((t for t in room.tags if t in FURNISHINGS), None)
+        if kind is None and "standard" in room.tags and (
+                luck.random() < COMMON_SHARE):
+            # Each sort once before any comes up again.
+            bag = bag or luck.sample(common, len(common))
+            kind = bag.pop()
         if kind is not None:
             furnish_room(
                 level, room, kind, random.Random(f"{seed}:{room.id}"))

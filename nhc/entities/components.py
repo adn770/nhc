@@ -513,6 +513,7 @@ class Henchman:
     hired: bool = False
     called_for_help: bool = False  # prevents repeated cry messages
     gold: int = 0               # personal gold purse
+    beast: bool = False         # tamed, and asks for no pay
 
 
 @dataclass

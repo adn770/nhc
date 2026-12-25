@@ -83,6 +83,7 @@ class FurnitureAction(Action):
                 and furniture_at(level, self.x, self.y) is not None)
 
     async def execute(self, world: "World", level: "Level") -> list[Event]:
+        from nhc.core.actions._fittings import is_strange, taste
         from nhc.core.actions._nature import WORKS, Spot, work
 
         decor = furniture_at(level, self.x, self.y)
@@ -99,13 +100,15 @@ class FurnitureAction(Action):
             decor.used = True
             events.append(FurnitureUsed(
                 entity=self.actor, x=decor.x, y=decor.y))
-        if fresh and use == "drink":
+        spot = Spot(world, level, self.actor, decor.thing, decor.x, decor.y,
+                    decor, self.hex_world)
+        if fresh and use == "drink" and is_strange(spot):
+            events += [MessageEvent(text=line) for line in taste(spot)]
+        elif fresh and use == "drink":
             events.append(MessageEvent(text=self._drink(world)))
         elif fresh and (use or decor.holds):
             if use in WORKS and not decor.holds:
-                events += work(Spot(
-                    world, level, self.actor, decor.thing, decor.x, decor.y,
-                    decor, self.hex_world))
+                events += work(spot)
             else:
                 found += rummage(world, decor, use, pos)
             if not found and (use not in WORKS or decor.holds):

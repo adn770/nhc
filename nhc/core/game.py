@@ -5490,6 +5490,10 @@ class Game:
 
             desc = self.world.get_component(hid, "Description")
             name = desc.name if desc else "Henchman"
+            if getattr(hench, "beast", False):
+                self.renderer.add_message(t(
+                    "beast.grown", name=name, level=hench.level))
+                continue
             cost = HIRE_COST_PER_LEVEL * hench.level
             player = self.world.get_component(
                 self.player_id, "Player",

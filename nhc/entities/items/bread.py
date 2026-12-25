@@ -1,6 +1,6 @@
 """Item — bread."""
 
-from nhc.entities.components import Consumable, Renderable
+from nhc.entities.components import Consumable, Renderable, Throwable
 from nhc.entities.registry import EntityRegistry, item_desc
 
 
@@ -11,4 +11,5 @@ def create_bread() -> dict:
                                  render_order=1),
         "Description": item_desc("bread"),
         "Consumable": Consumable(effect="satiate", dice="300"),
+        "Throwable": Throwable(),
     }

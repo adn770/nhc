@@ -182,10 +182,7 @@ def test_random_floors_are_furnished():
         params = GenerationParams(
             width=90, height=45, depth=4, seed=seed, theme="dungeon")
         level = generate_level(params)
-        special = [r for r in level.rooms
-                   if any(t in FURNISHINGS for t in r.tags)]
         furnished += bool(level.decor)
-        assert bool(level.decor) <= bool(special)
         taken = {(e.x, e.y) for e in level.entities}
         assert not taken & {(d.x, d.y) for d in level.decor}
     assert furnished >= 6

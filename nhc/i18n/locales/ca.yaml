@@ -1846,7 +1846,25 @@ gear:
   incense: "Encens els bastonets. El fum t'asserena i sents que alguna cosa vetlla per tu."
   nothing_far: "No hi ha res prou lluny perquè valgui la pena."
 
+beast:
+  tamed: "{entity} et menja de la mà. Ja no se separarà de tu!"
+  calmed: "{entity} s'ho empassa d'una queixalada i ja no et fa cas."
+  eats: "{entity} s'atura a menjar-s'ho, però no et treu els ulls de sobre."
+  not_hungry: "Cau a terra. No és pas això, el que volia."
+  grown: "{name} s'ha fet més fort al teu costat! (nivell {level})"
+
 fit:
+  lever_secret: "Abaixes la palanca. En algun lloc, una paret es mou."
+  lever_lock: "Abaixes la palanca. En algun lloc, un pany s'obre de cop."
+  lever_cage: "Abaixes la palanca. S'obre una trapa al teu costat, i en surt alguna cosa!"
+  lever_nothing: "Abaixes la palanca. Fa un clanc, i res més."
+  water_heals: "L'aigua és tèbia i dolça. Se't tanquen les ferides. (+{hp} PV)"
+  water_sick: "L'aigua té gust de rovell. Se't regira l'estómac."
+  water_coins: "Alguna cosa brilla al fons: {items}."
+  water_bless: "L'aigua té gust de llum. Sents una benedicció per dins."
+  water_eyes: "L'aigua és negra. Quan alces els ulls, la foscor ja no ho és tant."
+  water_dizzy: "L'aigua et bomboleja dins del cap. El terra es gronxa."
+  water_skin: "L'aigua és espessa com la resina. Se t'endureix la pell."
   coals_idle: "Un braser ple de brases roents. No voldries pas que te'l tombessin al damunt."
   coals_tipped: "Tombes el braser d'una puntada de peu!"
   coals_burn: "Les brases cremen! {target} rep {damage} de dany."

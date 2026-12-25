@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from nhc.core.actions._base import Action
 from nhc.core.actions._death import strike_dead
+from nhc.core.actions._henchman import MAX_HENCHMEN, _count_hired
 from nhc.core.actions._helpers import (
     _entity_name, _msg, armor_bonus, tempered,
 )
@@ -15,7 +16,9 @@ from nhc.core.events import (
     CreatureAttacked, DoorOpened, Event, ItemUsed, MessageEvent,
 )
 from nhc.dungeon.model import SurfaceType, Terrain
-from nhc.entities.components import Poison, Position, StatusEffect
+from nhc.entities.components import (
+    Henchman, Poison, Position, StatusEffect,
+)
 from nhc.i18n import t
 from nhc.rules.combat import apply_damage, heal as do_heal, is_dead
 from nhc.utils.rng import d20, get_rng, roll_dice, roll_dice_max
@@ -45,6 +48,44 @@ BLIND_PENALTY = 4
 
 WORDS = tuple(f"missile.{k}" for k in (
     "not_in_hand", "no_arrows", "shoot", "last_arrow", "holy", "splash"))
+
+
+TAMED, CALMED = 7, 0    # how much better than needed the roll is
+BEAST_WORDS = tuple(f"beast.{k}" for k in (
+    "tamed", "calmed", "eats", "not_hungry", "grown"))
+
+
+def _feed(world: "World", actor: int, beast: int) -> Event:
+    """Win a beast over with food: the stronger it is, the harder."""
+    from nhc.ai.behavior import PEACEFUL_BEHAVIORS
+
+    ai = world.get_component(beast, "AI")
+    if (ai is None or ai.faction != "beast"
+            or ai.behavior in PEACEFUL_BEHAVIORS - {"idle"}
+            or world.has_component(beast, "Henchman")
+            # Those that no common weapon hurts are no common beasts.
+            or world.has_component(beast, "RequiresMagicWeapon")):
+        return MessageEvent(text=t("beast.not_hungry"))
+    stats = world.get_component(actor, "Stats")
+    luck = d20() + (stats.charisma if stats else 0) - (
+        8 + world.get_component(beast, "Health").maximum // 4)
+    if luck >= TAMED and _count_hired(world, actor) < MAX_HENCHMEN:
+        world.add_component(beast, "Henchman", Henchman(
+            owner=actor, hired=True, beast=True))
+        ai.behavior, ai.state, ai.heard = "henchman", "unaware", None
+        world.remove_component(beast, "BlocksMovement")
+        said = "tamed"
+    elif luck >= CALMED:
+        ai.behavior, ai.state, ai.heard = "idle", "unaware", None
+        said = "calmed"
+    else:
+        status = world.get_component(beast, "StatusEffect")
+        if status is None:
+            status = StatusEffect()
+            world.add_component(beast, "StatusEffect", status)
+        status.paralyzed = max(status.paralyzed, 1)
+        said = "eats"
+    return MessageEvent(text=_msg(f"beast.{said}", world, actor=beast))
 
 
 def launcher(world: "World", item: int) -> str:
@@ -241,6 +282,9 @@ class ThrowAction(Action):
                 text=t("item.fireball_hits", target=target_name,
                        damage=actual),
             ))
+
+        elif effect == "satiate":
+            events.append(_feed(world, self.actor, self.target))
 
         elif effect == "sleep":
             total_hd = roll_dice(consumable.dice)

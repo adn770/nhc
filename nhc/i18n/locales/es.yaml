@@ -1777,7 +1777,25 @@ gear:
   incense: "Enciendes las varillas. El humo te serena y sientes que algo vela por ti."
   nothing_far: "No hay nada lo bastante lejos como para que valga la pena."
 
+beast:
+  tamed: "{entity} come de tu mano. ¡Ya no se separará de ti!"
+  calmed: "{entity} se lo traga de un bocado y ya no te hace caso."
+  eats: "{entity} se para a comérselo, pero no te quita ojo."
+  not_hungry: "Cae al suelo. No era eso lo que quería."
+  grown: "¡{name} se ha hecho más fuerte a tu lado! (nivel {level})"
+
 fit:
+  lever_secret: "Bajas la palanca. En algún lugar, una pared se mueve."
+  lever_lock: "Bajas la palanca. En algún lugar, una cerradura se abre de golpe."
+  lever_cage: "Bajas la palanca. Se abre una trampilla a tu lado, ¡y sale algo!"
+  lever_nothing: "Bajas la palanca. Suena un clanc, y nada más."
+  water_heals: "El agua es tibia y dulce. Se te cierran las heridas. (+{hp} PV)"
+  water_sick: "El agua sabe a óxido. Se te revuelve el estómago."
+  water_coins: "Algo brilla en el fondo: {items}."
+  water_bless: "El agua sabe a luz. Sientes una bendición por dentro."
+  water_eyes: "El agua es negra. Cuando alzas la vista, la oscuridad ya no lo es tanto."
+  water_dizzy: "El agua te burbujea en la cabeza. El suelo se balancea."
+  water_skin: "El agua es espesa como la resina. Se te endurece la piel."
   coals_idle: "Un brasero lleno de brasas al rojo. No querrías que te lo volcaran encima."
   coals_tipped: "¡Vuelcas el brasero de una patada!"
   coals_burn: "¡Las brasas queman! {target} recibe {damage} de daño."
