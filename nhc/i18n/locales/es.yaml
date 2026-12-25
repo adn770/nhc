@@ -3164,6 +3164,30 @@ special_room:
   forge-island:
     name: "La fragua de la isla"
     text: "Hay un yunque en medio de un anillo de roca fundida."
+  geode:
+    name: "La geoda"
+    text: "Las paredes centellean. Estás dentro de una piedra."
+  giant-bones:
+    name: "Las costillas del gigante"
+    text: "Unas costillas más altas que tú se curvan desde ambas paredes. Aquí murió algo enorme."
+  moon-pool:
+    name: "La balsa de la luna"
+    text: "Una balsa en forma de luna menguante, aunque aquí nunca se ha visto la luna."
+  mushroom-ring:
+    name: "El corro de setas"
+    text: "Las setas crecen en un círculo perfecto. El aire es dulce y pesado."
+  web-lair:
+    name: "Las telarañas"
+    text: "Hilos por todas partes, y bultos que cuelgan de ellos. Uno se mueve."
+  ring-maze:
+    name: "El laberinto de anillos"
+    text: "Muros redondos, uno dentro de otro. La entrada nunca está donde querrías."
+  great-hand:
+    name: "La mano gigante"
+    text: "Una palma y cinco dedos excavados en la roca, abiertos como si pidieran algo."
+  hourglass:
+    name: "El reloj de arena"
+    text: "Dos salas que se encuentran en una cintura estrecha, y arena en el suelo."
 
 brink:
   title: "Aquí se acaba el suelo. Muy abajo, algo brilla."

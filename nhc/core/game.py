@@ -907,7 +907,8 @@ class Game:
             # linking to Floor 2.
             params = GenerationParams(
                 width=40, height=25, depth=depth,
-                shape_variety=0.3, theme="cave", seed=seed,
+                shape_variety=0.3, theme="cave",
+                special_rooms=_special_rooms(self.shape_variety), seed=seed,
             )
             self.generation_params = params
             self.level = generate_level(params)
@@ -2843,7 +2844,8 @@ class Game:
         )
         params = GenerationParams(
             width=w, height=h, depth=depth,
-            shape_variety=0.3, theme=theme, seed=seed,
+            shape_variety=0.3, theme=theme,
+            special_rooms=_special_rooms(self.shape_variety), seed=seed,
         )
         self.generation_params = params
         self.level = generate_level(params)

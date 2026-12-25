@@ -12,6 +12,7 @@ import random
 from collections import deque
 
 from nhc.dungeon.generator import DungeonGenerator, GenerationParams
+from nhc.dungeon.generators._special import dig
 from nhc.dungeon.model import (
     Level,
     LevelMetadata,
@@ -177,6 +178,9 @@ class CellularGenerator(DungeonGenerator):
                 "Absorbed %d corridor tiles into cave rooms",
                 absorbed,
             )
+
+        # Step 9: Special rooms, each with a wall and doors of its own.
+        dig(level, params)
 
         floors = sum(
             1 for t in level.iter_tiles()

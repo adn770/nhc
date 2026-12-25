@@ -515,7 +515,9 @@ cave layouts as an alternative to BSP rooms (~400 lines).
 5. **Wall building** -- 8-neighbor WALL border around all floor.
 6. **Stairs placement** -- stairs_up and stairs_down placed at
    maximum separation within the cave.
-7. **Door placement** -- doors at corridor-cavern junctions.
+7. **Special rooms** -- `dig` in `generators/_special.py` puts one of
+   the rooms drawn free-hand in the rock, where it costs the cave the
+   least, with a door to every part of the cave it leaves apart.
 
 ---
 

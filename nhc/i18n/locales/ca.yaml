@@ -3445,6 +3445,30 @@ special_room:
   forge-island:
     name: "La farga de l'illa"
     text: "Hi ha una enclusa enmig d'un anell de roca fosa."
+  geode:
+    name: "La geoda"
+    text: "Les parets espurnegen. Ets a dins d'una pedra."
+  giant-bones:
+    name: "Les costelles del gegant"
+    text: "Unes costelles més altes que tu es corben des de totes dues parets. Aquí hi va morir alguna cosa enorme."
+  moon-pool:
+    name: "La bassa de la lluna"
+    text: "Una bassa en forma de lluna minvant, tot i que aquí la lluna no s'hi ha vist mai."
+  mushroom-ring:
+    name: "La rotllana de bolets"
+    text: "Els bolets creixen en un cercle perfecte. L'aire és dolç i pesant."
+  web-lair:
+    name: "Les teranyines"
+    text: "Fils pertot arreu, i farcells que hi pengen. N'hi ha un que es mou."
+  ring-maze:
+    name: "El laberint d'anells"
+    text: "Murs rodons, l'un dins de l'altre. L'entrada no és mai on voldries."
+  great-hand:
+    name: "La mà gegant"
+    text: "Un palmell i cinc dits excavats a la roca, oberts com si demanessin alguna cosa."
+  hourglass:
+    name: "El rellotge de sorra"
+    text: "Dues sales que es troben en una cintura estreta, i sorra a terra."
 
 brink:
   title: "Aquí s'acaba el terra. Molt avall, alguna cosa lluu."

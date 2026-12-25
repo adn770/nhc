@@ -324,3 +324,36 @@ def test_the_browser_uncovers_pools_and_the_curve_of_the_wall():
                 level.tile_at(*s).visible = False
         assert not client._gather_walk(level), "and nothing else"
     assert pools and curves
+
+
+# ── In caves ───────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("size", [(40, 25), (60, 30), (80, 40)])
+def test_caves_have_them_and_everything_can_be_reached(size):
+    found = 0
+    for seed in range(16):
+        level = generate_level(GenerationParams(
+            width=size[0], height=size[1], depth=1 + seed % 11, seed=seed,
+            theme="cave", special_rooms=1.0))
+        found += bool(specials(level))
+        stairs = [(x, y) for x, y, tile in level.iter_world()
+                  if (tile.feature or "").startswith("stairs")]
+        seen = reached(level, stairs[0])
+        assert set(stairs) <= seen
+        for room in level.rooms:
+            assert room.floor_tiles()
+            assert isinstance(room.shape, VectorShape) == (
+                "special" in room.tags), "all are done, and nothing else"
+            lost = {s for s in room.floor_tiles()
+                    if level.tile_at(*s).walkable} - seen
+            assert not lost, (seed, room.id, room.tags, lost)
+        for room in specials(level):
+            assert not room.floor_tiles() & set(stairs)
+    assert found >= 8
+
+
+def test_a_cave_without_them_is_as_it_was():
+    level = generate_level(GenerationParams(
+        width=60, height=30, depth=9, seed=2, theme="cave"))
+    assert not specials(level) and not level.pools

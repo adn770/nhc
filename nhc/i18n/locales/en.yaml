@@ -3081,6 +3081,30 @@ special_room:
   forge-island:
     name: "The forge on the island"
     text: "An anvil stands in a ring of molten rock."
+  geode:
+    name: "The geode"
+    text: "The walls glitter. You are standing inside a stone."
+  giant-bones:
+    name: "The giant's ribs"
+    text: "Ribs taller than you curve in from both walls. Something enormous died here."
+  moon-pool:
+    name: "The moon pool"
+    text: "A pool in the shape of a waning moon, though no moon was ever seen here."
+  mushroom-ring:
+    name: "The ring of mushrooms"
+    text: "Mushrooms grow in a perfect circle. The air is sweet and heavy."
+  web-lair:
+    name: "The webs"
+    text: "Threads everywhere, and bundles hanging from them. One of them moves."
+  ring-maze:
+    name: "The maze of rings"
+    text: "Round walls, one within the other. The way in is never where you would like it."
+  great-hand:
+    name: "The great hand"
+    text: "A palm and five fingers dug into the rock, open as if asking for something."
+  hourglass:
+    name: "The hourglass"
+    text: "Two halls that meet at a narrow waist, and sand on the floor."
 
 brink:
   title: "The floor ends here. Far below, something glimmers."

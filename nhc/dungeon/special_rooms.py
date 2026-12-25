@@ -306,6 +306,99 @@ def forge_island(rng: random.Random, depth: int) -> SpecialRoom:
         loot=("arms", "arms", "gold"), guards=2)
 
 
+def geode(rng: random.Random, depth: int) -> SpecialRoom:
+    n = rng.choice((9, 11))
+    return SpecialRoom(
+        (13, 13), (f"rough star {n} 13 9.6 at 6.5:6.5",),
+        floor="black-glass", wear=("cracks",),
+        things=("crystal on 6.5:6.5 size 1.8",
+                f"crystal x{n // 2} in ring 7.6 from {rng.randrange(40)}",
+                "ore x2", "small-boulder x3"),
+        loot=("gem", "gem", "gem"), guards=1)
+
+
+def giant_bones(rng: random.Random, depth: int) -> SpecialRoom:
+    """The ribs are thin walls that curve in from both sides."""
+    ribs = tuple(
+        f"cut tube 0.5 curved through {x}:0.2 {x + 0.9:g}:1.8 {x + 0.6:g}:3.4 "
+        "flipped 5.5" for x in (3.5, 6.5, 9.5, 12.5))
+    return SpecialRoom(
+        (19, 11), ("rough ellipse 19.6x11.6 at 9.5:5.5", *ribs),
+        floor="cave", wear=("cracks",),
+        things=("skull on 17:5.5 size 2 facing west", "bones x4", "skull x2"),
+        loot=("chest", "gold", "prize"), guards=3)
+
+
+def moon_pool(rng: random.Random, depth: int) -> SpecialRoom:
+    turn = rng.randrange(360)
+    return SpecialRoom(
+        (15, 15), ("circle 15 at 7.5:7.5",),
+        floor=rng.choice(("fieldstone", "ashlar", "crazy-paving")),
+        pools=(("water", (f"crescent 10.6 at 7.5:7.5 turn {turn}",)),),
+        things=("monolith x5 in ring 13 facing in", "fern x3",
+                "lily-pads", "bench x2"),
+        loot=("prize", "gem"), guards=1)
+
+
+def mushroom_ring(rng: random.Random, depth: int) -> SpecialRoom:
+    n = 8
+    rim = [compass(360 * i / n + rng.uniform(-9, 9),
+                   rng.uniform(5, 6.4), (6.5, 6.5)) for i in range(n)]
+    return SpecialRoom(
+        (13, 13), (f"blob {_points(rim)}",), floor="forest-floor",
+        things=("mushroom x9 in ring 6.4", "stump on 6.5:6.5",
+                "fern x3", "mushroom x3"),
+        loot=("prize",), guards=2)
+
+
+def web_lair(rng: random.Random, depth: int) -> SpecialRoom:
+    n = rng.choice((6, 7))
+    return SpecialRoom(
+        (15, 15), (f"rough star {n} 15.4 7.4 at 7.5:7.5",
+                   "circle 7.6 at 7.5:7.5"),
+        floor="cave",
+        things=("cobweb x7", "cocoon x4", "eggs on 7.5:7.5 size 1.6",
+                "bones x2"),
+        loot=("gold", "arms", "prize"), guards=3)
+
+
+def ring_maze(rng: random.Random, depth: int) -> SpecialRoom:
+    """Round walls one within the other, each open on another side."""
+    gap = rng.randrange(360)
+    walls = []
+    for across, open_to, wide in ((12.2, gap, 22), (6.6, gap + 180, 40)):
+        a = (open_to + wide) % 360
+        walls.append(f"cut ring {across} {across - 0.8:g} at 8.5:8.5 "
+                     f"from {a} to {a + 360 - 2 * wide}")
+    return SpecialRoom(
+        (17, 17), ("circle 17 at 8.5:8.5", *walls),
+        floor=rng.choice(("setts", "flagstone", "hopscotch")),
+        things=("pedestal on 8.5:8.5 size 1.3", "bones x2", "torch x2"),
+        loot=("prize", "prize", "gem"), guards=2)
+
+
+def great_hand(rng: random.Random, depth: int) -> SpecialRoom:
+    fingers = ("tube 2.2 through 5.2:9 3.3:3.2", "tube 2.2 through 7:8 6.7:1.6",
+               "tube 2.2 through 9:8 10:1.8", "tube 2.2 through 11:9 13.2:4",
+               "tube 2.4 curved through 5:12 2.6:10.6 1.4:8.6")
+    return SpecialRoom(
+        (15, 17), ("circle 8.4 at 8:11", "rect 6x4 at 8:15", *fingers),
+        floor=rng.choice(("flagstone", "ashlar", "fieldstone")),
+        things=("idol on 8.5:11.5 size 1.4", "coins on 6.5:1.5",
+                "candelabrum on 5.5:13.5", "candelabrum on 10.5:13.5"),
+        loot=("gem", "gold", "prize"), guards=2)
+
+
+def hourglass(rng: random.Random, depth: int) -> SpecialRoom:
+    return SpecialRoom(
+        (11, 17), ("polygon 0:0 11:0 7:8.5 11:17 0:17 4:8.5",),
+        floor="sand", wear=("footprints",),
+        things=("hourglass on 5.5:2.5 size 1.6", "statue on 1.5:1.5",
+                "statue on 9.5:1.5", "statue on 1.5:15.5",
+                "statue on 9.5:15.5", "urn x3"),
+        loot=("chest", "prize"), guards=2)
+
+
 @dataclass(frozen=True)
 class Sort:
     """Where a kind of special room is found."""
@@ -332,9 +425,18 @@ SPECIAL_ROOMS: dict[str, Sort] = {
     "skull-cave": Sort(skull_cave, deep=2),
     "spiral": Sort(spiral),
     "great-key": Sort(great_key),
-    "sunken-grove": Sort(sunken_grove, ("dungeon", "castle", "crypt")),
-    "forge-island": Sort(forge_island, ("dungeon", "castle", "abyss"),
+    "sunken-grove": Sort(sunken_grove, ("dungeon", "castle", "crypt", "cave")),
+    "forge-island": Sort(forge_island, ("dungeon", "castle", "abyss",
+                                        "cave"),
                          deep=3),
+    "geode": Sort(geode, ("cave", "mine", "abyss", "dungeon")),
+    "giant-bones": Sort(giant_bones, ("cave", "abyss", "crypt"), deep=2),
+    "moon-pool": Sort(moon_pool),
+    "mushroom-ring": Sort(mushroom_ring, ("cave", "dungeon")),
+    "web-lair": Sort(web_lair, ("cave", "dungeon", "crypt")),
+    "ring-maze": Sort(ring_maze, ("dungeon", "crypt", "castle", "abyss")),
+    "great-hand": Sort(great_hand),
+    "hourglass": Sort(hourglass, ("dungeon", "crypt", "castle", "abyss")),
 }
 
 
@@ -343,4 +445,5 @@ def kinds_for(theme: str, depth: int) -> dict[str, float]:
     return {name: sort.weight for name, sort in SPECIAL_ROOMS.items()
             if depth >= sort.deep and (
                 not sort.themes or theme in sort.themes
-                or theme not in ("dungeon", "crypt", "castle", "abyss"))}
+                or theme not in ("dungeon", "crypt", "castle", "abyss",
+                                 "cave"))}

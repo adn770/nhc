@@ -223,6 +223,142 @@ def claim(root: _Node, params: GenerationParams) -> dict[int, Laid]:
     return taken
 
 
+def dig(level: Level, params: GenerationParams) -> None:
+    """Special rooms in the rock of a finished cave.
+
+    The room takes its squares and a wall about them from the cave, and
+    each part of the cave left on another side gets a way into it.
+    """
+    if params.special_rooms <= 0:
+        return
+    rng = random.Random(f"{params.seed}:special")
+    kinds = kinds_for(params.theme, params.depth)
+    dug: list[tuple[Room, Laid]] = []
+    for _ in range(1 + params.width // 60):
+        if not kinds or rng.random() >= params.special_rooms:
+            continue
+        order = sorted(kinds, key=lambda k: -rng.random() ** (1 / kinds[k]))
+        for kind in order:
+            laid = lay(kind, SPECIAL_ROOMS[kind].make(rng, params.depth), rng)
+            if _dig_one(level, laid, rng):
+                dug.append((level.rooms[-1], laid))
+                del kinds[kind]
+                break
+    # (Their places change while small caves go away.)
+    finish(level, {
+        i: laid for i, room in enumerate(level.rooms)
+        for own, laid in dug if own is room}, params.seed)
+
+
+LEAST_CAVE = 90         # squares of cave that are left
+LEAST_PART = 12         # fewer than these are filled in
+LONGEST_WAY = 7
+
+
+def _dig_one(level: Level, laid: Laid, rng: random.Random) -> bool:
+    w, h = laid.across
+    spots = [(x, y) for x in range(3, level.width - w - 2)
+             for y in range(3, level.height - h - 2)]
+    # The more rock in its place, the less of the cave is lost.
+    open_ = {(x, y) for x, y, tile in level.iter_world()
+             if tile.terrain is not Terrain.VOID
+             and tile.terrain is not Terrain.WALL}
+    taken = {s for r in level.rooms if "special" in r.tags
+             or isinstance(r.shape, VectorShape) for s in _about(
+                 r.floor_tiles(), 2)}
+    stairs = {s for s in open_ if _feature(level, s)}
+    tries = []
+    for x, y in rng.sample(spots, min(len(spots), 24)):
+        laid.at(x, y)
+        shape = laid.shape()
+        own = shape.floor_tiles(Rect(0, 0, 0, 0))
+        ring = _about(own, 1)
+        if ring & stairs or ring & taken:
+            continue
+        tries.append((len(ring & open_), x, y, own, ring))
+    for _, x, y, own, ring in sorted(tries, key=lambda t: t[:3]):
+        left = open_ - ring
+        parts = []
+        while left:
+            part = _reach(left, min(left))
+            left -= part
+            parts.append(part)
+        small = [p for p in parts if len(p) < LEAST_PART and not p & stairs
+                 and not p & taken]
+        parts = [p for p in parts if p not in small]
+        if not parts or sum(map(len, parts)) < LEAST_CAVE:
+            continue
+        ways = [_way(level, own, ring, part, rng) for part in parts]
+        if None in ways:
+            continue
+        laid.at(x, y)
+        _put(level, laid, ring, set().union(*small), ways)
+        return True
+    return False
+
+
+def _about(squares: set[Square], far: int) -> set[Square]:
+    return {(x + i, y + j) for x, y in squares
+            for i in range(-far, far + 1) for j in range(-far, far + 1)}
+
+
+def _way(level: Level, own: set[Square], ring: set[Square],
+         part: set[Square], rng: random.Random) -> list[Square] | None:
+    """A straight way from the room to a part of the cave; its first
+    square is that of the door."""
+    found = []
+    for x, y in sorted(own):
+        for dx, dy in SIDES.values():
+            door = (x + dx, y + dy)
+            if door in own:
+                continue
+            # The wall goes on at both sides of the door.
+            if any((door[0] + s * dy, door[1] + s * dx) in own | part
+                   for s in (-1, 1)):
+                continue
+            way = [door]
+            while len(way) <= LONGEST_WAY and way[-1] not in part:
+                way.append((way[-1][0] + dx, way[-1][1] + dy))
+            if way[-1] in part and not own & set(way) and all(
+                    s not in ring for s in way[1:]):
+                found.append(way[:-1])
+    if not found:
+        return None
+    least = min(map(len, found))
+    return rng.choice([w for w in found if len(w) <= least + 1])
+
+
+def _put(level: Level, laid: Laid, ring: set[Square], fill: set[Square],
+         ways: list[list[Square]]) -> None:
+    shape = laid.shape()
+    own = shape.floor_tiles(Rect(0, 0, 0, 0))
+    gone = ring | fill
+    for s in gone:
+        level.set_tile(*s, Tile(
+            Terrain.FLOOR if s in own else Terrain.WALL))
+    for room in list(level.rooms):
+        tiles = room.floor_tiles()
+        if tiles & gone:
+            room.shape = type(room.shape)(tiles - gone)
+            if tiles <= gone:
+                level.rooms.remove(room)
+    room = Room(f"special_{len(level.rooms) + 1}", bounds(shape), shape)
+    for way in ways:
+        for s in way:
+            level.set_tile(*s, Tile(
+                Terrain.FLOOR, surface_type=SurfaceType.CORRIDOR))
+        (x, y) = way[0]
+        side = next(side for side, (dx, dy) in SIDES.items()
+                    if (x + dx, y + dy) in own)
+        door = level.tile_at(x, y)
+        door.feature, door.door_side = "door_closed", side
+        for s in _about(set(way), 1):
+            tile = level.tile_at(*s)
+            if tile is not None and tile.terrain is Terrain.VOID:
+                level.set_tile(*s, Tile(Terrain.WALL))
+    level.rooms.append(room)
+
+
 def _holds(node: _Node | None, taken: dict[int, Laid]) -> bool:
     return node is not None and (
         id(node) in taken or _holds(node.left, taken)
