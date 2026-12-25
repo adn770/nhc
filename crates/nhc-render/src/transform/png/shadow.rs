@@ -75,6 +75,11 @@ fn paint_room(
     if coords.is_empty() {
         return;
     }
+    // A house stands on the ground: how far its shade goes is the op's.
+    if region_ref.starts_with("building.") {
+        shadow_prim::paint_house_shadow(painter, &coords, op.dx(), op.dy(), op.opacity());
+        return;
+    }
     let shape_tag = region.shape_tag().unwrap_or("");
     match shape_tag {
         "rect" => shadow_prim::paint_room_shadow_rect(painter, &coords),

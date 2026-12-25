@@ -274,6 +274,9 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
        use="candles"),
     _p("torch", "torxa", "antorcha", wall=True),
     _p("lantern", "fanal", "farol", turns=False),
+    _p("chimney", "xemeneia", "chimenea de tejado", turns=False),
+    _p("smoking-chimney", "xemeneia que fumeja", "chimenea humeante",
+       turns=False, spills=True),
   ),
   "Ways and workings": (
     _t("ladder", _K.Ladder, "escala de mà", "escalera de mano"),

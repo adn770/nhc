@@ -126,9 +126,55 @@ pub fn paint_room_shadow_cave(painter: &mut dyn Painter, coords: &[(f64, f64)]) 
     painter.fill_path(&path, &SHADOW_PAINT, FillRule::Winding);
 }
 
+/// The shade of a house: its footprint, drawn along from its foot to
+/// where the shade of its roof ends.
+pub fn paint_house_shadow(
+    painter: &mut dyn Painter,
+    coords: &[(f64, f64)],
+    dx: f32,
+    dy: f32,
+    opacity: f32,
+) {
+    if coords.len() < 3 {
+        return;
+    }
+    let at = |&(x, y): &(f64, f64)| Vec2::new(x as f32, y as f32);
+    let on = |p: Vec2| Vec2::new(p.x + dx, p.y + dy);
+    let mut path = PathOps::new();
+    // Every piece winds the same way, or they would cancel each other.
+    let mut piece = |points: &[Vec2]| {
+        let area: f32 = (0..points.len())
+            .map(|i| {
+                let (a, b) = (points[i], points[(i + 1) % points.len()]);
+                a.x * b.y - b.x * a.y
+            })
+            .sum();
+        if area.abs() < 1e-3 {
+            return;
+        }
+        let mut ring = points.to_vec();
+        if area < 0.0 {
+            ring.reverse();
+        }
+        path.move_to(ring[0]);
+        ring[1..].iter().for_each(|&p| {
+            path.line_to(p);
+        });
+        path.close();
+    };
+    let foot: Vec<Vec2> = coords.iter().map(at).collect();
+    piece(&foot.iter().map(|&p| on(p)).collect::<Vec<_>>());
+    for i in 0..foot.len() {
+        let (a, b) = (foot[i], foot[(i + 1) % foot.len()]);
+        piece(&[a, b, on(b), on(a)]);
+    }
+    let shade = Paint::solid(Color::rgba(0x2C, 0x30, 0x24, opacity));
+    painter.fill_path(&path, &shade, FillRule::Winding);
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{paint_corridor_shadows, paint_room_shadow_cave, paint_room_shadow_octagon, paint_room_shadow_rect, SHADOW_OFFSET};
+    use super::{paint_corridor_shadows, paint_house_shadow, paint_room_shadow_cave, paint_room_shadow_octagon, paint_room_shadow_rect, SHADOW_OFFSET};
     use crate::painter::{FillRule, PathOp, Rect, Vec2};
 
     /// Records every Painter call for the paint_* unit tests so
@@ -341,4 +387,48 @@ mod tests {
         assert!(p.calls.is_empty());
     }
 
+
+    #[test]
+    fn a_house_shades_the_ground_beside_it_and_evenly() {
+        // An L, whichever way it was walked.
+        let mut l = vec![
+            (0.0, 0.0), (40.0, 0.0), (40.0, 20.0), (20.0, 20.0), (20.0, 40.0), (0.0, 40.0),
+        ];
+        for _ in 0..2 {
+            let mut painter = CaptureCalls::default();
+            paint_house_shadow(&mut painter, &l, 8.0, 8.0, 0.3);
+            assert_eq!(painter.calls.len(), 1);
+            let Call::FillPath(ops, rule) = &painter.calls[0] else {
+                panic!("a fill")
+            };
+            assert_eq!(*rule, FillRule::Winding);
+            // The turns about a point: in the shade, and out of it.
+            let turns = |x: f32, y: f32| {
+                let (mut n, mut last, mut first) = (0, Vec2::new(0.0, 0.0), Vec2::new(0.0, 0.0));
+                let mut edge = |a: Vec2, b: Vec2| {
+                    if (a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x {
+                        n += if b.y > a.y { 1 } else { -1 };
+                    }
+                };
+                for op in ops {
+                    match *op {
+                        PathOp::MoveTo(p) => (first, last) = (p, p),
+                        PathOp::LineTo(p) => {
+                            edge(last, p);
+                            last = p;
+                        }
+                        _ => edge(last, first),
+                    }
+                }
+                n
+            };
+            for (x, y) in [(46.0, 20.0), (24.0, 25.0), (26.0, 46.0), (42.0, 5.0)] {
+                assert_ne!(turns(x, y), 0, "{x} {y}");
+            }
+            for (x, y) in [(46.0, 2.0), (-2.0, 10.0), (40.0, 40.0)] {
+                assert_eq!(turns(x, y), 0, "{x} {y}");
+            }
+            l.reverse();
+        }
+    }
 }

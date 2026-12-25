@@ -17,6 +17,8 @@ from nhc.rendering.ir._fb.OpEntry import OpEntryT
 from nhc.rendering.ir._fb.RoofOp import RoofOpT
 from nhc.rendering.ir._fb.RoofStyle import RoofStyle
 from nhc.rendering.ir._fb.RoofTilePattern import RoofTilePattern
+from nhc.rendering.ir._fb.ShadowKind import ShadowKind
+from nhc.rendering.ir._fb.ShadowOp import ShadowOpT
 
 
 # Mirrors :data:`nhc.rendering.ir_emitter._ROOF_TINTS`. Duplicated
@@ -160,6 +162,31 @@ def _pick_sub_pattern(building: Any | None) -> int:
     )
 
 
+# Where the shade of a house falls, as that of the trees does, and how
+# far for how wide it is (pixels).
+_SHADE = 0.05
+_SHADE_LEAST, _SHADE_MOST = 7.0, 15.0
+
+
+def _shade(region: Any) -> OpEntryT:
+    outline = getattr(region, "outline", None)
+    verts = getattr(outline, "vertices", None) or []
+    across = min(
+        (max(side) - min(side) for side in (
+            [v.x for v in verts], [v.y for v in verts])),
+        default=0.0) if verts else 0.0
+    op = ShadowOpT()
+    op.kind = ShadowKind.Room
+    op.regionRef = _decode_id(region.id)
+    op.dx = op.dy = float(max(
+        _SHADE_LEAST, min(_SHADE_MOST, across * _SHADE)))
+    op.opacity = 0.3
+    entry = OpEntryT()
+    entry.opType = Op.ShadowOp
+    entry.op = op
+    return entry
+
+
 def emit_roofs(builder: Any) -> list[OpEntryT]:
     """Walk builder.regions for Building regions and emit V5RoofOps.
 
@@ -187,6 +214,7 @@ def emit_roofs(builder: Any) -> list[OpEntryT]:
 
     base_seed = builder.ctx.seed
     result: list[OpEntryT] = []
+    shades: list[OpEntryT] = []
     for region in builder.regions:
         rid = _decode_id(getattr(region, "id", ""))
         if not rid.startswith("building."):
@@ -211,6 +239,8 @@ def emit_roofs(builder: Any) -> list[OpEntryT]:
         v5.seed = rng_seed
         v5.subPattern = _pick_sub_pattern(building)
         result.append(_wrap(v5))
-    return result
+        shades.append(_shade(region))
+    # All of them first: no house shades the roof of the next.
+    return shades + result
 
 

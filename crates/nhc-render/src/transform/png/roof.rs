@@ -1203,8 +1203,27 @@ pub(super) fn draw_roof_polygon(
             _ => paint_pattern(sub_pattern, bbox, &sunlit, &mut rng, painter),
         }
     }
+    if is_textured(sub_pattern) {
+        eaves(polygon, painter);
+    }
     if pushed {
         painter.pop_clip();
+    }
+}
+
+/// Where a roof ends: it falls away in shade there, and a pen went
+/// round it.
+fn eaves(polygon: &[(f32, f32)], painter: &mut dyn Painter) {
+    let mut rim = PathOps::new();
+    append_ring(&mut rim, polygon);
+    // (Half of each stroke is outside, and the clip takes it.)
+    for (width, tone) in [
+        (9.0, Color::rgba(0x30, 0x24, 0x1A, 0.10)),
+        (5.0, Color::rgba(0x30, 0x24, 0x1A, 0.14)),
+        (3.0, Color::rgba(0x30, 0x24, 0x1A, 1.0)),
+    ] {
+        let stroke = Stroke { width, line_cap: LineCap::Butt, ..Stroke::default() };
+        painter.stroke_path(&rim, &Paint::solid(tone), &stroke);
     }
 }
 
@@ -1303,7 +1322,8 @@ mod tests {
             "#8A7A5A", 7, None,
         );
         let last = mock.calls.iter().rev().find_map(|c| match c {
-            PainterCall::StrokePath(path, paint, stroke) => {
+            // (the eaves are drawn in brown, after it)
+            PainterCall::StrokePath(path, paint, stroke) if paint.color.r != 0x30 => {
                 Some((path.clone(), paint.color, stroke.width))
             }
             _ => None,

@@ -1,9 +1,9 @@
 {
   "op_counts": {
-    "FixtureOp": 24,
+    "FixtureOp": 28,
     "PaintOp": 19,
     "RoofOp": 6,
-    "ShadowOp": 1,
+    "ShadowOp": 7,
     "StrokeOp": 1
   },
   "region_count": 28,
