@@ -6,7 +6,8 @@
 //! StampOp decorator bits (Phase 2.9), painted as static texture on
 //! top of the substrate. v5 has no animations.
 
-use crate::painter::ground::{bounds, inside, round, Dice};
+use crate::painter::ground::{blots, bounds, inside, round, Dice};
+use crate::painter::ink::soft_fill;
 use crate::painter::material::{fill_region, Material};
 use crate::painter::water::{self, Hand, Line, Near};
 use crate::painter::{Color, FillRule, Paint, Painter, PathOp, PathOps, Vec2};
@@ -90,6 +91,10 @@ pub(crate) fn palette(style: u8) -> LiquidPalette {
 pub(crate) const SHORE: u8 = 1;
 /// Open water in water colours, as on the hex maps.
 const WASH: Color = Color::rgb(0xA8, 0xCB, 0xD9);
+/// Water in a room is deeper, and in the shade.
+const POOL: Color = Color::rgb(0x8F, 0xB8, 0xCB);
+/// How far apart the uneven spots of a pool are.
+const POOLED: f32 = 90.0;
 /// The ink of a shore.
 const BANK: Color = Color::rgb(0x3D, 0x62, 0x78);
 /// How far out the lines along a shore are, and how pale the water is
@@ -105,9 +110,38 @@ pub fn paint<P: Painter + ?Sized>(painter: &mut P, region_path: &PathOps, materi
     let tones = palette(material.style);
     if material.sub_pattern == SHORE && material.style == 0 {
         open_water(painter, region_path, material.seed);
+    } else if material.style < 6 && !painter.set_broad(false) {
+        pool(painter, region_path, material, &tones);
     } else {
         fill_region(painter, region_path, tones.base);
     }
+}
+
+/// A pool in a room: a deeper wash, uneven, paler by its rim, and darker
+/// where it dried. No waves: the squares are small, and things stand
+/// in it.
+fn pool<P: Painter + ?Sized>(
+    painter: &mut P, region: &PathOps, material: &Material, tones: &LiquidPalette,
+) {
+    let base = if material.style == 0 { POOL } else { soft_fill(tones.base) };
+    let Some((x0, y0, x1, y1)) = bounds(region) else { return };
+    fill_region(painter, region, base);
+    painter.push_clip(region, FillRule::EvenOdd);
+    // As in the grounds: faint tones need something under them.
+    fill_region(painter, region, base);
+    let span = |a: f32, b: f32| (a / POOLED).floor() as i32..(b / POOLED).ceil() as i32;
+    for j in span(y0, y1) {
+        for i in span(x0, x1) {
+            let at = Vec2::new((i as f32 + 0.5) * POOLED, (j as f32 + 0.5) * POOLED);
+            blots(painter, at, POOLED * 0.8, &mut Dice::new(material.seed, &[72, i, j]));
+        }
+    }
+    let rim = uncut(region);
+    let light = soft_fill(tones.highlight).with_alpha(0.35);
+    painter.stroke_path(&rim, &Paint::solid(light), &round(14.0));
+    let dark = soft_fill(tones.shadow).with_alpha(0.55);
+    painter.stroke_path(&rim, &Paint::solid(dark), &round(2.2));
+    painter.pop_clip();
 }
 
 /// The lines of a path, one for each time the pen is put down.
@@ -281,10 +315,9 @@ mod tests {
         let path = one_tile_path();
         let m = Material::new(Family::Liquid, 0, 0, 0, 0);
         paint(&mut p, &path, &m);
-        assert_eq!(p.calls.len(), 1);
         match &p.calls[0] {
             PainterCall::FillPath(_, paint, _) => {
-                assert_eq!(paint.color, WATER.base);
+                assert_eq!(paint.color, POOL);
                 assert!(paint.color.b > paint.color.r);
             }
             other => panic!("expected FillPath, got {other:?}"),
@@ -297,10 +330,9 @@ mod tests {
         let path = one_tile_path();
         let m = Material::new(Family::Liquid, 1, 0, 0, 0);
         paint(&mut p, &path, &m);
-        assert_eq!(p.calls.len(), 1);
         match &p.calls[0] {
             PainterCall::FillPath(_, paint, _) => {
-                assert_eq!(paint.color, LAVA.base);
+                assert_eq!(paint.color, soft_fill(LAVA.base));
                 assert!(paint.color.r > paint.color.b);
             }
             other => panic!("expected FillPath, got {other:?}"),
@@ -364,9 +396,21 @@ mod tests {
     }
 
     #[test]
-    fn water_in_a_room_is_a_flat_wash() {
+    fn water_in_a_room_has_a_rim_and_no_waves() {
         let mut p = MockPainter::default();
         paint(&mut p, &pond(), &Material::new(Family::Liquid, 0, 0, 0, 3));
+        assert!(p.calls.iter().all(|c| !matches!(
+            c, PainterCall::StrokePath(_, paint, _) if paint.color == water::WAVE
+        )));
+        assert!(p.calls.iter().any(|c| matches!(c, PainterCall::StrokePath(..))));
+        assert_eq!(p.clip_depth, 0);
+    }
+
+    #[test]
+    fn printed_in_ink_it_is_flat() {
+        let mut p = MockPainter::default();
+        let mut ink = crate::painter::ink::InkPainter::new(&mut p);
+        paint(&mut ink, &pond(), &Material::new(Family::Liquid, 0, 0, 0, 3));
         assert_eq!(p.calls.len(), 1);
     }
 }

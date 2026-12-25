@@ -34,7 +34,7 @@ impl<'a> InkPainter<'a> {
 
     fn fill(&self, c: Color) -> Color {
         if self.soft {
-            return soft_fill(c);
+            return if self.broad { soft_roof(c) } else { soft_fill(c) };
         }
         if self.broad {
             return grey(0.50 + lightness(c) * 1.05, c.a);
@@ -67,14 +67,21 @@ fn raised(c: Color, by: f32) -> Color {
     let (h, s, l) = super::rgb_to_hsl(c.r, c.g, c.b);
     // Stone would turn to chalk.
     let by = by * (0.45 + 2.2 * s).min(1.0);
+    // The shaded side of a tree would be a hole in the meadow.
+    let leaf = (75.0..165.0).contains(&(h * 360.0));
+    let l = if leaf && l < 0.4 { l + (0.4 - l) * 0.35 } else { l };
     let l = l + by * l * (1.0 - l);
     let s = if s > 0.4 { 0.4 + (s - 0.4) * 0.6 } else { s };
     let h = h * 360.0;
     let (h, s) = match h {
         // Leaves turn to the yellow greens of the meadows,
-        _ if (75.0..165.0).contains(&h) => (75.0 + (h - 75.0) * 0.35, s * 1.05),
+        _ if leaf => (75.0 + (h - 75.0) * 0.35, s * 1.05),
         // and wood to ochre, away from pink.
         _ if (15.0..38.0).contains(&h) => (h + (38.0 - h) * 0.45, s),
+        // Water is the same everywhere,
+        _ if (185.0..230.0).contains(&h) => (199.0 + (h - 199.0) * 0.3, s * 0.85),
+        // and red is brick.
+        _ if !(15.0..345.0).contains(&h) => (h, s * 0.8),
         _ => (h, s),
     };
     let h = h / 360.0;
@@ -84,7 +91,26 @@ fn raised(c: Color, by: f32) -> Color {
 
 /// Fill colour → a wash of it.
 pub(crate) fn soft_fill(c: Color) -> Color {
-    raised(c, 0.75)
+    raised(warm(c), 0.75)
+}
+
+/// A roof is the largest thing on a map, and its shaded side was the
+/// darkest: both sides are brought nearer to each other and to the paper.
+pub(crate) fn soft_roof(c: Color) -> Color {
+    let (h, s, l) = super::rgb_to_hsl(c.r, c.g, c.b);
+    let (r, g, b) = super::hsl_to_rgb(h, s * 0.8, 0.33 + l * 0.58);
+    raised(warm(Color { r, g, b, a: c.a }), 0.15)
+}
+
+/// There is no black in the paint box: the darkest is a brown.
+fn warm(c: Color) -> Color {
+    const DARK: (f32, f32, f32) = (62.0, 52.0, 45.0);
+    let own = (lightness(c) * 5.0).min(1.0);
+    let to = |c: u8, dark: f32| {
+        let c = f32::from(c);
+        (c + (dark - c).max(0.0) * (1.0 - own)).round() as u8
+    };
+    Color { r: to(c.r, DARK.0), g: to(c.g, DARK.1), b: to(c.b, DARK.2), a: c.a }
 }
 
 /// Stroke colour → the brown ink of the maps, with a little of its own.
@@ -252,12 +278,22 @@ mod tests {
     }
 
     #[test]
-    fn soft_tones_are_pale_but_keep_black_white_and_hue() {
+    fn the_two_sides_of_a_soft_roof_are_near_each_other() {
+        let (sun, shade) = (rgb(0xa0, 0x70, 0x40), rgb(0x50, 0x38, 0x20));
+        let (a, b) = (soft_roof(sun), soft_roof(shade));
+        assert!(lightness(b) > 0.4 && lightness(a) > lightness(b) + 0.05);
+        assert!(lightness(a) - lightness(b) < lightness(sun) - lightness(shade));
+    }
+
+    #[test]
+    fn soft_tones_are_pale_but_keep_white_and_hue() {
         let leaf = rgb(0x6B, 0x8A, 0x56);
         let soft = soft_fill(leaf);
         assert!(lightness(soft) > lightness(leaf) + 0.12);
         assert!(soft.g > soft.r && soft.r > soft.b, "still green: {soft:?}");
-        assert!(soft_fill(rgb(0, 0, 0)).r < 6 && soft_fill(rgb(255, 255, 255)).r > 250);
+        assert!(soft_fill(rgb(255, 255, 255)).r > 250);
+        let dark = soft_fill(rgb(0, 0, 0));
+        assert!(dark.r > dark.b && dark.b > 30, "brown, not black: {dark:?}");
         let line = soft_stroke(rgb(0, 0, 0));
         assert!(line.r > line.b && line.r < 0x40, "brown ink: {line:?}");
         let mut mock = crate::painter::test_util::MockPainter::default();

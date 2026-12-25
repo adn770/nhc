@@ -342,10 +342,13 @@ its land:
   edge where the paint dried.
 - **Open water** (`families/liquid.rs`) has shallows, broken banks and
   the waves of `painter/water.rs`.
+- **Pools in rooms** are a deeper wash with a pale rim and no waves:
+  their squares are small and things stand in them.
 - **Everything that stands on them** goes through `InkPainter::soft`
   (`painter/ink.rs`): lighter, less vivid, with brown ink. Colours in
   `props.rs` and the roofs stay as they are written; the tones are set
-  in that one place.
+  in that one place. Roofs get tones of their own (`soft_roof`), with the
+  two sides near each other, and nothing is black.
 
 Maps printed in ink have none of this: grounds keep their plain texture
 on paper.
