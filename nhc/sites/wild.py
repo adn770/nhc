@@ -24,6 +24,7 @@ from nhc.hexcrawl.encounter import DEFAULT_BIOME_POOLS
 from nhc.hexcrawl.encounter_pipeline import rate_for_biome
 from nhc.hexcrawl.model import Biome
 from nhc.sites._site import Site
+from nhc.sites._skeletons import lay_bones
 from nhc.sites._types import SiteTier
 
 Square = tuple[int, int]
@@ -776,13 +777,9 @@ def standing_ice(c: Country) -> None:
 
 def giant_ribs(c: Country) -> None:
     """The skeleton of something that was very big."""
-    at = c.spot(4, margin=1)
-    if at is None:
-        return
-    x, y = at
-    c.put("skull", x - 4, y, size=2.4)
-    for i, size in ((-2, 2.6), (0, 3.2), (2, 3.0), (4, 2.2)):
-        c.put("bones", x + i, y, size=size)
+    at = c.spot(1)
+    if at is not None:
+        lay_bones(c, at, (8.0, 7.0, 6.0, 5.0))
 
 
 def landing(c: Country) -> None:

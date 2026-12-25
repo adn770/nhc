@@ -25,6 +25,7 @@ from nhc.sites._scene_help import (
     any_side, bed_of, field_near, nearest_water, one_of, some_of,
 )
 from nhc.sites._site import Site
+from nhc.sites._skeletons import lay_bones
 from nhc.sites._types import SiteTier
 from nhc.sites.figures import CUT, draw
 from nhc.sites.places import (
@@ -569,15 +570,11 @@ def crater(c: Country, at: Square, tag: str) -> None:
 
 
 def skeleton(c: Country, at: Square, tag: str) -> None:
-    """A skull, a spine and ribs, longer than a house."""
-    x, y = at
-    side = c.rng.choice((-1, 1))
-    if x + 9 * side not in range(1, c.w - 1):
-        side = -side
-    lean = c.rng.choice((-1, 0, 1))
-    for n, size in enumerate((2.6, 3.2, 3.2, 2.6, 1.8)):
-        c.put("ribs", x + (2 + 2 * n) * side, y + round(lean * n / 2),
-              size=size)
+    """A whole one, longer than a house, with its skull at the heart."""
+    # The land may have had a smaller one already: one is enough.
+    c.surface.decor[:] = [
+        d for d in c.surface.decor if not d.thing.endswith("-skeleton")]
+    lay_bones(c, at, (12.0, 11.0, 10.0, 9.0, 8.0, 7.0, 6.0, 5.0, 4.0))
     strewn(c, at, ("bones", "small-boulder"), c.rng.randint(3, 7), 2.6)
     if c.rng.random() < 0.5:    # somebody sleeps under the ribs
         some_of(c, at, 3, ("cold-campfire", 0.9, {}), ("sack", 0.8, {
@@ -818,7 +815,7 @@ LANDMARKS: dict[Minor, Landmark] = {
                                folk=("hermit", "pilgrim"), chance=0.3),
     Minor.FALLEN_STAR: Landmark("fallen_star", crater, 5,
                                 foes=("gray_ooze",), chance=0.25),
-    Minor.GIANT_BONES: Landmark("giant_skull", skeleton),
+    Minor.GIANT_BONES: Landmark("giant_skull", skeleton, 5),
     Minor.OASIS: Landmark("campfire", oasis, 6,
                           folk=("campsite_traveller",), chance=0.6),
     Minor.LOTUS_POND: Landmark("pond_toad", lotus_pond, 6,

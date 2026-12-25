@@ -34,6 +34,7 @@ pub mod path_op;
 mod beast_shapes;
 mod bridges;
 mod relief;
+mod skeletons;
 mod bones;
 mod prop_shapes;
 pub(crate) mod props;

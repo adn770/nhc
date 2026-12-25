@@ -18,6 +18,7 @@
 
 use super::bridges;
 use super::relief;
+use super::skeletons;
 use super::prop_shapes::{Prop, Shape, PROPS};
 use crate::ir::{Anchor, FixtureKind};
 use crate::painter::{
@@ -275,6 +276,14 @@ pub(crate) fn paint(
             let turn = turn_of(a);
             relief::paint(stone, t.painter, t.x + CELL / 2.0,
                           t.y + CELL / 2.0, turn, t.pen);
+            return;
+        }
+        let bones = PROPS.get(variant as usize)
+            .and_then(|p| skeletons::named(p.name));
+        if let Some(bones) = bones {
+            let turn = turn_of(a);
+            skeletons::paint(bones, t.painter, t.x + CELL / 2.0,
+                             t.y + CELL / 2.0, turn, t.pen);
             return;
         }
     }

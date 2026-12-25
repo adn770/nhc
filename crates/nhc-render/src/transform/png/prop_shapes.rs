@@ -2305,6 +2305,9 @@ pub(crate) const PROPS: &[Prop] = &[
         P(&[(0.735, 0.455), (0.900, 0.440), (0.740, 0.500)], BLOOD, 0.5),
         D(0.695, 0.465, 0.012, INK, 0.0),
     ]),
+    // The bones of great beasts: `skeletons.rs` draws them.
+    one("beast-skeleton", DRAWN), one("serpent-skeleton", DRAWN),
+    one("dragon-skeleton", DRAWN), one("whale-skeleton", DRAWN),
     // Stone bridges: `bridges.rs` draws them for their size, not these.
     one("stone-bridge", DRAWN), one("humpback-bridge", DRAWN),
     one("pier-bridge", DRAWN), one("slab-bridge", DRAWN),

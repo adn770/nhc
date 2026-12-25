@@ -12,6 +12,7 @@ from nhc.dungeon.settle import settle
 from nhc.entities.registry import EntityRegistry
 from nhc.hexcrawl.model import Biome, MinorFeatureType as Minor
 from nhc.rendering.things import FEATURE_THINGS, THINGS
+from nhc.sites._skeletons import _squares
 from nhc.sites._types import SiteTier
 from nhc.sites.landmarks import (
     LANDMARKS, assemble_landmark, landmark_folk,
@@ -291,3 +292,26 @@ def test_no_frogs_in_the_snow():
     for seed in range(10):
         level = _site(Minor.BARROW, seed, Biome.ICELANDS, water="lake").surface
         assert not {d.thing for d in level.decor} & {"frog", "toad", "lizard"}
+
+
+def test_the_giant_bones_are_one_whole_beast():
+    kinds = set()
+    for n in range(40):
+        site = _site(Minor.GIANT_BONES, n, LANDS[n % len(LANDS)])
+        level = site.surface
+        great = [d for d in level.decor if d.thing.endswith("-skeleton")]
+        assert len(great) == 1, n
+        bones = great[0]
+        kinds.add(bones.thing)
+        assert bones.size >= 4
+        # Its skull, to the west of its middle, is at the heart.
+        a = math.radians(bones.turn)
+        head = (bones.x + bones.dx - 0.4 * bones.size * math.cos(a),
+                bones.y + bones.dy - 0.4 * bones.size * math.sin(a))
+        assert math.dist(head, site.heart) < 0.01
+        # It lies on dry land, and nothing stands on it.
+        for x, y in _squares(site.heart, bones.size, bones.turn):
+            assert level.tile_at(x, y).terrain is not Terrain.WATER
+            assert level.tile_at(x, y).feature not in ("tree", "bush")
+    assert kinds == {f"{k}-skeleton" for k in (
+        "beast", "serpent", "dragon", "whale")}
