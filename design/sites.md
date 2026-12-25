@@ -372,6 +372,10 @@ A landform or a find is a function of a `Country`, which knows the squares that 
 renderer draws these sites as it does authored outdoor plans, with flowing edges
 (`Site.open_country`).
 
+Ponds and broad patches are drawn by `organic.rounded`: each point of the
+outline goes to the middle of the stretch it stands in, so that no side or
+corner of the squares is left. Rivers and trails keep `flowing` and `trail`.
+
 The small marked sites (wayside, clearing, sacred, den, campsite, graveyard, orchard) stand in the
 same country, so they too have the road and the water of their hex and no walls. `places.py` picks a
 `Site.heart` for the thing itself, keeps landforms off it, and lays a **scene** round it that varies

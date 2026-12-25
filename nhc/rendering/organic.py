@@ -111,6 +111,53 @@ def flowing(
     return _polygons(out, CELL * CELL / 8)
 
 
+def rounded(
+    geom: Any, seed: int, *, over: float = CELL * 3.2,
+    amplitude: float = CELL * 0.12, wavelength: float = CELL * 2.3,
+    bounds: Bounds | None = None,
+) -> Any:
+    """``geom`` (a union of squares) as nature leaves a pond: an outline
+    without steps, straight sides or corners.
+
+    Each point of the outline moves to the middle of the stretch of it,
+    ``over`` long, that it stands in; what that takes from a round shape
+    is given back, so that it covers as much ground as before.
+    """
+    parts = []
+    for part in getattr(geom, "geoms", [geom]):
+        if part.geom_type != "Polygon" or part.is_empty:
+            continue
+        shell = _middled(part.exterior, over)
+        drawn = make_valid(Polygon(_wobble(shell, seed, amplitude, wavelength)))
+        want = Polygon(part.exterior).area
+        if 0 < drawn.area < want:
+            drawn = drawn.buffer((want - drawn.area) / drawn.length)
+        holes = [make_valid(Polygon(_middled(h, min(over, h.length / 4))))
+                 for h in part.interiors]
+        parts.append(drawn.difference(unary_union(holes)) if holes else drawn)
+    out = unary_union(parts) if parts else Polygon()
+    if bounds is not None:
+        out = out.intersection(box(*bounds))
+    return _polygons(out, CELL * CELL / 8)
+
+
+def _middled(ring: Any, over: float) -> list[tuple[float, float]]:
+    """The points of ``ring``, each the mean of those near it."""
+    count = max(12, round(ring.length / (CELL / 4)))
+    points = [ring.interpolate(i / count, normalized=True)
+              for i in range(count)]
+    near = min(count // 6, round(over / 2 / (ring.length / count)))
+    # Twice over half as many: a mean of means has no corners.
+    line = [(p.x, p.y) for p in points]
+    for _ in range(2):
+        reach = range(-max(1, near // 2), max(1, near // 2) + 1)
+        line = [
+            (sum(line[(i + k) % count][0] for k in reach) / len(reach),
+             sum(line[(i + k) % count][1] for k in reach) / len(reach))
+            for i in range(count)]
+    return line
+
+
 def squares_reaching_out(
     squares: Iterable[Square], width: int, height: int,
 ) -> Any:

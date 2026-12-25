@@ -1177,7 +1177,7 @@ def emit_regions(builder: FloorIRBuilder) -> None:
     from shapely.prepared import prep
 
     from nhc.rendering.organic import (
-        field, flowing, squares_reaching_out, street, trail,
+        field, flowing, rounded, squares_reaching_out, street, trail,
     )
     authored = _authored_outdoors(builder)
     wild = authored and builder.site.kind != "authored"
@@ -1237,10 +1237,15 @@ def emit_regions(builder: FloorIRBuilder) -> None:
             # The ponds and rivers of an authored map have wandering
             # shores, and run on off the paper.
             if region_prefix == "water" and authored:
-                shore = flowing(
-                    squares_reaching_out(cluster, *size), ctx.seed + 17 * i,
-                    simplify=CELL, side=CELL * 2.5, amplitude=CELL * 0.12,
-                    bounds=bounds)
+                reach = squares_reaching_out(cluster, *size)
+                inland = all(0 < x < size[0] - 1 and 0 < y < size[1] - 1
+                             for x, y in cluster)
+                if wild and inland:
+                    shore = rounded(reach, ctx.seed + 17 * i, bounds=bounds)
+                else:
+                    shore = flowing(
+                        reach, ctx.seed + 17 * i, simplify=CELL,
+                        side=CELL * 2.5, amplitude=CELL * 0.12, bounds=bounds)
                 if not shore.is_empty:
                     builder.add_region(
                         id=f"{region_prefix}.{i}",
@@ -1303,7 +1308,8 @@ def emit_regions(builder: FloorIRBuilder) -> None:
                 if under:
                     reach = reach.union(reach.buffer(CELL * 0.6).intersection(
                         squares_reaching_out(under, *size)))
-                soft = flowing(reach, ctx.seed + 31 * i + j, bounds=bounds)
+                shaped = rounded if wild and _is_broad(geom) else flowing
+                soft = shaped(reach, ctx.seed + 31 * i + j, bounds=bounds)
                 if not soft.is_empty:
                     geom = soft
             elif wild and patch.soft and patch.kind == "dirt":

@@ -741,7 +741,8 @@ impl<'a> Map<'a> {
             let Some((name, k)) = self.mark(at) else { continue };
             let c = self.centre(at);
             let flip = self.mirrored(at);
-            let ground = self.land(at).unwrap().wash;
+            let land = self.land(at).unwrap();
+            let ground = land.wash;
             // On paler ground, unless a way would fade with it.
             let crossed =
                 rivers.iter().chain(roads).flatten().any(|w| far(*w, c) < 15.0 * k);
@@ -751,7 +752,7 @@ impl<'a> Map<'a> {
             }
             for (tone, d) in marks::mark(name).unwrap_or(&[]) {
                 let path = marks::path(d, c.x, c.y, k, flip);
-                if let Some(color) = tone.color() {
+                if let Some(color) = tone.on(land) {
                     p.fill_path(&path, &Paint::solid(color), FillRule::Winding);
                 }
                 p.stroke_path(&path, &Paint::solid(INK), &stroke(0.9 * k));

@@ -157,6 +157,15 @@ fn every_place_has_its_mark() {
 }
 
 #[test]
+fn a_barrow_lies_under_the_snow_or_the_ash_of_its_land() {
+    let leaf = |id| marks::Tone::Leaf.on(by_id(id));
+    assert_eq!(leaf("hills"), marks::Tone::Leaf.color());
+    for id in ["icelands", "deadlands"] {
+        assert_eq!(leaf(id), Some(by_id(id).tint));
+    }
+}
+
+#[test]
 fn a_feature_hides_a_small_one() {
     let a = picture("hex 0 0 hills tower well");
     assert_eq!(a.data(), picture("hex 0 0 hills tower none").data());

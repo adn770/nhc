@@ -3,6 +3,7 @@
 
 use crate::painter::{Color, PathOps, Vec2};
 
+use super::land::Land;
 use Tone::*;
 
 /// What a part of a mark is filled with.
@@ -34,6 +35,15 @@ impl Tone {
             Water => Color::rgb(0x8f, 0xbd, 0xd2),
             Glow => Color::rgb(0xc3, 0xa2, 0xdb),
         })
+    }
+
+    /// Its colour in a land: what is green elsewhere lies under the snow
+    /// of icelands and the ash of deadlands.
+    pub fn on(self, land: &Land) -> Option<Color> {
+        match (self, land.id) {
+            (Leaf, "icelands" | "deadlands") => Some(land.tint),
+            _ => self.color(),
+        }
     }
 }
 
