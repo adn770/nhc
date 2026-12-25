@@ -262,6 +262,22 @@ impl Pen<'_> {
                    self.at((w, 0.)));
         self.fill(&p, fill);
         self.ink(&p, 0.8, line);
+        // A curl in its side, and the mist it trails.
+        let side = if dice.unit() < 0.5 { -1. } else { 1. };
+        let mut curl = PathOps::new();
+        curl.move_to(self.at((side * w * 0.55, -w * 0.12)));
+        curl.cubic_to(self.at((side * w * 0.1, -w * 0.05)), self.at((side * w * 0.05, -w * 0.5)),
+                      self.at((side * w * 0.3, -w * 0.45)));
+        curl.cubic_to(self.at((side * w * 0.48, -w * 0.4)), self.at((side * w * 0.42, -w * 0.2)),
+                      self.at((side * w * 0.27, -w * 0.27)));
+        let (from, long) = (dice.between(-1.1, -0.2), dice.between(0.8, 1.5));
+        for (x, y) in [(from, 0.18), (from + 0.35, 0.34)] {
+            curl.move_to(self.at((w * x, w * y)));
+            curl.cubic_to(self.at((w * (x + long * 0.3), w * (y - 0.12))),
+                          self.at((w * (x + long * 0.6), w * (y + 0.12))),
+                          self.at((w * (x + long), w * y)));
+        }
+        self.ink(&curl, 0.6, line);
     }
 }
 

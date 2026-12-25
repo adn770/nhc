@@ -73,6 +73,33 @@ pub fn of(land: &str) -> &'static [Coat] {
     TEXTURES.iter().find(|(id, _)| *id == land).unwrap_or(&TEXTURES[0]).1
 }
 
+/// The mist under the clouds.
+const MIST: &[Coat] = &[
+    coat(Stains, (0xf2, 0xea, 0xd8, 0.30), 0.0, 24.0, 0.5),
+    coat(Stains, (0x9a, 0x8c, 0x74, 0.13), 0.0, 17.0, 0.45),
+    coat(Flow(0.10), (0xa8, 0x9a, 0x80, 0.5), 0.55, 6.0, 0.4),
+];
+
+/// Lay the mist over a whole sheet, by nothing but its seed and size.
+pub(super) fn fog(map: &Map, p: &mut dyn Painter) {
+    let sheet = map.sheet;
+    let origin = Vec2::new(sheet.origin.0, sheet.origin.1);
+    let net = Net { seed: sheet.seed, k: map.signs, origin };
+    for (n, coat) in MIST.iter().enumerate() {
+        let mut weave = Weave::new(net, coat, 20 + n as i32);
+        let mesh = weave.step() * map.signs;
+        let span = |from: f32, to: f32| {
+            (from / mesh).floor() as i32..(to / mesh).ceil() as i32
+        };
+        for j in span(-origin.y, sheet.height - origin.y) {
+            for i in span(-origin.x, sheet.width - origin.x) {
+                weave.cell((i, j), &|_| true);
+            }
+        }
+        weave.marks.draw(p, coat, map.signs);
+    }
+}
+
 pub(super) struct Ground<'a> {
     map: &'a Map<'a>,
     /// The hexes as they are drawn, with their wandering sides.
@@ -171,6 +198,18 @@ mod tests {
                 assert!(!marks.path.ops.is_empty(), "{} {n}", l.id);
             }
         }
+    }
+
+    #[test]
+    fn the_mist_covers_the_whole_sheet() {
+        let s = sheet("hex 0 0 hills");
+        let mut p = MockPainter::default();
+        fog(&Map::new(&s), &mut p);
+        assert_eq!(p.calls.len(), MIST.len());
+        let empty = sheet("hex 0 0 water\nhex 1 0 forest cave");
+        let mut q = MockPainter::default();
+        fog(&Map::new(&empty), &mut q);
+        assert_eq!(format!("{:?}", p.calls), format!("{:?}", q.calls));
     }
 
     #[test]

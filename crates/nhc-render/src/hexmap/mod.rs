@@ -807,6 +807,7 @@ impl<'a> Map<'a> {
             Rect::new(0.0, 0.0, sheet.width, sheet.height),
             &Paint::solid(FOG),
         );
+        texture::fog(self, p);
         let (size, k) = (sheet.size, self.signs);
         for &at in sheet.hexes.keys() {
             p.stroke_path(
@@ -816,25 +817,30 @@ impl<'a> Map<'a> {
             );
         }
         let many = if sheet.kind == Kind::Flower { 4 } else { 2 };
-        let mut clouds: Vec<(Vec2, Dice)> = Vec::new();
+        let mut clouds: Vec<(Vec2, f32, Dice)> = Vec::new();
         for &at in sheet.hexes.keys() {
             let c = self.centre(at);
             for n in 0..many {
                 let mut dice = Dice::new(sheet.seed, &[7, at.0, at.1, n]);
-                clouds.push((
-                    Vec2::new(
-                        c.x + size * dice.between(-0.7, 0.7),
-                        c.y + size * dice.between(-0.6, 0.8),
-                    ),
-                    dice,
-                ));
+                let place = Vec2::new(
+                    c.x + size * dice.between(-0.7, 0.7),
+                    c.y + size * dice.between(-0.6, 0.8),
+                );
+                // Clouds go in banks, with open sky between.
+                let bank = (place.x / (size * 3.1)).sin()
+                    + (place.y / (size * 1.7) + place.x / (size * 6.0)).sin();
+                let large = 0.95 + 0.35 * bank + dice.between(-0.25, 0.25);
+                if large > 0.55 {
+                    clouds.push((place, large, dice));
+                }
             }
         }
         clouds.sort_by(|a, b| a.0.y.total_cmp(&b.0.y));
         let (fill, line) =
             (Color::rgb(0xe6, 0xde, 0xcb), Color::rgb(0xb5, 0xa8, 0x8f));
-        for (at, mut dice) in clouds {
-            Pen { to: &mut *p, x: at.x, y: at.y, k }.cloud(&mut dice, fill, line);
+        for (at, large, mut dice) in clouds {
+            Pen { to: &mut *p, x: at.x, y: at.y, k: k * large }
+                .cloud(&mut dice, fill, line);
         }
     }
 }

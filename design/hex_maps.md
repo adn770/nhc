@@ -18,7 +18,8 @@ colour, in the style of the printed regions
 The canvases are `base` (land), `fog`, `entity` (the player) and
 `debug`. The land and the fog are drawn again only when the sheet is
 another: a search that uncovers something changes it. Fog is cut away
-hex by hex. Without the WASM bundle the client draws plain coloured
+hex by hex: mist in water colours (`texture::fog`) under banks of clouds,
+by the seed of the sheet and nothing of its land. Without the WASM bundle the client draws plain coloured
 hexes with a letter.
 
 ## How the land is drawn

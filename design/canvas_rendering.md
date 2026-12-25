@@ -161,6 +161,11 @@ ctx.fillRect(0, 0, mapW, mapH);
   └──────────────────────────┘
 ```
 
+`FogTexture.lay()` (`fog_texture.js`) then spreads blots and curls of
+thin ink over the black, still at α = 1.0. The tile is drawn once, from
+numbers that never change, so it tells nothing of what lies under it.
+Everything below cuts through it: what is seen, or was, stays clear.
+
 ### 4b. Dynamic radii from current FOV extent
 
 The clever distance bit: the torch is sized **to this turn's actual visible extent**,
@@ -384,7 +389,7 @@ Combining hatch (z=1) and fog (z=2) with the floor SVG and doors beneath:
 ```
   tile status              │ hatch    │ fog α          │ resulting look
   ─────────────────────────┼──────────┼────────────────┼───────────────────────
-  never explored           │ ╱╱╱╱╱    │ 1.00           │ pure black (fog wins;
+  never explored           │ ╱╱╱╱╱    │ 1.00           │ inky smoke (fog wins;
                            │          │                │  hatch would show if
                            │          │                │  fog were thinner)
   explored, not in FOV     │ cleared  │ 0.45 → 0.75    │ dim SVG + faint doors
