@@ -26,6 +26,7 @@ from nhc.hexcrawl.model import Biome
 from nhc.sites._site import Site
 from nhc.sites._skeletons import lay_bones
 from nhc.sites._types import SiteTier
+from nhc.sites._webs import hang_webs, web_wood
 
 Square = tuple[int, int]
 Holds = tuple[tuple[str, str], ...]
@@ -782,6 +783,18 @@ def giant_ribs(c: Country) -> None:
         lay_bones(c, at, (8.0, 7.0, 6.0, 5.0))
 
 
+def webbed_hollow(c: Country) -> None:
+    """A few trees that nobody goes near."""
+    at = c.spot(3)
+    if at is None:
+        return
+    c.taken.add(at)
+    web_wood(c, at, 4, c.rng.randint(3, 5))
+    hang_webs(c, at, c.rng.randint(2, 4), 2)
+    if c.rng.random() < 0.6:
+        c.put("cocoon", at[0], at[1] + 1, turn=c.rng.uniform(-50, 50))
+
+
 def landing(c: Country) -> None:
     """Somebody fishes here."""
     shore = [(x, y) for x, y in c.shore() if (x, y - 1) in c.water
@@ -843,7 +856,8 @@ FINDS_OF: dict[Biome, tuple[Callable[[Country], None], ...]] = {
                        sheepfold, old_stones,
                        great_figure("wheat", pressed=True)),
     Biome.FOREST: (brambles, cold_camp, wild_bees, mushrooms, herbs, woodcutters,
-                   old_stones, pit_trap, lost_traveller, fallen_shrine),
+                   old_stones, pit_trap, lost_traveller, fallen_shrine,
+                   webbed_hollow),
     Biome.HILLS: (brambles, sheepfold, cold_camp, old_stones, lone_grave, herbs,
                   lost_traveller, big_nest, great_figure("chalk")),
     Biome.MOUNTAIN: (big_nest, lost_traveller, old_stones, cold_camp,
@@ -851,7 +865,7 @@ FINDS_OF: dict[Biome, tuple[Callable[[Country], None], ...]] = {
     Biome.MARSH: (lost_traveller, herbs, mushrooms, fallen_shrine,
                   broken_cart, lone_grave),
     Biome.SWAMP: (lost_traveller, mushrooms, lone_grave, fallen_shrine,
-                  pit_trap),
+                  pit_trap, webbed_hollow),
     Biome.DRYLANDS: (broken_cart, cold_camp, lost_traveller, giant_ribs,
                      old_stones, great_figure("sand", share=0.5)),
     Biome.SANDLANDS: (giant_ribs, lost_traveller, fallen_shrine,

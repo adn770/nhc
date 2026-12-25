@@ -27,6 +27,7 @@ from nhc.sites._scene_help import (
 from nhc.sites._site import Site
 from nhc.sites._skeletons import lay_bones
 from nhc.sites._types import SiteTier
+from nhc.sites._webs import hang_webs, web_wood
 from nhc.sites.figures import CUT, draw
 from nhc.sites.places import (
     Scene, assemble_place, assemble_plot, bare_earth, begin, finish,
@@ -682,19 +683,20 @@ def frozen_pool(c: Country, at: Square, tag: str) -> None:
 
 
 def webs(c: Country, at: Square, tag: str) -> None:
-    """Trees with webs between them, and bundles in the webs."""
-    c.ground("forest-floor", c.blob(at, 5))
-    for spot in ring(c, at, 4, 16, gap=0.15):
-        if c.rng.random() < 0.6:
-            c.grow({spot} if c.inside(spot) else (), 1.0, trees=0.8)
-    for _ in range(c.rng.randint(6, 10)):
-        near = (at[0] + round(c.rng.gauss(0, 2.4)),
-                at[1] + round(c.rng.gauss(0, 2)))
-        c.put("cobweb", *near, size=c.rng.uniform(1.2, 1.9),
-              facing=any_side(c))
-    for spot in c.rng.sample(ring(c, at, 2.4, 8), c.rng.randint(1, 3)):
-        c.put("cocoon", *spot, turn=c.rng.uniform(-50, 50))
-    strewn(c, at, ("bones", "skull"), 3, 2)
+    """Wrapped trees with webs between them, and bundles in the webs."""
+    c.ground("forest-floor", c.blob(at, 7))
+    c.taken |= {(at[0] + i, at[1] + j) for i in (-1, 0, 1)
+                for j in (-1, 0, 1)}
+    stand = web_wood(c, at, c.rng.uniform(6, 8), c.rng.randint(9, 15))
+    hang_webs(c, at, c.rng.randint(5, 9), 3.4)
+    # What was caught hangs by the trees.
+    for tree in c.rng.sample(stand, min(len(stand), c.rng.randint(2, 5))):
+        side = c.rng.choice(((1, 0), (-1, 0), (0, 1), (0, -1)))
+        c.put("cocoon", tree[0] + side[0], tree[1] + side[1],
+              turn=c.rng.uniform(-50, 50), size=c.rng.uniform(0.9, 1.3))
+    beasts(c, at, ("spider",), c.rng.randint(2, 5))
+    strewn(c, at, ("bones", "bones", "skull"),
+           c.rng.randint(3, 6), 3)
 
 
 # ── on the river ─────────────────────────────────────────────
@@ -828,7 +830,7 @@ LANDMARKS: dict[Minor, Landmark] = {
     Minor.TAR_PIT: Landmark("tar_pool", tar_pits),
     Minor.FROZEN_POOL: Landmark("ice_hole", frozen_pool,
                                 folk=("hermit",), chance=0.3),
-    Minor.WEB_THICKET: Landmark("cocoon", webs, 5,
+    Minor.WEB_THICKET: Landmark("cocoon", webs, 7,
                                 foes=("giant_tarantula",), chance=0.4),
     Minor.WATERMILL: Landmark(
         "watermill", watermill, 2, beside="water", theme="settlement",

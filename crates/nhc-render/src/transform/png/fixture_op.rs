@@ -50,8 +50,6 @@ const CELL: f64 = 32.0;
 
 // ── Per-anchor painters for the seven new fixture kinds ─────────
 
-const WEB_INK: Color = Color::rgba(0x33, 0x33, 0x33, 1.0);
-const WEB_OPACITY: f32 = 0.45;
 const LOOSE_STONE_FILL: Color = Color::rgba(0x9A, 0x90, 0x82, 1.0);
 const LOOSE_STONE_INK: Color = Color::rgba(0x55, 0x4D, 0x42, 1.0);
 const LOOSE_STONE_OPACITY: f32 = 0.85;
@@ -117,62 +115,20 @@ fn anchor_center_or_jitter(
     }
 }
 
-/// Web — radiating spokes from a corner + concentric ring threads.
-/// ``orientation`` picks the corner (0=NW, 1=NE, 2=SE, 3=SW).
+/// Web — in the corner of its square that `orientation` names.
 fn paint_web_anchor(painter: &mut dyn Painter, a: &Anchor, seed: u64) {
-    let mut rng = anchor_rng(seed, a.x(), a.y());
-    let px = f64::from(a.x()) * CELL;
-    let py = f64::from(a.y()) * CELL;
     let corner = a.orientation() & 0x3;
-    let cx = if corner == 0 || corner == 3 { px } else { px + CELL };
-    let cy = if corner == 0 || corner == 1 { py } else { py + CELL };
-    let sx: f64 = if corner == 0 || corner == 3 { 1.0 } else { -1.0 };
-    let sy: f64 = if corner == 0 || corner == 1 { 1.0 } else { -1.0 };
-    let n_radials: i32 = rng.gen_range(3..=4);
-    let radial_len: f64 = rng.gen_range((CELL * 0.55)..(CELL * 0.85));
-    let mut angles: Vec<f64> = (0..n_radials)
-        .map(|_| rng.gen_range(0.05..(PI / 2.0 - 0.05)))
-        .collect();
-    angles.sort_by(|a, b| a.partial_cmp(b).unwrap());
-
-    // audit: overlapping — radial spokes meet at hub; ring loops cross spokes.
-    painter.begin_group(WEB_OPACITY);
-    let stroke = Stroke {
-        width: 0.4,
-        line_cap: LineCap::Round,
-        line_join: LineJoin::Round,
-    };
-    let paint = Paint::solid(WEB_INK);
-
-    let endpoints: Vec<(f64, f64)> = angles
-        .iter()
-        .map(|&a| (cx + sx * a.cos() * radial_len, cy + sy * a.sin() * radial_len))
-        .collect();
-    for &(ex, ey) in &endpoints {
-        let mut path = PathOps::new();
-        path.move_to(Vec2::new(cx as f32, cy as f32));
-        path.line_to(Vec2::new(ex as f32, ey as f32));
-        painter.stroke_path(&path, &paint, &stroke);
-    }
-    // Two ring-loop bands at 0.4 / 0.7 of radial_len.
-    for ring_t in [0.4_f64, 0.7] {
-        let mut path = PathOps::new();
-        for (i, &(ex, ey)) in endpoints.iter().enumerate() {
-            let dx = ex - cx;
-            let dy = ey - cy;
-            let rx = cx + dx * ring_t;
-            let ry = cy + dy * ring_t;
-            if i == 0 {
-                path.move_to(Vec2::new(rx as f32, ry as f32));
-            } else {
-                path.line_to(Vec2::new(rx as f32, ry as f32));
-            }
-        }
-        if endpoints.len() > 1 {
-            painter.stroke_path(&path, &paint, &stroke);
-        }
-    }
-    painter.end_group();
+    let flip = (
+        if corner == 0 || corner == 3 { 1.0 } else { -1.0 },
+        if corner == 0 || corner == 1 { 1.0 } else { -1.0 },
+    );
+    super::webs::paint_corner(
+        painter,
+        ((f64::from(a.x()) + 0.5) * CELL) as f32,
+        ((f64::from(a.y()) + 0.5) * CELL) as f32,
+        flip,
+        (seed as i32).wrapping_add(a.x() * 31 + a.y() * 17),
+    );
 }
 
 /// Skull — see [`super::bones::skull`]; scale picks the size.

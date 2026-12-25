@@ -271,8 +271,9 @@ def fish(world: "World", level: Level, actor: int) -> list[Event]:
 # Common things that would be told of at every step.
 _UNTOLD = frozenset({"mushroom", "flowers", "bones", "logs", "stump",
                      "skull", "gravestone", "grave-cross", "rug",
-                     "round-rug", "cobweb", "bench", "chair", "stool",
-                     "armchair", "sofa", "cushions"})
+                     "round-rug", "cobweb", "orb-web", "torn-web",
+                     "funnel-web", "sheet-web", "web-curtain", "bench",
+                     "chair", "stool", "armchair", "sofa", "cushions"})
 
 
 def worth_a_look(world: "World", level: Level, actor: int) -> list[Event]:

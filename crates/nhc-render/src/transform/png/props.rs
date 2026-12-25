@@ -19,6 +19,7 @@
 use super::bridges;
 use super::relief;
 use super::skeletons;
+use super::webs;
 use super::prop_shapes::{Prop, Shape, PROPS};
 use crate::ir::{Anchor, FixtureKind};
 use crate::painter::{
@@ -305,6 +306,12 @@ fn paint_one(kind: FixtureKind, variant: u16, t: &mut Tile) {
             let Some(prop) = PROPS.get(variant as usize) else {
                 return;
             };
+            if let Some(kind) = webs::named(prop.name) {
+                let place = (t.x / CELL) as i32 * 31 + (t.y / CELL) as i32 * 17;
+                webs::paint(kind, t.painter, t.x + CELL / 2.0,
+                            t.y + CELL / 2.0, t.pen, place);
+                return;
+            }
             if let Some(kind) = bridges::named(prop.name) {
                 let (out, x, y) = (t.out, t.x, t.y);
                 bridges::paint(

@@ -157,7 +157,7 @@ def serpent_gallery(rng: random.Random, depth: int) -> SpecialRoom:
                    "circle 5 at 14.5:8.5"),
         floor="scales",
         things=("idol on 15.5:8.5 size 1.6 facing west",
-                "brazier on 14.5:6.5", "eggs x3", "bones x3", "cobweb"),
+                "brazier on 14.5:6.5", "eggs x3", "bones x3", "torn-web"),
         loot=("chest", "prize"), guards=2)
 
 
@@ -376,7 +376,9 @@ def web_lair(rng: random.Random, depth: int) -> SpecialRoom:
         (15, 15), (f"rough star {n} 15.4 7.4 at 7.5:7.5",
                    "circle 7.6 at 7.5:7.5"),
         floor="cave",
-        things=("cobweb x7", "cocoon x4", "eggs on 7.5:7.5 size 1.6",
+        things=("funnel-web size 1.8", "orb-web x2 size 1.8",
+                "sheet-web x2 size 1.6", "torn-web x2 size 1.5",
+                "cocoon x4", "eggs on 7.5:7.5 size 1.6",
                 "bones x2"),
         loot=("gold", "arms", "prize"), guards=3)
 

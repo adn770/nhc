@@ -315,3 +315,35 @@ def test_the_giant_bones_are_one_whole_beast():
             assert level.tile_at(x, y).feature not in ("tree", "bush")
     assert kinds == {f"{k}-skeleton" for k in (
         "beast", "serpent", "dragon", "whale")}
+
+
+def _webbed(n):
+    return _site(Minor.WEB_THICKET, n, LANDS[n % len(LANDS)]).surface.decor
+
+
+def test_the_trees_of_the_spiders_are_tied_to_one_another():
+    seen, curtains = set(), 0
+    for n in range(12):
+        decor = _webbed(n)
+        seen |= {d.thing for d in decor}
+        trees = [(d.x, d.y) for d in decor if d.thing == "webbed-tree"]
+        assert len(trees) >= 4, n
+        for d in decor:
+            if d.thing != "web-curtain":
+                continue
+            curtains += 1
+            a = math.radians(d.turn)
+            for way in (-0.5, 0.5):
+                end = (d.x + d.dx + way * d.size * math.cos(a),
+                       d.y + d.dy + way * d.size * math.sin(a))
+                assert min(math.dist(end, t) for t in trees) < 0.01
+    assert curtains >= 24
+    assert {"orb-web", "torn-web", "funnel-web", "sheet-web", "cocoon",
+            "spider"} <= seen
+
+
+def test_one_goes_through_between_the_wrapped_trees():
+    for n in range(12):
+        trees = [(d.x, d.y) for d in _webbed(n) if d.thing == "webbed-tree"]
+        for i, a in enumerate(trees):
+            assert all(math.dist(a, b) >= 2.5 for b in trees[:i])
