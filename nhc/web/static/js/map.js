@@ -28,6 +28,8 @@ const GameMap = {
   padding: 32,   // must match SVG PADDING constant
   entities: [],
   doors: [],
+  rims: new Set(),      // squares that a curved wall goes through
+  clips: [],            // rings of [x, y] in squares, to uncover
   allDoors: new Map(),  // "x,y" → {x, y, edge, state, vertical}
   fov: new Set(),
   explored: new Set(),
@@ -87,6 +89,8 @@ const GameMap = {
     this.entities = [];
     this.doors = [];
     this.allDoors = new Map();
+    this.clips = [];
+    this.rims = new Set();
     this.dugTiles = new Map();
     this.fov = new Set();
     this.explored = new Set();
@@ -500,6 +504,14 @@ const GameMap = {
       this.lastSeen.set(key, this.turn);
     }
 
+    // Pieces of square along a curved inner wall: uncovered up to
+    // the wall, and no further.
+    for (const [x, y, rings] of msg.clips || []) {
+      this.explored.add(`${x},${y}`);
+      this.rims.add(`${x},${y}`);
+      this.clips.push(...rings);
+    }
+
     if (msg.walk) {
       this.walls = new Map();
       for (const [x, y, mask] of msg.walk) {
@@ -723,6 +735,7 @@ const GameMap = {
 
     const loops = this._buildTileSetPolygons(wallsMap);
     if (loops.length === 0) return;
+    this._clearClips(ctx);
 
     const offset = 2;
     ctx.save();
@@ -740,6 +753,42 @@ const GameMap = {
     ctx.fillStyle = "#000";
     ctx.fill();
     ctx.restore();
+  },
+
+  /**
+   * Whether a square with a curved wall through it is lit with the
+   * floor beside it, though it is not itself in sight.
+   */
+  _isLitRim(key, cx, cy, reach) {
+    if (!this.rims.has(key)) return false;
+    const [x, y] = key.split(",").map(Number);
+    const mid = this.padding + this.cellSize / 2;
+    if (Math.hypot(x * this.cellSize + mid - cx,
+                   y * this.cellSize + mid - cy) > reach) return false;
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        if (this.fov.has(`${x + i},${y + j}`)) return true;
+      }
+    }
+    return false;
+  },
+
+  /** Uncover the pieces that have come since the last time. */
+  _clearClips(ctx) {
+    if (!this.clips.length) return;
+    const at = (v) => v * this.cellSize + this.padding;
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fillStyle = "#000";
+    for (const ring of this.clips) {
+      ctx.beginPath();
+      ring.forEach(([x, y], i) => (
+        i ? ctx.lineTo(at(x), at(y)) : ctx.moveTo(at(x), at(y))));
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    this.clips = [];
   },
 
   /**
@@ -1033,6 +1082,7 @@ const GameMap = {
 
       for (const key of this.explored) {
         if (this.fov.has(key)) continue;
+        if (this._isLitRim(key, cx, cy, outerR)) continue;
         const [x, y] = key.split(",").map(Number);
         const tx = x * cs + this.padding + half;
         const ty = y * cs + this.padding + half;
@@ -1253,6 +1303,11 @@ const GameMap = {
         continue;
       }
 
+      if (door.line) {
+        this._drawSlantedDoor(ctx, door, wallW, doorDepth);
+        continue;
+      }
+
       const px = door.x * cs + pad;
       const py = door.y * cs + pad;
       const cx = px + cs / 2;
@@ -1317,6 +1372,29 @@ const GameMap = {
         ctx.stroke();
       }
     }
+  },
+
+  /** A door between the two ends of ``door.line``, in squares. */
+  _drawSlantedDoor(ctx, door, wallW, depth) {
+    const at = (v) => v * this.cellSize + this.padding;
+    const [x1, y1, x2, y2] = door.line.map(at);
+    const long = Math.hypot(x2 - x1, y2 - y1);
+    const leaf = long - 2 * wallW;
+    ctx.save();
+    ctx.translate((x1 + x2) / 2, (y1 + y2) / 2);
+    ctx.rotate(Math.atan2(y2 - y1, x2 - x1));
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(-long / 2, -depth / 2 - 2, long, depth + 4);
+    ctx.fillStyle = door.state === "door_open" ? "#FFFFFF" : "#5C3A1E";
+    ctx.fillRect(-leaf / 2, -depth / 2, leaf, depth);
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-leaf / 2, -depth / 2, leaf, depth);
+    ctx.fillStyle = "#000000";
+    for (const end of [-long / 2 - wallW / 2, long / 2 - wallW / 2]) {
+      ctx.fillRect(end, -wallW / 2, wallW, wallW);
+    }
+    ctx.restore();
   },
 
   pixelToGrid(canvasX, canvasY) {

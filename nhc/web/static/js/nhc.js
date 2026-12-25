@@ -72,7 +72,7 @@ const NHC = {
                   "mapW:", GameMap.mapW, "mapH:", GameMap.mapH);
       if (msg.turn !== undefined) GameMap.turn = msg.turn;
       GameMap.updateEntities(msg.entities, msg.doors, msg.dug);
-      if (msg.fov || msg.fov_add || msg.fov_del) {
+      if (msg.fov || msg.fov_add || msg.fov_del || msg.clips) {
         GameMap.updateFOV(msg);
       }
       GameMap.flush();
@@ -150,6 +150,8 @@ const NHC = {
       GameMap.exploredWalls = new Map();
       GameMap.doorInfo = new Map();
       GameMap.allDoors = new Map();
+      GameMap.clips = [];
+      GameMap.rims = new Set();
       GameMap.dugTiles = new Map();
       GameMap.lastSeen = new Map();
       GameMap.entities = [];
@@ -388,6 +390,8 @@ const NHC = {
     GameMap.exploredWalls = new Map();
     GameMap.doorInfo = new Map();
     GameMap.allDoors = new Map();
+    GameMap.clips = [];
+    GameMap.rims = new Set();
     GameMap.entities = [];
     GameMap.doors = [];
     DebugPanel.visible = false;

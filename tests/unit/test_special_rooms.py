@@ -395,3 +395,59 @@ def test_a_cave_without_them_is_as_it_was():
     level = generate_level(GenerationParams(
         width=60, height=30, depth=9, seed=2, theme="cave"))
     assert not specials(level) and not level.pools
+
+
+def _seen_from_outside(monkeypatch, kind, client):
+    """A room with a chamber, all its own squares in sight."""
+    level = next(one(kind, monkeypatch))
+    room = next(r for r in level.rooms if kind in r.tags)
+    for _, _, tile in level.iter_world():
+        tile.visible = tile.explored = False
+    for s in room.floor_tiles():
+        tile = level.tile_at(*s)
+        tile.visible = tile.explored = True
+    cells = [r for r in level.rooms if r.id.startswith(f"{room.id}.")]
+    return level, room, cells
+
+
+def test_the_browser_is_told_of_the_door_of_a_chamber_from_outside(
+        monkeypatch):
+    from nhc.rendering.web_client import WebClient
+
+    client = WebClient()
+    level, room, cells = _seen_from_outside(
+        monkeypatch, "round-cells", client)
+    inside = {s for c in cells for s in c.floor_tiles()}
+    told = [d for d in client._gather_doors(level)
+            if (d["x"], d["y"]) in inside]
+    assert len(told) == 4
+    for door in told:
+        x1, y1, x2, y2 = door["line"]
+        assert abs(math.hypot(x2 - x1, y2 - y1) - 1) < 0.2
+        assert abs(x2 - x1) > 0.3 and abs(y2 - y1) > 0.3, "it is slanted"
+    # A secret one is not given away.
+    level, room, cells = _seen_from_outside(
+        monkeypatch, "sealed-tomb", client)
+    inside = {s for c in cells for s in c.floor_tiles()}
+    assert not [d for d in client._gather_doors(level)
+                if (d["x"], d["y"]) in inside]
+
+
+def test_the_browser_uncovers_the_wall_round_a_chamber_but_not_its_floor(
+        monkeypatch):
+    from shapely.geometry import Polygon
+
+    from nhc.rendering.web_client import WebClient
+
+    level, room, cells = _seen_from_outside(
+        monkeypatch, "sealed-tomb", WebClient())
+    client = WebClient()
+    clips = client._gather_clips(level)
+    vault = cells[0].shape.polygon
+    assert clips
+    for x, y, rings in clips:
+        for ring in rings:
+            piece = Polygon(ring)
+            assert piece.intersection(vault.buffer(-0.12)).area < 1e-3
+            assert piece.within(Point(x + 0.5, y + 0.5).buffer(0.8))
+    assert not client._gather_clips(level), "each is told once"

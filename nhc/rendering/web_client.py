@@ -13,11 +13,13 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import queue
 import time
 from typing import TYPE_CHECKING, Any
 
 import nhc_render
+from shapely.geometry import box
 
 from nhc.core.actions._gear import gear_kind
 from nhc.core.actions._helpers import armor_bonus
@@ -32,6 +34,7 @@ from nhc.dungeon.model import (
     TempleShape,
     Terrain,
     VectorShape,
+    edge_between,
 )
 from nhc.hexcrawl.coords import HexCoord
 from nhc.hexcrawl.model import FLOWER_COORDS, HexWorld
@@ -164,7 +167,6 @@ def build_flower_state_msg(
         for seg in flower.edges
     ]
 
-    import math
     HEX_SIZE = 92.0  # larger sub-hex size for flower view
     pw, ph, min_x, min_y = hex_world.pixel_bbox(HEX_SIZE)
     # Recompute pixel bbox for the flower's local coords
@@ -263,6 +265,38 @@ _DOOR_OPPOSITE = {
     "north": (0, 1),
     "south": (0, -1),
 }
+
+
+_ACROSS = {"north": (0, -1), "south": (0, 1), "east": (1, 0),
+           "west": (-1, 0)}
+
+
+def _seen_across(level, x: int, y: int) -> bool:
+    """A door in a thin wall belongs to the square on one side of it,
+    and can be seen from the other."""
+    tile = level.tile_at(x, y)
+    if tile.feature == "door_secret" or tile.door_side not in _ACROSS:
+        return False
+    dx, dy = _ACROSS[tile.door_side]
+    there = level.tile_at(x + dx, y + dy)
+    return (there is not None and there.visible
+            and edge_between((x, y), (x + dx, y + dy))
+            in level.interior_edges)
+
+
+def _slanted_line(level, x: int, y: int) -> list[float] | None:
+    """Both ends of a door that hangs in a wall of any shape."""
+    dx, dy = _ACROSS.get(level.tile_at(x, y).door_side, (0, 0))
+    here = (x + 0.5 + dx / 2, y + 0.5 + dy / 2)
+    best, near = None, 1.0
+    for room in level.rooms:
+        if not isinstance(room.shape, VectorShape):
+            continue
+        for x1, y1, x2, y2, *_ in room.shape.cuts:
+            far = math.dist(here, ((x1 + x2) / 2, (y1 + y2) / 2))
+            if far < near:
+                near, best = far, [round(v, 3) for v in (x1, y1, x2, y2)]
+    return best
 
 
 def _door_polygon_gate(level, x: int, y: int, field: str) -> bool:
@@ -513,6 +547,7 @@ class WebClient(GameClient):
     ) -> None:
         self.style = style
         self.edge_doors = True  # web: doors on tile edges
+        self._clips_told: set[tuple[str, tuple[int, int]]] = set()
         self.lang = lang
         self.messages: list[str] = []
         self._msg_throttle = MessageThrottle()
@@ -939,10 +974,9 @@ class WebClient(GameClient):
         for y in range(level.origin_y, level.origin_y + level.height):
             for x in range(level.origin_x, level.origin_x + level.width):
                 tile = level.tile_at(x, y)
-                if not tile or not tile.visible:
+                if not tile or tile.feature not in _DOOR_FEATURES:
                     continue
-                if tile.feature not in ("door_closed", "door_open",
-                                        "door_locked", "door_secret"):
+                if not tile.visible and not _seen_across(level, x, y):
                     continue
                 side = tile.door_side
                 # vertical = wall runs top-bottom (side is east/west)
@@ -953,13 +987,44 @@ class WebClient(GameClient):
                     "south": "bottom", "north": "top",
                 }
                 edge = edge_map.get(side, "left")
-                doors.append({
+                door = {
                     "x": x, "y": y,
                     "state": tile.feature,
                     "vertical": vertical,
                     "edge": edge,
-                })
+                }
+                line = _slanted_line(level, x, y)
+                if line:
+                    door["line"] = line
+                doors.append(door)
         return doors
+
+    def _gather_clips(self, level: "Level") -> list[list]:
+        """Pieces of square to uncover along the curved walls of a room
+        and of any within it: the side of the room, up to the wall. Each is told once, when the room beside it is seen."""
+        out: list[list] = []
+        for room in level.rooms:
+            if not isinstance(room.shape, VectorShape):
+                continue
+            grown = None
+            for at, near in room.shape.rim().items():
+                if (room.id, at) in self._clips_told or not any(
+                        level.tile_at(*s).explored for s in near):
+                    continue
+                if level.tile_at(*at) is None:
+                    continue
+                self._clips_told.add((room.id, at))
+                if grown is None:
+                    grown = room.shape.polygon.buffer(0.07)
+                x, y = at
+                piece = grown.intersection(box(x, y, x + 1, y + 1))
+                rings = [
+                    [[round(i, 2), round(j, 2)] for i, j in p.exterior.coords]
+                    for p in getattr(piece, "geoms", (piece,))
+                    if p.geom_type == "Polygon" and not p.is_empty]
+                if rings:
+                    out.append([x, y, rings])
+        return out
 
     def _gather_dug(self, level: "Level") -> list[dict]:
         """Build list of dug tile positions with type and edge info."""
@@ -1361,6 +1426,8 @@ class WebClient(GameClient):
 
         # Reset delta tracking for the new floor
         self._last_fov = set()
+        self._clips_told = set()
+        clips = self._gather_clips(level)
         walk = self._gather_walk(level)
         self._last_walk = {(e[0], e[1]): e[2] for e in walk}
 
@@ -1383,6 +1450,7 @@ class WebClient(GameClient):
             "dug": dug,
             "fov": fov,
             "walk": walk,
+            "clips": clips,
             "explored": explored,
             "turn": turn,
             "theme": meta.theme if meta else "dungeon",
@@ -1544,6 +1612,9 @@ class WebClient(GameClient):
         }
         if dug_tiles:
             state_msg["dug"] = dug_tiles
+        clips = self._gather_clips(level)
+        if clips:
+            state_msg["clips"] = clips
         if (not prev_fov
                 or len(fov_add) + len(fov_del)
                 > len(current_fov) * 0.5):
