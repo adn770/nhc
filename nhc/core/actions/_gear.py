@@ -38,13 +38,14 @@ class Snare:
     held: int = 0       # turns
     burns: bool = False
     again: bool = False     # the item can be picked up afterwards
+    scattered: bool = False     # over the squares beside it too
 
 
 SNARES = {
     "bear_trap": Snare("2d6", held=4, again=True),
-    "nails": Snare("1d4", held=1),
+    "nails": Snare("1d4", held=1, scattered=True),
     "grease": Snare(held=2),
-    "glass_marbles": Snare(held=2),
+    "glass_marbles": Snare(held=2, scattered=True),
     "glue": Snare(held=6),
     "lamp_oil": Snare("2d6", burns=True),
     "tar_pot": Snare("2d6", held=2, burns=True),
@@ -78,22 +79,27 @@ def gear_kind(world: "World", item: int) -> str | None:
 
 def lay(spot: Spot, item: int) -> list[str]:
     kind, here = gear_kind(spot.world, item), spot.pos
-    tile = spot.level.tile_at(here.x, here.y)
-    if tile is None or tile.feature or any(
-            (p.x, p.y, p.level_id) == (here.x, here.y, here.level_id)
-            for _, _, p in spot.world.query("Trap", "Position")):
-        return [t("gear.no_room")]
     snare = SNARES[kind]
+    taken = {(p.x, p.y) for _, _, p in spot.world.query("Trap", "Position")
+             if p.level_id == here.level_id}
+    beside = ((0, -1), (1, 0), (0, 1), (-1, 0)) if snare.scattered else ()
+    free = [at for dx, dy in ((0, 0), *beside)
+            if (at := (here.x + dx, here.y + dy)) not in taken
+            and (tile := spot.level.tile_at(*at)) is not None
+            and tile.walkable and not tile.feature]
+    if (here.x, here.y) not in free:
+        return [t("gear.no_room")]
     if snare.burns and not spot.carries(*FLAMES):
         return [t("gear.no_flame")]
     name = spot.use_up(item)
-    spot.world.create_entity({
-        "Trap": Trap(damage=snare.damage, dc=SNARE_DC, hidden=False,
-                     effect=kind, owner=spot.actor),
-        "Position": Position(here.x, here.y, here.level_id),
-        "Renderable": Renderable(glyph="^", color="bright_green",
-                                 render_order=0),
-        "Description": Description(name=name, short=name)})
+    for at in free:
+        spot.world.create_entity({
+            "Trap": Trap(damage=snare.damage, dc=SNARE_DC, hidden=False,
+                         effect=kind, owner=spot.actor),
+            "Position": Position(*at, here.level_id),
+            "Renderable": Renderable(glyph="^", color="bright_green",
+                                     render_order=0),
+            "Description": Description(name=name, short=name)})
     return [t("gear.lit" if snare.burns else "gear.laid", item=name)]
 
 

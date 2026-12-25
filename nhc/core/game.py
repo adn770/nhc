@@ -4244,8 +4244,11 @@ class Game:
                       >= h_health.maximum // 3):
                     hench.called_for_help = False
             else:
+                # Who is out of sight waits, unless a noise calls them.
                 tile = self.level.tile_at(cpos.x, cpos.y)
-                if not tile or not tile.visible:
+                ai = self.world.get_component(eid, "AI")
+                if not tile or not (
+                        tile.visible or (ai and ai.heard is not None)):
                     continue
             ai_action = decide_action(
                 eid, self.world, self.level, self.player_id,

@@ -43,6 +43,8 @@ PEACEFUL_BEHAVIORS: frozenset[str] = frozenset({
 })
 
 # Maximum chase distance per behavior type
+NOISE_STEPS = 1500      # how far afield to look for a way to a noise
+
 CHASE_RADIUS: dict[str, int] = {
     "aggressive_melee": 8,
     "guard": 5,
@@ -758,8 +760,9 @@ def decide_action(
 
     # Within chase range: pathfind toward nearest target, or else
     # go and see what made a noise.
+    here = level.tile_at(pos.x, pos.y)
     if ai.heard is not None and (
-            chase_dist <= chase_radius
+            (chase_dist <= chase_radius and here and here.visible)
             or chebyshev(pos.x, pos.y, *ai.heard) <= 1):
         ai.heard = None
     if chase_dist <= chase_radius or ai.heard is not None:
@@ -767,13 +770,18 @@ def decide_action(
 
         target_xy = ai.heard or (chase_target_pos.x, chase_target_pos.y)
 
-        def is_walkable(x: int, y: int) -> bool:
+        def is_open(x: int, y: int) -> bool:
             tile = level.tile_at(x, y)
             if not tile or not tile.walkable:
                 return False
             # Non-humanoids cannot path through closed/locked doors
             if (not can_open_doors
                     and tile.feature in ("door_closed", "door_locked")):
+                return False
+            return True
+
+        def is_walkable(x: int, y: int) -> bool:
+            if not is_open(x, y):
                 return False
             # Don't walk through other creatures (except target)
             if (x, y) == target_xy:
@@ -793,12 +801,17 @@ def decide_action(
         path = astar(
             (pos.x, pos.y), target_xy, is_walkable,
             edge_blocks=edge_blocks,
+            max_steps=NOISE_STEPS if ai.heard else 200,
         )
         if path:
             nx, ny = path[0]
             dx = nx - pos.x
             dy = ny - pos.y
             return MoveAction(actor=entity_id, dx=dx, dy=dy)
-        ai.heard = None     # there is no getting there
+        # Somebody in the way will move on; a wall will not.
+        if ai.heard is not None and not astar(
+                (pos.x, pos.y), target_xy, is_open,
+                edge_blocks=edge_blocks, max_steps=NOISE_STEPS):
+            ai.heard = None
 
     return None

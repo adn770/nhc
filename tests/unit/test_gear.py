@@ -78,7 +78,8 @@ def test_what_is_laid_catches_who_follows(kind):
     snare = gear.SNARES[kind]
     assert hurt == bool(snare.damage)
     assert (status is not None and status.webbed > 0) == bool(snare.held)
-    assert not list(room.world.query("Trap"))
+    assert not [p for _, _, p in room.world.query("Trap", "Position")
+                if (p.x, p.y) == (3, 3)]
     assert ("bear_trap" in room.lying()) == (kind == "bear_trap")
 
 
@@ -109,6 +110,17 @@ def test_two_snares_do_not_fit_in_one_square():
     _use(room, nails)
     assert _use(room, grease) == [t("gear.no_room")]
     assert room.carried() == ["grease"]
+
+
+@pytest.mark.parametrize("kind", ["nails", "glass_marbles"])
+def test_what_is_scattered_covers_the_squares_around(kind):
+    from nhc.dungeon.model import Terrain
+
+    room = Room(items=(kind,))
+    room.level.tile_at(3, 2).terrain = Terrain.WALL
+    _use(room, room.of("Inventory").slots[0])
+    assert {(p.x, p.y) for _, _, p in room.world.query(
+        "Trap", "Position")} == {(3, 3), (2, 3), (4, 3), (3, 4)}
 
 
 def test_oil_needs_a_flame():
@@ -294,3 +306,69 @@ def test_one_gives_up_on_a_noise_out_of_reach():
     _use(room, room.of("Inventory").slots[0])
     assert decide_action(orc, room.world, room.level, room.hero) is None
     assert room.world.get_component(orc, "AI").heard is None
+
+
+def test_who_is_out_of_sight_comes_to_the_bell_in_the_game_itself():
+    from types import SimpleNamespace
+    from nhc.core.game import Game
+
+    room = _hall(Room(items=("bell",)))
+    orc = _foe(room, 20, 3)
+    game = SimpleNamespace(world=room.world, level=room.level,
+                           player_id=room.hero, turn=1)
+    turns = lambda: asyncio.run(Game._collect_creature_actions(game))
+    assert not turns()
+    _use(room, room.of("Inventory").slots[0])
+    assert [a.actor for a, _ in turns()] == [orc]
+
+
+def test_a_noise_is_followed_round_many_corners():
+    from nhc.ai.behavior import decide_action
+    from nhc.dungeon.model import Terrain
+
+    room = _hall(Room(items=("bell",)))
+    for x in range(5, 23, 2):       # a maze that winds up and down
+        for y in range(7):
+            if y != (0 if x % 4 == 1 else 6):
+                room.level.tile_at(x, y).terrain = Terrain.WALL
+    orc = _foe(room, 23, 3)
+    _use(room, room.of("Inventory").slots[0])
+    for _ in range(120):
+        action = decide_action(orc, room.world, room.level, room.hero)
+        if action is None:
+            break
+        asyncio.run(action.execute(room.world, room.level))
+    assert room.world.get_component(orc, "Position").x <= 11
+
+
+def _behind_a_door(room):
+    """A wall across the hall at x=8, with a closed door in it."""
+    from nhc.dungeon.model import Terrain
+
+    room = _hall(room)
+    for y in range(7):
+        if y != 3:
+            room.level.tile_at(8, y).terrain = Terrain.WALL
+    room.level.tile_at(8, 3).feature = "door_closed"
+    return room
+
+
+def test_all_of_them_come_through_the_door():
+    """Though it is close enough to give chase, and there is a queue."""
+    from types import SimpleNamespace
+    from nhc.core.game import Game
+
+    room = _behind_a_door(Room(items=("bell",)))
+    orcs = [_foe(room, x, y) for x, y in ((14, 2), (15, 3), (16, 4))]
+    for orc in orcs:
+        room.world.get_component(orc, "AI").faction = "goblinoid"
+    game = SimpleNamespace(world=room.world, level=room.level,
+                           player_id=room.hero, turn=1)
+    _use(room, room.of("Inventory").slots[0])
+    room.of("Health").current = room.of("Health").maximum = 999
+    for _ in range(40):
+        for action, _ in asyncio.run(Game._collect_creature_actions(game)):
+            if asyncio.run(action.validate(room.world, room.level)):
+                asyncio.run(action.execute(room.world, room.level))
+    xs = [room.world.get_component(o, "Position").x for o in orcs]
+    assert max(xs) < 8, xs
