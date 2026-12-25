@@ -1847,6 +1847,9 @@ gear:
   nothing_far: "No hi ha res prou lluny perquè valgui la pena."
 
 fauna:
+  crows: "{entity} tira el cap enrere i canta al nou dia."
+  drinks: "{entity} abaixa el cap i beu."
+  hides: "{entity} s'esmuny per una escletxa i desapareix."
   aside: "{entity} s'aparta i et deixa passar."
   barks: "{entity} s'atura, ensenya les dents i borda cap a un lloc on no es veu ningú."
   befriended: "{entity} et mira de dalt a baix i decideix que ve amb tu."

@@ -1778,6 +1778,9 @@ gear:
   nothing_far: "No hay nada lo bastante lejos como para que valga la pena."
 
 fauna:
+  crows: "{entity} echa la cabeza atrás y canta al nuevo día."
+  drinks: "{entity} baja la cabeza y bebe."
+  hides: "{entity} se escurre por una grieta y desaparece."
   aside: "{entity} se aparta y te deja pasar."
   barks: "{entity} se detiene, enseña los dientes y ladra hacia donde no se ve a nadie."
   befriended: "{entity} te mira de arriba abajo y decide que va contigo."

@@ -2580,4 +2580,10 @@ pub(crate) const PROPS: &[Prop] = &[
     one("squirrel", beasts::SQUIRREL),
     one("crow", beasts::CROW),
     one("heron", beasts::HERON),
+    one("pigeon", beasts::PIGEON),
+    one("gull", beasts::GULL),
+    one("swan", beasts::SWAN),
+    one("mouse", beasts::MOUSE),
+    one("hedgehog", beasts::HEDGEHOG),
+    one("fish-shoal", beasts::FISH_SHOAL),
 ];

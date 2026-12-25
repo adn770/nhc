@@ -64,6 +64,16 @@ def _hold_market(surface: Level, plaza: Rect, taken: set[Square],
             continue
         surface.decor.extend(put)
         taken |= {s for d in put for s in covered(d)}
+    # What falls from the stalls is for the pigeons.
+    flock = random.Random(f"{surface.id}:pigeons")
+    free = sorted(squares - taken)
+    if free:
+        x, y = flock.choice(free)
+        near = [s for s in free if max(abs(s[0] - x), abs(s[1] - y)) <= 2]
+        for at in flock.sample(near, min(len(near), flock.randint(3, 7))):
+            taken.add(at)
+            surface.decor.append(Decor(
+                "pigeon", *at, size=0.85, turn=flock.uniform(0, 360)))
 
 
 def _by_the_walls(surface: Level, building: Building, role: str,

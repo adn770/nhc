@@ -419,6 +419,12 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
     _p("squirrel", "esquirol", "ardilla"),
     _p("crow", "corb", "cuervo"),
     _p("heron", "bernat pescaire", "garza"),
+    _p("pigeon", "colom", "paloma"),
+    _p("gull", "gavina", "gaviota"),
+    _p("swan", "cigne", "cisne"),
+    _p("mouse", "ratolí", "ratón"),
+    _p("hedgehog", "eriçó", "erizo"),
+    _p("fish-shoal", "banc de peixos", "banco de peces"),
   ),
   "Camp, farm and shore": (
     _t("tent", _K.Tent, "tenda", "tienda", PLAN, solid=True),

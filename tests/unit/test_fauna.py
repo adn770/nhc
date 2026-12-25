@@ -379,3 +379,104 @@ def test_the_client_can_draw_them_all():
     assert "thingDrawer()" in script
     drawer = (root / "nhc/web/static/js/floor_ir_renderer.js").read_text()
     assert "render_prop_to_canvas(" in drawer
+
+
+# ── the hour, and the company they keep ──────────────────────
+
+def test_the_herd_lies_down_at_night():
+    from nhc.hexcrawl.model import TimeOfDay
+
+    def steps(hour):
+        set_seed(5)
+        world, level = World(), _field()
+        world.time_of_day = hour
+        hero, moved = _hero(world, 2, 2), 0
+        goats = [_beast(world, "goat", 8 + 2 * i, 8) for i in range(4)]
+        for _ in range(100):
+            before = [_at(world, g) for g in goats]
+            fauna.stir(world, level, hero)
+            moved += sum(a != _at(world, g) for a, g in zip(before, goats))
+        return moved
+    assert steps(TimeOfDay.NIGHT) * 2 < steps(TimeOfDay.MIDDAY)
+
+
+def test_the_cock_crows_once_in_the_morning():
+    from nhc.hexcrawl.model import TimeOfDay
+    world, level = World(), _field()
+    hero = _hero(world, 2, 2)
+    _beast(world, "rooster", 10, 10)
+    said = []
+    for hour in (TimeOfDay.MORNING, TimeOfDay.NIGHT, TimeOfDay.MORNING):
+        world.time_of_day = hour
+        said.append(sum("canta" in line
+                        for line in _run(world, level, hero, 80)))
+    assert said == [1, 0, 1]
+
+
+def test_a_cow_drinks_at_the_trough():
+    world, level = World(), _field()
+    level.decor = [Decor("trough", 12, 10)]
+    hero = _hero(world, 2, 2)
+    _beast(world, "cow", 10, 10)
+    said = _run(world, level, hero, 300)
+    assert sum("beu" in line for line in said) == 1
+
+
+def test_a_cat_catches_a_mouse_and_a_mouse_finds_a_hole():
+    world, level = World(), _field()
+    hero = _hero(world, 2, 2)
+    _beast(world, "cat", 12, 10)
+    mouse = _beast(world, "mouse", 13, 10)
+    _run(world, level, hero, 1)
+    assert not world.has_component(mouse, "Beast")
+    world, level = World(), _field()
+    level.tile_at(11, 9).terrain = Terrain.WALL
+    hero = _hero(world, 10, 11)
+    mouse = _beast(world, "mouse", 10, 10)
+    said = _run(world, level, hero, 1)
+    assert not world.has_component(mouse, "Beast") and len(said) == 1
+
+
+def test_fish_stay_in_the_water():
+    world, level = World(), _field()
+    pool = {(x, y) for x in range(8, 12) for y in range(8, 12)}
+    for s in pool:
+        level.tile_at(*s).terrain = Terrain.WATER
+    hero = _hero(world, 7, 7)
+    fish = _beast(world, "fish-shoal", 9, 9)
+    for _ in range(80):
+        fauna.stir(world, level, hero)
+        assert _at(world, fish) in pool
+
+
+def test_one_that_was_fed_follows_to_another_level():
+    world, level = World(), _field()
+    hero = _hero(world, 10, 10)
+    dog = _beast(world, "dog", 5, 5)
+    other = _beast(world, "dog", 6, 6)
+    world.get_component(dog, "Beast").fed = True
+    inside = _field(12)
+    inside.id = "house"
+    pos = world.get_component(hero, "Position")
+    pos.x, pos.y, pos.level_id = 6, 6, "house"
+    fauna.stir(world, inside, hero)
+    assert world.get_component(dog, "Position").level_id == "house"
+    assert chebyshev(*_at(world, dog), 6, 6) <= 2
+    assert world.get_component(other, "Position").level_id == "field"
+
+
+def test_the_game_keeps_the_fed_and_leaves_the_rest():
+    from nhc.core.game import Game
+    game = Game.__new__(Game)
+    game.world = World()
+    game.player_id = _hero(game.world, 1, 1)
+    dog, cat = (_beast(game.world, t, 3, 3) for t in ("dog", "cat"))
+    game.world.get_component(dog, "Beast").fed = True
+    keep = game._party_keep_ids()
+    assert dog in keep and cat not in keep
+
+
+def test_pigeons_gather_on_the_square_of_a_town():
+    import random
+    site = assemble_site("town", "t1", random.Random(4), size_class="town")
+    assert sum(d.thing == "pigeon" for d in site.surface.decor) >= 3

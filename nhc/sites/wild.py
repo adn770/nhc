@@ -20,6 +20,7 @@ from nhc.dungeon.bridges import over_river
 from nhc.dungeon.model import (
     Decor, GroundPatch, Level, Rect, SurfaceType, Terrain,
 )
+from nhc.dungeon.placing import covered
 from nhc.hexcrawl.encounter import DEFAULT_BIOME_POOLS
 from nhc.hexcrawl.encounter_pipeline import rate_for_biome
 from nhc.hexcrawl.model import Biome
@@ -97,10 +98,11 @@ _TOO_COLD = frozenset({Biome.ICELANDS, Biome.DEADLANDS})
 # rest of it, how likely it is, and how many go together at most.
 _ROAMING: dict[Biome, tuple[tuple[str, str, float, int], ...]] = {
     Biome.GREENLANDS: (("rabbit", "rabbit", 0.5, 4), ("stag", "doe", 0.25, 4),
-                       ("fox", "", 0.15, 1), ("crow", "crow", 0.3, 4)),
+                       ("fox", "", 0.15, 1), ("crow", "crow", 0.3, 4),
+                       ("swan", "swan", 0.35, 3), ("hedgehog", "", 0.25, 1)),
     Biome.FOREST: (("stag", "doe", 0.45, 4), ("squirrel", "squirrel", 0.6, 3),
                    ("boar", "boar", 0.3, 3), ("fox", "", 0.25, 1),
-                   ("rabbit", "rabbit", 0.3, 2)),
+                   ("rabbit", "rabbit", 0.3, 2), ("hedgehog", "", 0.3, 1)),
     Biome.HILLS: (("rabbit", "rabbit", 0.5, 4), ("goat", "goat", 0.3, 4),
                   ("crow", "crow", 0.35, 4), ("fox", "", 0.15, 1)),
     Biome.MOUNTAIN: (("goat", "goat", 0.5, 5), ("crow", "crow", 0.4, 3)),
@@ -116,7 +118,7 @@ _ROAMING: dict[Biome, tuple[tuple[str, str, float, int], ...]] = {
 }
 _SIZES = {"stag": 1.6, "doe": 1.5, "boar": 1.3, "goat": 1.25, "fox": 1.2,
           "heron": 1.2, "duck": 1.0, "crow": 0.9, "rabbit": 0.9,
-          "squirrel": 0.85}
+          "squirrel": 0.85, "swan": 1.4, "hedgehog": 0.75, "gull": 1.0}
 # Where no grass grows, what lies upon the things that wear it.
 _COVERS = {Biome.ICELANDS: "snowy-", Biome.DEADLANDS: "ashen-"}
 _GRASSY = ("grave-mound", "barrow-mound", "fallen-barrow", "turf-door")
@@ -307,7 +309,7 @@ class Country:
 
     def lotus(self, share: float) -> None:
         """Leaves of lotus upon the water, some with a flower or a frog."""
-        busy = {(d.x, d.y) for d in self.surface.decor}
+        busy = {s for d in self.surface.decor for s in covered(d)}
         for x, y in sorted(self.water - busy - self.bridge):
             if self.rng.random() >= share:
                 continue
@@ -328,12 +330,16 @@ class Country:
         if self.biome in _TOO_COLD:
             return
         rng = random.Random(f"{self.surface.id}:small-life")
-        busy = {(d.x, d.y) for d in self.surface.decor}
+        busy = {s for d in self.surface.decor for s in covered(d)}
         for x, y in self.shore():
             if (x, y) not in busy and rng.random() < 0.05:
                 self.surface.decor.append(Decor(
                     rng.choice(("frog", "frog", "toad")), x, y, size=0.7,
                     turn=rng.uniform(0, 360)))
+        for x, y in sorted(self.water):
+            if (x, y) not in busy and rng.random() < 0.03:
+                self.surface.decor.append(Decor(
+                    "fish-shoal", x, y, turn=rng.uniform(0, 360)))
         stones = [d for d in self.surface.decor
                   if d.thing in ("boulder", "small-boulder", "rubble")]
         for stone in stones:
@@ -349,14 +355,14 @@ class Country:
         have an rng of their own too."""
         rng = random.Random(f"{self.surface.id}:wild-life")
         ex, ey = self.surface.width // 2, self.surface.height - 2
-        busy = {(d.x, d.y) for d in self.surface.decor} | self.taken
+        busy = {s for d in self.surface.decor for s in covered(d)} | self.taken
         shore = set(self.shore())
         free = {(x, y) for x, y, tile in self.surface.iter_world()
                 if (x, y) not in busy and self.inside((x, y))
                 and tile.walkable and not tile.feature
                 and max(abs(x - ex), abs(y - ey)) >= WARY}
         for first, rest, chance, most in _ROAMING.get(self.biome, ()):
-            wet = first in ("heron", "duck")
+            wet = first in ("heron", "duck", "swan")
             homes = sorted(free & shore if wet else {
                 s for s in free
                 if self.surface.tile_at(*s).terrain is not Terrain.WATER})

@@ -229,12 +229,15 @@ step on doors, stairs or trees, nor over a fence, even diagonally.
 | `fowl` | scatters from under one's feet |
 | `pond` | makes for the water; a goose gives the hero away |
 | `dog` | comes to see who it is, and barks at a hidden monster |
-| `cat` | goes its own way |
+| `cat` | goes its own way, and catches mice |
 | `wild` | runs, takes wing or climbs a tree, and is gone |
 | `fox` | goes for the hens, unless there is a dog |
 
 All run from monsters, and go for food they like that lies about. A dog
-or a cat goes with whoever fed it, on that level. Bumping into one does
+or a cat goes with whoever fed it, from level to level and from place to
+place. By night (`World.time_of_day`) herds and fowl hardly move, a cock
+crows once every morning, and by day the herd drinks at the troughs.
+Bumping into one does
 what its thing is good for (a stroke, milk); after that the hero and it
 change places, so that none ever closes a way.
 

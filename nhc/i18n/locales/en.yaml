@@ -1704,6 +1704,9 @@ gear:
   nothing_far: "There is nothing far enough to be worth it."
 
 fauna:
+  crows: "{entity} throws its head back and crows at the new day."
+  drinks: "{entity} lowers its head and drinks."
+  hides: "{entity} slips into a crack and is gone."
   aside: "{entity} steps aside and lets you by."
   barks: "{entity} stops, bares its teeth and barks at where nobody is to be seen."
   befriended: "{entity} looks you up and down and decides to come with you."

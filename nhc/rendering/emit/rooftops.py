@@ -3,7 +3,6 @@ windows to the light, weathervanes, nests, and now and then a cat."""
 
 from __future__ import annotations
 
-import random
 from typing import Any
 from zlib import crc32
 
@@ -43,8 +42,17 @@ def chimneys(site: Any) -> list[Any]:
     return [d for d in on_the_roofs(site) if "chimney" in d.thing]
 
 
+def _number(building: Any, what: str) -> int:
+    """Always the same for a building, with no generator to share."""
+    return crc32(f"{building.id}:{what}".encode())
+
+
 def _luck(building: Any, what: str) -> int:
-    return crc32(f"{building.id}:{what}".encode()) % 10
+    return _number(building, what) % 10
+
+
+def _pick(building: Any, what: str, squares: list[Square]) -> Square:
+    return squares[_number(building, f"{what} at") % len(squares)]
 
 
 def _flues(building: Any) -> list[Any]:
@@ -86,17 +94,16 @@ def _finery(building: Any, flues: list[Any]) -> list[Any]:
         half = 0.0 if rect.width % 2 else -0.5
         if thing and _free(x, y, flues, 2):
             out.append(Decor(thing, x, y, size=1.5, dx=half, dy=half))
-    rng = random.Random(crc32(f"{building.id}:roof".encode()))
     slopes = [s for s in _slopes(building) if _free(*s, flues + out, 3)]
     if (slopes and _luck(building, "window") < _WINDOWS
             and building.roof_material not in _DARK_ROOFS):
-        x, y = rng.choice(slopes)
+        x, y = _pick(building, "skylight", slopes)
         out.append(Decor("skylight", x, y, size=1.3))
         slopes = [s for s in slopes if _free(*s, out, 3)]
     if slopes and _luck(building, "cat") < _CATS:
-        x, y = rng.choice(slopes)
+        x, y = _pick(building, "cat", slopes)
         out.append(Decor(
-            "cat", x, y, size=1.5, turn=float(rng.randrange(360))))
+            "cat", x, y, size=1.5, turn=float(_number(building, "turn") % 360)))
     return out
 
 

@@ -3285,6 +3285,9 @@ class Game:
                 hpos.x = -1
                 hpos.y = -1
                 hpos.level_id = "overland"
+        for eid, beast, at in self.world.query("Beast", "Position"):
+            if beast.fed:
+                at.x, at.y, at.level_id = -1, -1, "overland"
         # If we were exploring a flower when we entered the
         # feature, return to the flower. Sub-hex family sites
         # restore the entry sub-hex (so the flower view keeps the
@@ -5429,6 +5432,9 @@ class Game:
                 h_inv = self.world.get_component(eid, "Inventory")
                 if h_inv:
                     keep.update(h_inv.slots)
+        # An animal the hero has fed catches up by itself (``fauna``).
+        keep |= {eid for eid, beast in self.world.query("Beast")
+                 if beast.fed}
         return keep
 
     def _save_floor(self) -> None:

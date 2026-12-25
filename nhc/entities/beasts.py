@@ -12,13 +12,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from nhc.dungeon.model import Decor, EntityPlacement, Level, Terrain
+from nhc.dungeon.model import (
+    Decor, EntityPlacement, Level, Terrain, Tile,
+)
 from nhc.entities.components import (
     Beast, BlocksMovement, Description, Renderable,
 )
 from nhc.i18n import current_lang
 from nhc.rendering.things import THINGS
 
+FOWL = frozenset({"chicken", "rooster", "chicks", "duck", "pigeon"})
 GRASS_EATER = frozenset({"apple", "bread", "berries", "wolfsbane"})
 MEAT_EATER = frozenset({"dried_meat", "fish", "cheese", "rations"})
 PECKER = frozenset({"bread", "berries", "rations"})
@@ -37,8 +40,10 @@ class Habit:
     stride: int = 1     # squares a turn, when it runs
     roam: int = 6       # squares from where it lives
     eats: frozenset[str] = frozenset()
-    leaves: str = ""    # how it gets away: "wings", "tree", "edge", "water"
+    leaves: str = ""    # how it gets away: "wings", "tree", "edge", "hole"
     swims: bool = False
+    walks: bool = True      # out of the water
+    hunts: frozenset[str] = frozenset()
 
 
 def _herd(color: str, stir: float = 0.12, **kw: Any) -> Habit:
@@ -66,7 +71,8 @@ HABITS: dict[str, Habit] = {
     "toad": Habit("pond", "f", "yellow", 0.06, swims=True),
     "lizard": Habit("wild", "r", "green", 0.15, wary=2, stride=2),
     "dog": Habit("dog", "d", "yellow", 0.25, roam=9, eats=MEAT_EATER),
-    "cat": Habit("cat", "c", "yellow", 0.15, roam=9, eats=MEAT_EATER),
+    "cat": Habit("cat", "c", "yellow", 0.15, roam=9, eats=MEAT_EATER,
+                 hunts=frozenset({"mouse"})),
     "stag": Habit("wild", "q", "yellow", 0.15, wary=7, stride=2, roam=10,
                   eats=GRASS_EATER, leaves="edge"),
     "doe": Habit("wild", "q", "yellow", 0.15, wary=7, stride=2, roam=10,
@@ -82,17 +88,28 @@ HABITS: dict[str, Habit] = {
     "heron": Habit("wild", "b", "white", 0.08, wary=5, swims=True,
                    eats=frozenset({"fish"}), leaves="wings"),
     "fox": Habit("fox", "d", "bright_red", 0.4, wary=5, stride=2, roam=20,
-                 eats=MEAT_EATER, leaves="edge"),
+                 eats=MEAT_EATER, leaves="edge", hunts=FOWL | {"rabbit"}),
+    "pigeon": Habit("wild", "b", "white", 0.4, wary=1, eats=PECKER,
+                    leaves="wings"),
+    "gull": Habit("wild", "b", "bright_white", 0.3, wary=2, swims=True,
+                  eats=MEAT_EATER | PECKER, leaves="wings"),
+    "swan": Habit("pond", "b", "bright_white", 0.2, eats=PECKER, swims=True),
+    "mouse": Habit("wild", "r", "white", 0.5, wary=2, stride=2,
+                   eats=ANYTHING, leaves="hole"),
+    "hedgehog": Habit("wild", "r", "yellow", 0.15, eats=ANYTHING),
+    "fish-shoal": Habit("wild", "~", "cyan", 0.4, wary=2, stride=2,
+                        eats=PECKER, swims=True, walks=False),
 }
 # These are several under one name, and nothing is told of them.
 MANY = frozenset({"piglets", "chicks"})
 HERS: dict[str, frozenset[str]] = {
     "ca": frozenset({
         "cow", "brown-cow", "sheep", "black-sheep", "goat", "chicken",
-        "goose", "frog", "lizard", "doe", "fox"}),
+        "goose", "frog", "lizard", "doe", "fox", "gull"}),
     "es": frozenset({
         "cow", "brown-cow", "sheep", "black-sheep", "goat", "chicken",
-        "goose", "frog", "lizard", "doe", "squirrel", "heron"}),
+        "goose", "frog", "lizard", "doe", "squirrel", "heron", "gull",
+        "pigeon"}),
 }
 
 
@@ -114,6 +131,11 @@ def parts_of(thing: str, size: float = 1.0, turn: float = 0.0,
 _TURNS = {"": 0.0, "south": 0.0, "west": 90.0, "north": 180.0, "east": 270.0}
 
 
+def at_home_on(habit: Habit, tile: Tile) -> bool:
+    """Whether it goes on such ground, or in the water."""
+    return habit.swims if tile.terrain is Terrain.WATER else habit.walks
+
+
 def _loose(level: Level, decor: Decor, taken: set[tuple[int, int]]) -> bool:
     if decor.thing not in HABITS or (decor.x, decor.y) in taken:
         return False
@@ -121,7 +143,7 @@ def _loose(level: Level, decor: Decor, taken: set[tuple[int, int]]) -> bool:
         return False    # an author has something to say of this one
     tile = level.tile_at(decor.x, decor.y)
     return tile is not None and tile.walkable and not tile.feature and (
-        tile.terrain is not Terrain.WATER or HABITS[decor.thing].swims)
+        at_home_on(HABITS[decor.thing], tile))
 
 
 def let_loose(level: Level) -> None:

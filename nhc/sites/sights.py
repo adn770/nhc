@@ -427,7 +427,8 @@ def fishers(c: Country, at: Square, tag: str) -> None:
             ("tent", 0.7, {"size": 2.2, "facing": "south"}),
             ("basket", 0.8, {"holds": (("fish", ""),)}),
             ("barrel", 0.6, {}), ("cat", 0.6, {}),
-            ("cold-campfire", 0.5, {}))
+            ("cold-campfire", 0.5, {}), ("gull", 0.8, {}),
+            ("gull", 0.5, {}), ("gull", 0.4, {}))
 
 
 def washers(c: Country, at: Square, tag: str) -> None:

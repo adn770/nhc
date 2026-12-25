@@ -17,7 +17,7 @@ from nhc.core.events import Event, MessageEvent
 from nhc.dungeon.edges import edge_blocks_movement
 from nhc.dungeon.model import Level, Terrain
 from nhc.dungeon.placing import covered
-from nhc.entities.beasts import HABITS, MANY, Habit
+from nhc.entities.beasts import HABITS, MANY, Habit, at_home_on
 from nhc.entities.components import Beast, Position
 from nhc.rendering.things import THINGS
 from nhc.utils.rng import get_rng
@@ -36,7 +36,9 @@ HEARING = 9         # how far a dog hears a monster
 LOUD = 10           # and how far a goose is heard
 STRAGGLING = 3      # squares from the rest of the herd
 PETS = frozenset({"dog", "cat"})
-PREY = frozenset({"chicken", "rooster", "chicks", "duck", "rabbit"})
+DROWSY = 0.2        # of what it stirs by day, at night
+THIRST = 0.12       # how often one thinks of drinking
+WELLS = frozenset({"trough", "well"})
 STEPS = tuple((i, j) for j in (-1, 0, 1) for i in (-1, 0, 1) if i or j)
 # Which way each step looks, clockwise from the south.
 _LOOKS = {(0, 1): 0.0, (-1, 1): 45.0, (-1, 0): 90.0, (-1, -1): 135.0,
@@ -48,6 +50,7 @@ def stir(world: "World", level: Level, player_id: int) -> list[Event]:
     hero = world.get_component(player_id, "Position")
     if hero is None:
         return []
+    _catch_up(world, level, hero)
     near = [eid for eid, _, at in world.query("Beast", "Position")
             if at.level_id == level.id
             and chebyshev(hero.x, hero.y, at.x, at.y) <= REACH]
@@ -59,6 +62,28 @@ def stir(world: "World", level: Level, player_id: int) -> list[Event]:
         if beast is not None:       # a fox may have had it
             _Turn(scene, eid, beast).take()
     return scene.events
+
+
+def _catch_up(world: "World", level: Level, hero: Position) -> None:
+    """Those the hero has fed come along, wherever it goes."""
+    late = [at for _, beast, at in world.query("Beast", "Position")
+            if beast.fed and at.level_id != level.id]
+    if not late:
+        return
+    busy = {(at.x, at.y) for _, _, at in world.query(
+        "BlocksMovement", "Position") if at.level_id == level.id}
+    for at in late:
+        for i, j in STEPS:
+            spot = hero.x + i, hero.y + j
+            tile = level.tile_at(*spot)
+            if (tile is None or not tile.walkable or tile.feature
+                    or tile.terrain is Terrain.WATER or spot in busy
+                    or level.interior_edges and edge_blocks_movement(
+                        level, (hero.x, hero.y), spot)):
+                continue
+            at.x, at.y, at.level_id = *spot, level.id
+            busy.add(spot)
+            break
 
 
 class _Scene:
@@ -77,6 +102,10 @@ class _Scene:
         # A fence keeps them in, even where one could get over it.
         self.solid = {s for d in level.decor if THINGS[d.thing].solid
                       for s in covered(d)}
+        self.water = {s for d in level.decor if d.thing in WELLS
+                      for s in covered(d)}
+        hour = getattr(world.time_of_day, "name", "")
+        self.night, self.morning = hour == "NIGHT", hour == "MORNING"
         from nhc.ai.behavior import PEACEFUL_BEHAVIORS
         self.foes = [
             (eid, ai, (at.x, at.y))
@@ -128,10 +157,17 @@ class _Turn:
     def take(self) -> None:
         if self.flees() or self.eats():
             return
-        special = getattr(self, f"as_{self.habit.way}", None)
+        # The herd lies down at night, and the fowl roost.
+        asleep = self.scene.night and self.habit.way in ("herd", "fowl")
+        special = None if asleep else getattr(self, f"as_{self.habit.way}", None)
+        if self.crows():
+            return
         if special is not None and special():
             return
-        if self.rng.random() < self.habit.stir:
+        if self.drinks():
+            return
+        drowsy = DROWSY if self.scene.night else 1.0
+        if self.rng.random() < self.habit.stir * drowsy:
             self.step(lambda s: 0.0)
         elif self.rng.random() < 0.08:
             self.beast.turn = self.rng.choice(tuple(_LOOKS.values()))
@@ -142,7 +178,7 @@ class _Turn:
         level, tile = self.scene.level, self.scene.level.tile_at(*to)
         if tile is None or not tile.walkable or tile.feature:
             return False
-        if tile.terrain is Terrain.WATER and not self.habit.swims:
+        if not at_home_on(self.habit, tile):
             return False
         if to in self.scene.solid or to in self.scene.busy:
             return False
@@ -207,9 +243,9 @@ class _Turn:
             # One can go gently among the fowl.
             if habit.way not in ("fowl", "pond") or self.rng.random() < 0.6:
                 fears.append(hero)
-        if self.beast.thing in PREY:
-            fears += [at for _, b, at in self.scene.beasts()
-                      if b.thing == "fox" and self.away(at) <= 3]
+        fears += [at for _, b, at in self.scene.beasts()
+                  if self.beast.thing in HABITS[b.thing].hunts
+                  and self.away(at) <= 3]
         if self.beast.thing == "fox":
             fears += [at for _, b, at in self.scene.beasts()
                       if b.thing == "dog" and self.away(at) <= DREAD]
@@ -226,9 +262,12 @@ class _Turn:
         if habit.leaves == "tree" and self.beside_a_tree():
             self.vanish("climbs")
             return True
+        if habit.leaves == "hole" and self.beside_a_wall():
+            self.vanish("hides")
+            return True
         tame = not habit.leaves
         for _ in range(habit.stride):
-            if habit.leaves and self.at_the_edge():
+            if habit.leaves == "edge" and self.at_the_edge():
                 self.vanish("gone")
                 return True
 
@@ -246,6 +285,13 @@ class _Turn:
         return any(
             (tile := self.scene.level.tile_at(x + i, y + j)) is not None
             and tile.feature == "tree" for i, j in STEPS)
+
+    def beside_a_wall(self) -> bool:
+        x, y = self.at
+        level = self.scene.level
+        return any(
+            (tile := level.tile_at(x + i, y + j)) is None or not tile.walkable
+            for i, j in STEPS)
 
     def at_the_edge(self) -> bool:
         x, y = self.at
@@ -269,6 +315,41 @@ class _Turn:
                 self.away(self.scene.hero) <= NOSE):
             self.beast.fed = True
             self.scene.say("befriended", self.eid)
+        return True
+
+    def crows(self) -> bool:
+        """A cock, once every morning."""
+        beast = self.beast
+        if beast.thing != "rooster":
+            return False
+        if not self.scene.morning:
+            beast.told = False
+            return False
+        if beast.told or self.rng.random() > 0.1:
+            return False
+        beast.told = True
+        self.scene.say("crows", self.eid)
+        return True
+
+    def drinks(self) -> bool:
+        """At a trough or by the water, now and then."""
+        if self.habit.way != "herd" or self.scene.night or (
+                self.rng.random() > THIRST):
+            return False
+        x, y = self.at
+        water = self.scene.water | {
+            (x + i, y + j) for i, j in STEPS
+            if (t := self.scene.level.tile_at(x + i, y + j)) is not None
+            and t.terrain is Terrain.WATER}
+        near = min(water, key=self.away, default=None)
+        if near is None or self.away(near) > NOSE:
+            return False
+        if self.away(near) > 1:
+            return self.towards(near)
+        self.beast.turn = _look(self.at, near)
+        if not self.beast.told:
+            self.beast.told = True
+            self.scene.say("drinks", self.eid)
         return True
 
     # ── and each in its way ──────────────────────────────────
@@ -314,7 +395,8 @@ class _Turn:
         return self.goes_along(1.0 if beast.fed else 0.35)
 
     def as_cat(self) -> bool:
-        return self.goes_along(0.8 if self.beast.fed else 0.05)
+        return self.hunts() or self.goes_along(
+            0.8 if self.beast.fed else 0.05)
 
     def goes_along(self, keen: float) -> bool:
         """With the hero, but not under foot."""
@@ -330,8 +412,12 @@ class _Turn:
         return True
 
     def as_fox(self) -> bool:
+        return self.hunts()
+
+    def hunts(self) -> bool:
+        """Go for what it likes to catch; one is enough."""
         prey = [(self.away(at), eid, at) for eid, b, at in self.scene.beasts()
-                if b.thing in PREY and self.away(at) <= PREY_SIGHT]
+                if b.thing in self.habit.hunts and self.away(at) <= PREY_SIGHT]
         if not prey or self.beast.told:
             return False
         far, victim, at = min(prey)
