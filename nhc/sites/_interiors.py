@@ -11,6 +11,7 @@ import random
 
 from nhc.dungeon.building import Building
 from nhc.dungeon.furnish import furnish_room
+from nhc.dungeon.model import Level, Room, SurfaceType
 
 # Use of a building → rooms of the ground floor, the next, and so on;
 # the last line serves for whatever floors remain.
@@ -36,6 +37,39 @@ INTERIORS: dict[str, tuple[tuple[str, ...], ...]] = {
     "training": (("training", "armory"), ("barracks",)),
 }
 
+# The floors of a house: on the ground, and on boards above it.
+GROUND_FLOORS: dict[str, tuple[str, ...]] = {
+    "armory": ("setts", "flagstone"), "barracks": ("flagstone", "pine"),
+    "bedroom": ("oak", "pine"), "cellar": ("cobblestone", "dirt"),
+    "cottage": ("pine", "flagstone"), "granary": ("pine",),
+    "guardroom": ("flagstone", "setts"),
+    "hall": ("pinwheel", "hopscotch", "opus-romano"),
+    "kitchen": ("brick", "opus-spicatum", "flagstone"),
+    "laboratory": ("ashlar", "opus-reticulatum"),
+    "library": ("parquet", "herringbone"), "ruin": ("crazy-paving",),
+    "shop": ("oak", "pine", "flagstone"),
+    "stable": ("cobbled-dirt", "cobblestone"),
+    "study": ("parquet", "herringbone", "walnut"),
+    "tavern": ("oak", "flagstone", "weathered-wood"),
+    "temple": ("mosaic", "opus-romano"),
+    "training": ("sand", "dirt"), "workshop": ("brick", "pine"),
+}
+UPPER_FLOORS: dict[str, tuple[str, ...]] = {
+    "bedroom": ("oak", "herringbone", "walnut"),
+    "study": ("parquet", "walnut"), "library": ("parquet", "herringbone"),
+    "granary": ("weathered-wood", "pine"),
+    "laboratory": ("brick", "ashlar"),
+}
+_BOARDS = ("oak", "pine")
+# Houses of earth and of wood have few floors but their own.
+_PLAIN_HOUSES = {"wood": ("bedroom", "granary"), "earth": ()}
+
+# What the builder of a house has paved already.
+_PAVED = frozenset({
+    SurfaceType.PAVEMENT, SurfaceType.PAVED, SurfaceType.BRICK,
+    SurfaceType.FLAGSTONE, SurfaceType.OPUS_ROMANO,
+})
+
 # Less than this is a closet.
 SMALLEST = 9
 
@@ -50,10 +84,34 @@ def furnish_building(building: Building, use: str) -> None:
         rooms = sorted(
             floor.rooms, key=lambda r: -r.rect.width * r.rect.height)
         for i, room in enumerate(rooms):
+            _lay_floor(building, floor, index, room, kinds[i % len(kinds)])
             if room.rect.width * room.rect.height < SMALLEST:
                 continue
             furnish_room(floor, room, kinds[i % len(kinds)], random.Random(
                 f"{building.id}:{index}:{i}:furniture"))
+
+
+def _lay_floor(
+    building: Building, floor: Level, index: int, room: Room, kind: str,
+) -> None:
+    """Pave a room, or lay boards, by what it is for. Rooms of a kind on
+    the same floor of a house have the same."""
+    if room.floor or any(
+            floor.tile_at(*s).surface_type in _PAVED
+            for s in room.floor_tiles() if floor.tile_at(*s) is not None):
+        return
+    luck = random.Random(f"{building.id}:{index}:{kind}:floor")
+    if index:
+        choice = UPPER_FLOORS.get(kind, _BOARDS)
+    else:
+        choice = GROUND_FLOORS[kind]
+    own = _PLAIN_HOUSES.get(floor.interior_floor)
+    if own is not None and (index or kind in own or not own):
+        return
+    if building.wall_material == "brick":
+        # Not to lose the walls in the floor.
+        choice = tuple(f for f in choice if f != "brick") or choice
+    room.floor = luck.choice(choice)
 
 
 def use_of(kind: str, building: Building) -> str:

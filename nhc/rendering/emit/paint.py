@@ -108,7 +108,9 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
         set(ctx.cave_tiles) if getattr(ctx, "cave_tiles", None) else set()
     )
     is_wood = getattr(ctx, "interior_finish", "") == "wood"
-    suppress_rect_rooms = bool(getattr(ctx, "building_polygon", None))
+    # In a house whose rooms chose their floors, the others show its own.
+    suppress_rect_rooms = bool(getattr(ctx, "building_polygon", None)) or (
+        is_wood and any(getattr(r, "floor", "") for r in level.rooms))
     cave_region_rooms: set[int] = set()
     if cave_tiles:
         for idx, room in enumerate(level.rooms):

@@ -1187,11 +1187,22 @@ def emit_regions(builder: FloorIRBuilder) -> None:
         builder.add_region(
             id="hull", polygon=_multiring_polygon(rings),
             shape_tag="hull", outline=_multiring_outline(rings))
+    from shapely.geometry import Polygon
     for room in ctx.level.rooms:
         data = _room_region_data(room)
         if data is None:
             continue
         coords, shape_tag, outline_override = data
+        if ctx.building_polygon and room.floor:
+            # The rooms of a round house are square, but not its floor.
+            inside = Polygon(coords).intersection(
+                Polygon(ctx.building_polygon).buffer(0))
+            if inside.is_empty:
+                continue
+            builder.add_region(
+                id=room.id, polygon=_shapely_to_polygon(inside),
+                shape_tag="polygon")
+            continue
         builder.add_region(
             id=room.id,
             polygon=_coords_to_polygon(coords),

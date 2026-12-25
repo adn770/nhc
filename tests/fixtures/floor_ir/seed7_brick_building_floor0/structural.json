@@ -2,7 +2,7 @@
   "op_counts": {
     "FixtureOp": 23,
     "PaintOp": 3,
-    "StampOp": 2,
+    "StampOp": 3,
     "StrokeOp": 8
   },
   "region_count": 5,
