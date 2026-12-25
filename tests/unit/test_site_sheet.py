@@ -34,3 +34,14 @@ def test_wild_ponds_show_no_paper():
 def test_an_unknown_kind_is_said():
     with pytest.raises(ValueError, match="unknown site kind"):
         site_sheet.build("castle in the air", 0, Biome.FOREST)
+
+
+def test_a_landmark_is_drawn_in_a_land_of_its_own():
+    """One sheet of all the kinds, each where it is found."""
+    from nhc.sites.landmarks import LANDMARKS
+
+    kinds = list(LANDMARKS)[:4]
+    out = site_sheet.landmark_sheet(kinds, 1, side=60)
+    assert out.width >= 4 * 60
+    for kind in LANDMARKS:
+        assert site_sheet.land_of(kind) is not Biome.WATER

@@ -310,6 +310,17 @@ inspection, and character snapshot.
 ./play --list-topics
 ```
 
+### Random play
+
+`scripts/random_play.py` plays whole games at random and tells the seed
+of each that crashes, or hangs, with its traceback. Run it after a
+change to generators, sites or interactions:
+
+```bash
+.venv/bin/python scripts/random_play.py 1 5             # the land
+.venv/bin/python scripts/random_play.py 1 5 --dungeon   # special rooms
+```
+
 ### Web Debugging
 
 ```bash

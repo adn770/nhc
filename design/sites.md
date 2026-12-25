@@ -323,6 +323,7 @@ are plain in a contact sheet and in no test. `scripts/site_sheet.py` does it:
 ```bash
 .venv/bin/python scripts/site_sheet.py wild --biomes forest,marsh --water river --road
 .venv/bin/python scripts/site_sheet.py den --feature nest --seeds 6
+.venv/bin/python scripts/site_sheet.py landmarks --seeds 2
 ```
 
 ## Open country

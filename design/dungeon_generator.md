@@ -384,7 +384,8 @@ Stairs, vaults and random furniture keep out of them.
 
 To add one: write its function, add it to `SPECIAL_ROOMS`, and give it
 a `name` and `text` under `special_room` in the three locales. The
-tests try every kind, in every turn.
+tests try every kind, in every turn. `scripts/room_sheet.py` draws
+them on one sheet, or only the ones it is told.
 
 The player who walks to the edge of a chasm may climb down with a rope
 or jump, and lands on the floor below (`nhc/core/actions/_brink.py`).

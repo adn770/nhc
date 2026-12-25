@@ -7,6 +7,9 @@ test. Every row is a biome and every column a seed::
         --biomes forest,marsh -o debug/sheets/wild.png
     .venv/bin/python scripts/site_sheet.py clearing \
         --feature mushroom_ring -o debug/sheets/mushrooms.png
+    .venv/bin/python scripts/site_sheet.py landmarks --seeds 2
+
+The last has a row for each kind of landmark, in a land it is found in.
 
 The sites are the ones the game would build: assembled, given the
 ground of their land, and settled.
@@ -28,15 +31,18 @@ if str(ROOT) not in sys.path:
 import nhc_render
 from PIL import Image, ImageDraw
 
+from nhc.hexcrawl._flowers import _MINOR_POOLS, _RIVERSIDE, _ROADSIDE
 from nhc.hexcrawl.model import Biome, HexFeatureType, MinorFeatureType
 from nhc.rendering.ir_emitter import build_floor_ir
+from nhc.sites.landmarks import LANDMARKS
 
 MARGIN = 6
 
 
 def _assemblers() -> dict:
     from nhc.sites import (
-        campsite, clearing, den, graveyard, orchard, sacred, wayside, wild,
+        campsite, clearing, den, graveyard, landmarks, orchard, sacred,
+        wayside, wild,
     )
 
     return {
@@ -44,6 +50,7 @@ def _assemblers() -> dict:
         "clearing": (clearing.assemble_clearing, "mushroom_ring"),
         "den": (den.assemble_den, "animal_den"),
         "graveyard": (graveyard.assemble_graveyard, "graveyard"),
+        "landmark": (landmarks.assemble_landmark, "windmill"),
         "orchard": (orchard.assemble_orchard, "orchard"),
         "sacred": (sacred.assemble_sacred, "shrine"),
         "wayside": (wayside.assemble_wayside, "well"),
@@ -106,6 +113,37 @@ def sheet(kind: str, biomes: list[Biome], seeds: range, *,
     return out
 
 
+def land_of(kind: MinorFeatureType) -> Biome:
+    """A land where a landmark is found."""
+    for pools in (_RIVERSIDE, _ROADSIDE, _MINOR_POOLS):
+        for biome, kinds in pools.items():
+            if kind in kinds and biome is not Biome.WATER:
+                return biome
+    raise ValueError(f"{kind.value} is found nowhere")
+
+
+def landmark_sheet(kinds: list[MinorFeatureType], seeds: int,
+                   side: int = 460) -> Image.Image:
+    """A row for each kind, or with one seed a block of them all."""
+    across = seeds if seeds > 1 else 4
+    pictures = []
+    for kind in kinds:
+        biome = land_of(kind)
+        for seed in range(seeds):
+            picture = draw(build("landmark", seed, biome, kind.value), 1.0)
+            picture.thumbnail((side, side))
+            pictures.append((f"{kind.value} {biome.value} {seed}", picture))
+    rows = -(-len(pictures) // across)
+    high = max(p.height for _, p in pictures) + MARGIN + 12
+    out = Image.new("RGB", (across * (side + MARGIN), rows * high), "white")
+    pen = ImageDraw.Draw(out)
+    for n, (name, picture) in enumerate(pictures):
+        x, y = n % across * (side + MARGIN), n // across * high
+        out.paste(picture, (x, y + 12))
+        pen.text((x + 2, y), name, fill="black")
+    return out
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="site_sheet", description=__doc__.split("\n")[0])
@@ -122,9 +160,12 @@ def main(argv: list[str]) -> int:
     try:
         biomes = ([Biome(b) for b in args.biomes.split(",")] if args.biomes
                   else [b for b in Biome if b is not Biome.WATER])
-        out = sheet(args.kind, biomes, range(args.seeds),
-                    feature=args.feature, scale=args.scale,
-                    water=args.water, road=args.road)
+        if args.kind == "landmarks":
+            out = landmark_sheet(list(LANDMARKS), args.seeds)
+        else:
+            out = sheet(args.kind, biomes, range(args.seeds),
+                        feature=args.feature, scale=args.scale,
+                        water=args.water, road=args.road)
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
