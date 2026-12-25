@@ -14,6 +14,7 @@ import random
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from nhc.core.actions import _devices as devices
 from nhc.core.actions import _fittings as fittings
 from nhc.core.actions import _wonders as wonders
 from nhc.core.actions import _household as household
@@ -176,6 +177,7 @@ WORKS: dict[str, Callable[[Spot], Outcome]] = {
     **household.WORKS,
     **fittings.WORKS,
     **wonders.WORKS,
+    **devices.WORKS,
     "fire": cook_or_warm_up,
 }
 

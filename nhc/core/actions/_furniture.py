@@ -27,6 +27,7 @@ FINDS: dict[str, list[tuple]] = {
     "coins": [("gold", 1.0, "2d8")],
     "scrap": [("nails", 0.10), ("crowbar", 0.04), ("chain", 0.05),
               ("glass_piece_1", 0.05), ("gem_topaz", 0.02)],
+    "candles": [("candles", 0.25)],
     "clothes": [("gold", 0.08, "1d6"), ("candles", 0.06),
                 ("twine", 0.05)],
     "food": [("bread", 0.08), ("cheese", 0.06), ("apple", 0.06),

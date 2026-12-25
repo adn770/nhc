@@ -519,6 +519,19 @@ cave layouts as an alternative to BSP rooms (~400 lines).
    the rooms drawn free-hand in the rock, where it costs the cave the
    least, with a door to every part of the cave it leaves apart.
 
+### Rooms within a room
+
+A `Chamber` of a special room is a room of its own (`<room id>.<n>`)
+behind a thin wall of any shape. It may hold a prisoner, or be a vault:
+its door is secret until every thing of the kind named by the room's
+`seal` has been worked (`unseal` in `core/actions/_wonders.py`).
+
+What can be done with a thing is the `use` it has in
+`rendering/things.py`; the works themselves are in `core/actions/`:
+`_household.py`, `_fittings.py`, `_wonders.py`, `_devices.py`.
+Pools of generated floors have a shoreline
+(`LevelMetadata.soft_shores`); those of authored rooms keep to squares.
+
 ---
 
 ## 14. Depth Theme Progression

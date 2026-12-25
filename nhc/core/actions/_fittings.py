@@ -116,7 +116,7 @@ def listen(world: "World", level: "Level", actor: int) -> list[Event]:
 
 # ── fire, stone and bone ─────────────────────────────────────
 
-def _beside(spot: Spot) -> list[int]:
+def foes_beside(spot: Spot) -> list[int]:
     from nhc.ai.behavior import PEACEFUL_BEHAVIORS
 
     level_id = spot.pos.level_id
@@ -128,25 +128,30 @@ def _beside(spot: Spot) -> list[int]:
 
 
 def tip_coals(spot: Spot) -> Outcome:
-    foes = _beside(spot)
+    foes = foes_beside(spot)
     if not foes:
         return [t("fit.coals_idle")], False
-    spot.events.append(MessageEvent(text=t("fit.coals_tipped")))
+    harm(spot, foes, "2d6", "fire", "fit.coals_burn")
+    return [t("fit.coals_tipped")], True
+
+
+def harm(spot: Spot, foes: list[int], dice: str, kind: str,
+         said: str) -> None:
+    """Let foes have it; who is quick has half of it."""
     for eid in foes:
         health = spot.world.get_component(eid, "Health")
         if health is None:
             continue
         stats = spot.world.get_component(eid, "Stats")
-        damage = roll_dice("2d6")
+        damage = roll_dice(dice)
         if d20() + (stats.dexterity if stats else 0) >= 12:
             damage = max(1, damage // 2)
         spot.events.append(MessageEvent(text=_msg(
-            "fit.coals_burn", spot.world, target=eid,
+            said, spot.world, target=eid,
             damage=apply_damage(
-                health, tempered(spot.world, eid, damage, "fire")))))
+                health, tempered(spot.world, eid, damage, kind)))))
         if is_dead(health):
             strike_dead(spot.world, eid, spot.actor, spot.events)
-    return [], True
 
 
 def dig_ore(spot: Spot) -> Outcome:
@@ -243,7 +248,7 @@ WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "circle": enter_circle, "sit": sit, "pat": pat, "pull": pull,
 }
 READY: dict[str, Callable[[Spot], bool]] = {
-    "coals": lambda s: bool(_beside(s)),
+    "coals": lambda s: bool(foes_beside(s)),
     "ore": lambda s: s.carries("pick", "pickaxe", "mattock"),
     "sit": lambda s: _rested(s, "sit") and not in_danger(s),
 }
