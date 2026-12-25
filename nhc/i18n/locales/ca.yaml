@@ -3469,8 +3469,16 @@ special_room:
   hourglass:
     name: "El rellotge de sorra"
     text: "Dues sales que es troben en una cintura estreta, i sorra a terra."
+  sealed-tomb:
+    name: "La tomba segellada"
+    text: "Unes pedres amb runes envolten un pilar gruixut. Sona a buit."
+  three-idols:
+    name: "Els tres ídols"
+    text: "Tres ídols miren el mateix tros de paret."
 
 wonder:
+  vault_stirs: "Alguna cosa es mou dins la paret, i s'atura a mig camí."
+  vault_opens: "Pedra contra pedra: on no hi havia res, ara hi ha una porta."
   cocoon_bites: "Del farcell en surt alguna cosa amb massa potes!"
   cocoon_empty: "El farcell es desfà. Només hi ha pols i fils."
   sand_fast: "La sorra corre, i tot el que no ets tu va més a poc a poc."

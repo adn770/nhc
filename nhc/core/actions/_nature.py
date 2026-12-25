@@ -240,6 +240,7 @@ def work(spot: Spot) -> list[Event]:
         else:
             spot.level.spent.add((x, y))
         events.append(FurnitureUsed(entity=spot.actor, x=x, y=y))
+        events += wonders.unseal(spot)
     return events
 
 

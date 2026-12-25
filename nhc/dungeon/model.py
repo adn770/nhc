@@ -815,6 +815,9 @@ class Room(FillsDefaults):
     # What a generated room is called: ``name`` and ``text`` under this
     # key of the locales, so that it is said in the player's language.
     called: str = ""
+    # The kind of thing that opens its hidden vault, once all of them
+    # in the room have been used.
+    seal: str = ""
 
     def floor_tiles(self) -> set[tuple[int, int]]:
         """Return the set of (x, y) tiles belonging to this room."""

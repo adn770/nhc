@@ -91,6 +91,25 @@ def toll(spot: Spot) -> Outcome:
     return [t("wonder.toll", thing=spot.name)], bool(dead)
 
 
+def unseal(spot: Spot) -> list[MessageEvent]:
+    """Open the vault of the room, if this was the last of its seals."""
+    level, at = spot.level, (spot.x, spot.y)
+    for room in level.rooms:
+        if room.seal != spot.thing or at not in (own := room.floor_tiles()):
+            continue
+        if any(d.thing == room.seal and not d.used and (d.x, d.y) in own
+               for d in level.decor):
+            return [MessageEvent(text=t("wonder.vault_stirs"))]
+        shut = [tile for vault in level.rooms
+                if vault.id.startswith(f"{room.id}.")
+                for s in vault.floor_tiles()
+                if (tile := level.tile_at(*s)).feature == "door_secret"]
+        for tile in shut:
+            tile.feature = "door_closed"
+        return [MessageEvent(text=t("wonder.vault_opens"))] if shut else []
+    return []
+
+
 WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "cocoon": cut_open, "sand": turn_over, "keys": press_keys,
     "pod": lift_lid, "toll": toll,
@@ -98,4 +117,4 @@ WORKS: dict[str, Callable[[Spot], Outcome]] = {
 WORDS = tuple(f"wonder.{k}" for k in (
     "cocoon_bites", "cocoon_empty", "sand_fast", "sand_round",
     "console_map", "console_spark", "pod_wakes", "pod_heals", "pod_dust",
-    "toll", "toll_dead"))
+    "toll", "toll_dead", "vault_stirs", "vault_opens"))

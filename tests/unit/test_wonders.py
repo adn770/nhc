@@ -136,3 +136,41 @@ def test_stairs_are_not_put_in_a_special_room_or_on_furniture():
         assert all((x, y) in kept for x, y, tile in level.iter_world()
                    if tile.blocked)
     assert some
+
+
+# ── What opens when all is done ────────────────────────────────
+
+
+@pytest.mark.parametrize("kind", ["sealed-tomb", "three-idols"])
+def test_the_vault_opens_once_every_stone_has_been_touched(
+        kind, monkeypatch):
+    from nhc.core.actions._nature import Spot, work
+    from nhc.dungeon.generators import _special
+    from nhc.entities.components import Health, Player, Stats
+    from nhc.core.ecs import World
+
+    monkeypatch.setattr(_special, "kinds_for", lambda *_: {kind: 1.0})
+    level = next(lv for lv in (generate_level(GenerationParams(
+        width=80, height=40, depth=3, seed=s, special_rooms=1.0))
+        for s in range(20)) if any(kind in r.tags for r in lv.rooms))
+    room = next(r for r in level.rooms if kind in r.tags)
+    vault = next(r for r in level.rooms if r.id == f"{room.id}.1")
+    door = next(level.tile_at(*s) for s in vault.floor_tiles()
+                if level.tile_at(*s).feature)
+    assert door.feature == "door_secret" and door.door_style
+    own = room.floor_tiles()
+    stones = [d for d in level.decor
+              if d.thing == room.seal and (d.x, d.y) in own]
+    assert len(stones) >= 3
+    world = World()
+    hero = world.create_entity({
+        "Player": Player(), "Position": Position(0, 0, level.id),
+        "Stats": Stats(), "Health": Health(9, 9)})
+    said = []
+    for n, stone in enumerate(stones):
+        assert door.feature == "door_secret", n
+        said = [e.text for e in work(Spot(
+            world, level, hero, stone.thing, stone.x, stone.y, stone))
+            if hasattr(e, "text")]
+    assert door.feature == "door_closed"
+    assert t("wonder.vault_opens") in said

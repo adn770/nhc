@@ -3105,8 +3105,16 @@ special_room:
   hourglass:
     name: "The hourglass"
     text: "Two halls that meet at a narrow waist, and sand on the floor."
+  sealed-tomb:
+    name: "The sealed tomb"
+    text: "Stones carved with runes stand about a thick pillar. It sounds hollow."
+  three-idols:
+    name: "The three idols"
+    text: "Three idols look at the same stretch of wall."
 
 wonder:
+  vault_stirs: "Something shifts inside the wall, and stops halfway."
+  vault_opens: "Stone grinds on stone: there is a door where there was none."
   cocoon_bites: "Something with too many legs comes out of the bundle!"
   cocoon_empty: "The bundle falls apart. Only dust and threads."
   sand_fast: "The sand runs, and everything but you slows down."

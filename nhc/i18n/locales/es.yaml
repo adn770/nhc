@@ -3188,8 +3188,16 @@ special_room:
   hourglass:
     name: "El reloj de arena"
     text: "Dos salas que se encuentran en una cintura estrecha, y arena en el suelo."
+  sealed-tomb:
+    name: "La tumba sellada"
+    text: "Unas piedras con runas rodean un pilar grueso. Suena a hueco."
+  three-idols:
+    name: "Los tres ídolos"
+    text: "Tres ídolos miran el mismo trozo de pared."
 
 wonder:
+  vault_stirs: "Algo se mueve dentro de la pared, y se detiene a medio camino."
+  vault_opens: "Piedra contra piedra: donde no había nada, ahora hay una puerta."
   cocoon_bites: "¡Del bulto sale algo con demasiadas patas!"
   cocoon_empty: "El bulto se deshace. Solo hay polvo e hilos."
   sand_fast: "La arena corre, y todo lo que no eres tú va más despacio."

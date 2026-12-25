@@ -52,6 +52,8 @@ class SpecialRoom:
     loot: Loot = ()
     guards: int = 0
     wear: tuple[str, ...] | None = None
+    # The things that open its hidden chamber, once all are used
+    seal: str = ""
 
 
 def _points(points: list[tuple[float, float]]) -> str:
@@ -399,6 +401,37 @@ def hourglass(rng: random.Random, depth: int) -> SpecialRoom:
         loot=("chest", "prize"), guards=2)
 
 
+def sealed_tomb(rng: random.Random, depth: int) -> SpecialRoom:
+    n = rng.choice((3, 4, 5))
+    return SpecialRoom(
+        (15, 15), ("circle 15 at 7.5:7.5",),
+        floor=rng.choice(("ashlar", "opus-romano", "crazy-paving")),
+        things=(f"rune-stone x{n} in ring 11 facing in",
+                f"candelabrum x{n} in ring 13 from {180 / n:g}"),
+        chambers=(Chamber(
+            ("circle 5 at 7.5:7.5",), (7.5, 10), floor="mosaic",
+            shut="door_secret", things=("sarcophagus at centre size 1.5",),
+            loot=("prize", "prize", "gem", "gold")),),
+        guards=3, seal="rune-stone")
+
+
+def three_idols(rng: random.Random, depth: int) -> SpecialRoom:
+    """The idols see the wall that the vault is behind."""
+    return SpecialRoom(
+        (15, 13), ("rect 13x9 at 7.5:4.5", "circle 5 at 2.5:9.5",
+                   "circle 5 at 7.5:10.5", "circle 5 at 12.5:9.5"),
+        floor=rng.choice(("hopscotch", "flagstone", "pinwheel")),
+        things=("idol on 2.5:10.5 size 1.2 facing north",
+                "idol on 7.5:11.5 size 1.2 facing north",
+                "idol on 12.5:10.5 size 1.2 facing north",
+                "brazier on 4.5:5.5", "brazier on 10.5:5.5"),
+        chambers=(Chamber(
+            ("rect 5x3 at 7.5:1.5",), (7.5, 3), floor="ashlar",
+            shut="door_secret", things=("coins", "strongbox at north wall"),
+            loot=("chest", "prize", "gem")),),
+        guards=3, seal="idol")
+
+
 @dataclass(frozen=True)
 class Sort:
     """Where a kind of special room is found."""
@@ -437,6 +470,9 @@ SPECIAL_ROOMS: dict[str, Sort] = {
     "ring-maze": Sort(ring_maze, ("dungeon", "crypt", "castle", "abyss")),
     "great-hand": Sort(great_hand),
     "hourglass": Sort(hourglass, ("dungeon", "crypt", "castle", "abyss")),
+    "sealed-tomb": Sort(sealed_tomb),
+    "three-idols": Sort(three_idols, ("dungeon", "crypt", "castle",
+                                      "abyss")),
 }
 
 

@@ -178,7 +178,8 @@ def _fov_radius_for_level(level) -> int:
 DEFAULT_SHAPE_VARIETY = 0.3
 SHAPE_VARIETY_PER_DEPTH = 0.05
 MAX_SHAPE_VARIETY = 0.8
-SPECIAL_ROOM_SHARE = 0.6
+# At each try: a floor 80 squares wide has two.
+SPECIAL_ROOM_SHARE = 0.4
 
 
 def _shape_variety_for_depth(base: float, depth: int) -> float:

@@ -390,6 +390,7 @@ def _finish(level: Level, room: Room, laid: Laid,
     room.tags += ["special", laid.kind]
     room.called = f"special_room.{laid.kind}"
     room.floor, room.wear = plan.floor, plan.wear
+    room.seal = plan.seal
     shape: VectorShape = room.shape
     whole = shape.floor_tiles(room.rect)
     ways = _fit_to_ways(level, shape, whole)
@@ -493,7 +494,7 @@ def _hang_door(level: Level, room: Room, within: Room, chamber: Chamber,
     tile = level.tile_at(*here)
     tile.feature, tile.door_side = chamber.shut, side
     secret = chamber.shut == "door_secret"
-    tile.door_style = "" if secret else chamber.style
+    tile.door_style = chamber.style
     within.shape.cuts.append((*cut, "secret" if secret else chamber.style))
     room.shape.cuts.append((*cut, "secret" if secret else ""))
 
@@ -720,4 +721,4 @@ def _guards(level: Level, count: int, rng: random.Random) -> list[str]:
     pool = (CRYPT_CREATURE_POOL if level.metadata.theme == "crypt"
             else CREATURE_POOLS[min(max(1, level.depth), 4)])
     kind = rng.choices([c for c, _ in pool], [w for _, w in pool])[0]
-    return [kind] * rng.randint(1, count)
+    return [kind] * rng.randint((count + 1) // 2, count)
