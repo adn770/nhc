@@ -30,11 +30,20 @@ hexes with a letter.
   side at its middle point, so a river meets the sea at the shore.
 - **Ways** are joined from hex to hex into one curve. The overland map
   keeps one bend to the hex; the flower keeps them all.
+- **Rivers** (`rivers.rs`) are shapes with two banks. They rise thin,
+  wind between the points they go through, and widen with the water
+  the sheet gives them (`4>5` on a `way river`: `river_water` in
+  `hex_sheet.py` counts the hexes above, tributaries included), so
+  that a flower shows the same river as the overland map. They open
+  out at the sea, thin away in dry lands and otherwise end in a pool.
+  They go round what stands in a hex, but by the foot of the mark of a
+  sub-hex. Rivers that share a stretch have the same course there.
+- **Roads** beside a river keep to its left bank, and cross it only
+  where they must.
 - **Signs** (trees, peaks, reeds) are scattered by a seeded dice, kept
   clear of ways and places, and drawn from north to south.
 - **Marks** (`marks.rs`, `MARKS`) are the places: small paths in the
   letters of SVG, each part with a tone.
-
 - **Bridges** stand wherever a road crosses a river.
 - **Fields** lie about the places in `TILLERS` (villages, farms,
   mills), in the lands where something grows, off the ways.

@@ -271,3 +271,183 @@ fn a_mark_may_look_either_way() {
         .collect();
     assert!(ways.contains(&true) && ways.contains(&false));
 }
+
+fn rivers(more: &str) -> Vec<rivers::River> {
+    let s = sheet(more);
+    Map::new(&s).rivers()
+}
+
+const LONG: &str = "hex 0 -1 hills\nhex 0 0 hills\nhex 0 1 hills\n\
+                    way river 0 -1 - 3 0>1\nway river 0 0 0 3 1>2\n";
+
+#[test]
+fn a_river_widens_from_its_spring_on() {
+    let r = &rivers(&format!("{LONG}way river 0 1 0 - 2>9"))[0];
+    assert_eq!(r.line.len(), r.wide.len());
+    assert!(r.line[0].y < r.line.last().unwrap().y, "it runs down");
+    let (first, middle) = (r.wide[0], r.wide[r.wide.len() / 2]);
+    assert!(first < middle * 0.5, "{first} {middle}");
+    assert!(middle < r.wide[r.wide.len() * 9 / 10]);
+}
+
+#[test]
+fn a_river_winds() {
+    let r = &rivers(&format!("{LONG}way river 0 1 0 - 2>3"))[0];
+    let turn = |w: &[Vec2]| {
+        (w[1].x - w[0].x) * (w[2].y - w[1].y) - (w[1].y - w[0].y) * (w[2].x - w[1].x)
+    };
+    let turns: Vec<f32> =
+        r.line.windows(3).map(turn).filter(|t| t.abs() > 1e-3).collect();
+    let bends = turns.windows(2).filter(|t| t[0] * t[1] < 0.0).count();
+    assert!(bends >= 3, "{bends}");
+}
+
+#[test]
+fn a_river_ends_as_its_land_has_it() {
+    use rivers::End;
+    let end = |hexes: &str| {
+        rivers(&format!("{hexes}\nway river 0 0 - 3 0>1\nway river 0 1 0 - 1>2"))[0].end
+    };
+    assert_eq!(end("hex 0 0 hills\nhex 0 1 water"), End::Sea);
+    assert_eq!(end("hex 0 0 hills\nhex 0 1 sandlands"), End::Dry);
+    assert_eq!(end("hex 0 0 hills\nhex 0 1 forest"), End::Pool);
+    assert_eq!(end("hex 0 0 hills\nhex 0 1 forest lake"), End::Open);
+}
+
+#[test]
+fn a_river_opens_out_at_the_sea_and_thins_in_the_sand() {
+    let of = |land: &str| {
+        rivers(&format!(
+            "hex 0 0 hills\nhex 0 1 {land}\n\
+             way river 0 0 - 3 3>4\nway river 0 1 0 - 4>5"
+        ))
+        .remove(0)
+    };
+    let sea = of("water");
+    assert!(*sea.wide.last().unwrap() > sea.wide[sea.wide.len() / 2] * 1.5);
+    let sand = of("sandlands");
+    assert!(*sand.wide.last().unwrap() < sand.wide[sand.wide.len() / 2] * 0.3);
+}
+
+#[test]
+fn a_tributary_runs_into_its_river() {
+    let found = rivers(&format!(
+        "{LONG}way river 0 1 0 - 2>3\nhex 1 0 hills\n\
+         way river 1 0 - 4 0>1\nway river 0 1 1 - 1>2\n\
+         way river 0 0 1 - 1>2"
+    ));
+    let trunk = found.iter().max_by_key(|r| r.line.len()).unwrap();
+    let brook = found
+        .iter()
+        .find(|r| r.end == rivers::End::Open && r.line.len() < trunk.line.len())
+        .unwrap();
+    let mouth = *brook.line.last().unwrap();
+    let near = trunk.line.iter().map(|p| far(*p, mouth)).fold(99.0, f32::min);
+    assert!(near < 1.0, "{near}");
+}
+
+#[test]
+fn a_road_keeps_to_one_bank() {
+    for seed in 0..20 {
+        let mut s = sheet(
+            "hex 0 0 hills\nhex 0 1 hills\n\
+             way river 0 0 0 3 1>2\nway river 0 1 0 3 2>3\n\
+             way road 0 0 0 3\nway road 0 1 0 3\n",
+        );
+        s.seed = seed;
+        let map = Map::new(&s);
+        let (river, road) = (map.ways(true), map.ways(false));
+        assert!(map.bridges(&river, &road).is_empty(), "seed {seed}");
+        let near = river[0]
+            .iter()
+            .flat_map(|a| road[0].iter().map(|b| far(*a, *b)))
+            .fold(99.0, f32::min);
+        assert!(near > 4.0, "seed {seed}: {near}");
+    }
+}
+
+#[test]
+fn a_river_goes_round_a_town() {
+    for seed in 0..20 {
+        let mut s = sheet("hex 0 0 greenlands city\nway river 0 0 0 3 3>4\n");
+        s.seed = seed;
+        let map = Map::new(&s);
+        let c = map.centre((0, 0));
+        let near = map.ways(true)[0].iter().map(|p| far(*p, c)).fold(99.0, f32::min);
+        assert!(near > s.size * 0.33, "seed {seed}: {near}");
+    }
+}
+
+#[test]
+fn a_river_stops_at_the_water_in_a_flower() {
+    let s = Sheet::parse(
+        "hexmap flower\nsize 40\nview 500 500 250 250\nseed 3\n\
+         hex 0 -2 hills\nhex 0 -1 hills\nhex 0 0 hills\nhex 0 1 water\nhex 0 2 water\n\
+         way river 0 0 0 3 0,-2 0,-1 0,0 0,1 0,2 3>4\n",
+    )
+    .unwrap();
+    let r = Map::new(&s).rivers().remove(0);
+    assert_eq!(r.end, rivers::End::Sea);
+    let last = r.line.last().unwrap().y;
+    assert!((250.0..300.0).contains(&last), "{last}");
+}
+
+fn flower_rivers(ways: &str) -> Vec<rivers::River> {
+    let hexes: String = (-2..=2)
+        .flat_map(|q| (-2..=2).map(move |r| (q, r)))
+        .filter(|(q, r): &(i32, i32)| (q + r).abs() <= 2)
+        .map(|(q, r)| format!("hex {q} {r} hills\n"))
+        .collect();
+    let s = Sheet::parse(&format!(
+        "hexmap flower\nsize 40\nview 500 500 250 250\nseed 3\n{hexes}{ways}"
+    ))
+    .unwrap();
+    Map::new(&s).rivers()
+}
+
+#[test]
+fn rivers_that_share_a_stretch_are_one_there() {
+    let found = flower_rivers(
+        "way river 0 0 0 3 0,-2 0,-1 0,0 0,1 0,2 3>4\n\
+         way river 0 0 - 4 1,-2 0,-1 0,0 0,1 -1,2 1>2\n",
+    );
+    let (a, b) = (&found[0].line, &found[1].line);
+    // In the middle of what they share.
+    let middle = Vec2::new(250.0, 250.0);
+    for p in a.iter().filter(|p| far(**p, middle) < 30.0) {
+        let near = b.iter().map(|o| far(*o, *p)).fold(99.0, f32::min);
+        assert!(near < 1.5, "{p:?}: {near}");
+    }
+}
+
+#[test]
+fn a_river_has_no_sharp_corner() {
+    // In by the north-east, once round a hex, and back.
+    let r = &flower_rivers("way river 0 0 1 2 2,-2 1,-2 1,-1 2,-1 2,0 3>4\n")[0];
+    for w in r.line.windows(5) {
+        let (a, b) = ((w[1].x - w[0].x, w[1].y - w[0].y), (w[4].x - w[3].x, w[4].y - w[3].y));
+        let cos = (a.0 * b.0 + a.1 * b.1) / (a.0.hypot(a.1) * b.0.hypot(b.1));
+        assert!(cos > -0.75, "{w:?}: {cos}");
+    }
+}
+
+#[test]
+fn a_river_in_a_flower_reaches_the_coast_as_drawn() {
+    for seed in 0..30 {
+        let mut s = Sheet::parse(
+            "hexmap flower\nsize 40\nview 500 500 250 250\n\
+             hex 0 -1 water\nhex 0 0 hills\nhex 0 1 water\n\
+             way river 0 0 0 3 0,-2 0,-1 0,0 0,1 0,2 3>4\n",
+        )
+        .unwrap();
+        s.seed = seed;
+        let map = Map::new(&s);
+        let r = map.rivers().remove(0);
+        assert!(r.from_sea && r.end == rivers::End::Sea);
+        for (end, side) in [(r.line[0], 0), (*r.line.last().unwrap(), 3)] {
+            let coast = smooth(&map.side((0, 0), side), 1.0);
+            let near = coast.iter().map(|p| far(*p, end)).fold(99.0, f32::min);
+            assert!(near < 3.0, "seed {seed}: {near}");
+        }
+    }
+}

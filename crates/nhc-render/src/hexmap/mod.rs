@@ -8,6 +8,7 @@
 
 pub mod land;
 pub mod marks;
+pub mod rivers;
 pub mod sheet;
 
 use std::collections::BTreeMap;
@@ -23,8 +24,6 @@ use sheet::{Kind, Sheet};
 const ROOT3: f32 = 1.732_050_8;
 const PAPER: Color = Color::rgb(0xf1, 0xe8, 0xd3);
 const FOG: Color = Color::rgb(0xd9, 0xcf, 0xb9);
-const RIVER: Color = Color::rgb(0x8f, 0xbd, 0xd2);
-const RIVER_BANK: Color = Color::rgb(0x3d, 0x62, 0x78);
 const ROAD: Color = Color::rgb(0x6b, 0x4a, 0x2e);
 /// The six neighbours: north, and on with the clock.
 const SIDES: [(i32, i32); 6] = [(0, -1), (1, -1), (1, 0), (0, 1), (-1, 1), (-1, 0)];
@@ -71,6 +70,11 @@ fn traced(line: &[Vec2]) -> PathOps {
     path
 }
 
+/// In how many steps a curve goes from one point to the next.
+fn steps(a: Vec2, b: Vec2, step: f32) -> usize {
+    (far(a, b) / step).ceil().clamp(1.0, 24.0) as usize
+}
+
 /// A curve through the points (Catmull-Rom), in short steps.
 fn smooth(points: &[Vec2], step: f32) -> Line {
     let n = points.len();
@@ -82,7 +86,7 @@ fn smooth(points: &[Vec2], step: f32) -> Line {
         let (b, c) = (points[i], points[i + 1]);
         let a = points[i.saturating_sub(1)];
         let d = points[(i + 2).min(n - 1)];
-        let steps = (far(b, c) / step).ceil().clamp(1.0, 24.0) as usize;
+        let steps = steps(b, c, step);
         for s in 1..=steps {
             let t = s as f32 / steps as f32;
             let on = |a: f32, b: f32, c: f32, d: f32| {
@@ -265,31 +269,31 @@ impl<'a> Map<'a> {
         line[line.len() / 2]
     }
 
+    /// The middle lines of the rivers, or of the roads.
     fn ways(&self, river: bool) -> Vec<Line> {
+        if river {
+            return self.rivers().into_iter().map(|r| r.line).collect();
+        }
         let size = self.sheet.size;
         let flower = self.sheet.kind == Kind::Flower;
+        let banks = self.banks();
         let mut lines = Vec::new();
-        for way in self.sheet.ways.iter().filter(|w| w.river == river) {
-            // A river ends at the sea.
-            if river && !flower && self.water(way.at) == Some(true) {
-                continue;
-            }
+        for way in self.sheet.ways.iter().filter(|w| !w.river) {
             let (middle, step) = if flower {
                 (self.centre((0, 0)), size)
             } else {
                 (self.centre(way.at), size / 5.0)
             };
-            let edge = |side: usize| {
-                if flower {
-                    let (q, r) = SIDES[side];
-                    self.crossing((2 * q, 2 * r), side)
-                } else {
-                    self.crossing(way.at, side)
-                }
+            let edge = |side: usize| self.road_crossing(way.at, side);
+            // Beside the river, on its left bank.
+            let beside = |at: At, off: f32| {
+                banks.get(&at).map(|(p, left)| {
+                    Vec2::new(p.x + left.x * off * size, p.y + left.y * off * size)
+                })
             };
             let mut dice = Dice::new(
                 self.sheet.seed,
-                &[3, way.at.0, way.at.1, river as i32, way.through.len() as i32],
+                &[3, way.at.0, way.at.1, 0, way.through.len() as i32],
             );
             let settled = self
                 .sheet
@@ -303,8 +307,12 @@ impl<'a> Map<'a> {
                     || (i == last && way.exit.is_none());
                 // On the overland map a place stands in the middle of
                 // its hex, and a road that ends there goes to it.
-                if ends && !river && !flower && settled {
+                if ends && !flower && settled {
                     inner.push(middle);
+                    continue;
+                }
+                if let (true, Some(p)) = (flower && !ends, beside((q, r), 0.36)) {
+                    inner.push(p);
                     continue;
                 }
                 let by = if ends { 0.0 } else { 0.3 * step };
@@ -328,7 +336,7 @@ impl<'a> Map<'a> {
                 let (x, y) = inner
                     .iter()
                     .fold((0.0, 0.0), |(x, y), p| (x + p.x / n, y + p.y / n));
-                inner = vec![Vec2::new(x, y)];
+                inner = vec![beside(way.at, 0.36).unwrap_or(Vec2::new(x, y))];
             } else if !flower {
                 let end = if way.entry.is_none() { 0 } else { inner.len() - 1 };
                 inner = vec![inner[end]];
@@ -370,17 +378,10 @@ impl<'a> Map<'a> {
         for shore in &coasts {
             p.stroke_path(&traced(shore), &Paint::solid(INK), &stroke(1.7 * k));
         }
-        let (rivers, roads) = (self.ways(true), self.ways(false));
-        for (color, width) in [(RIVER_BANK, 4.6), (RIVER, 2.9)] {
-            for river in &rivers {
-                p.stroke_path(
-                    &traced(river),
-                    &Paint::solid(color),
-                    &stroke(width * k * if k < 1.0 { 1.0 } else { 1.7 }),
-                );
-            }
-        }
-        let wide = k * if k < 1.0 { 1.0 } else { 1.7 };
+        let (rivers, roads) = (self.rivers(), self.ways(false));
+        self.draw_rivers(p, &rivers);
+        let rivers: Vec<Line> = rivers.into_iter().map(|r| r.line).collect();
+        let wide = self.ways_scale();
         for road in &roads {
             p.stroke_path(
                 &traced(road),
@@ -628,7 +629,7 @@ impl<'a> Map<'a> {
             let near: Vec<(Vec2, f32)> = ways
                 .iter()
                 .filter(|w| far(**w, c) < size * 1.2)
-                .map(|w| (*w, 8.0 * k))
+                .map(|w| (*w, 9.0 * k))
                 .chain(clear.get(&at).into_iter().flatten().copied())
                 .collect();
             let mut dice = Dice::new(self.sheet.seed, &[5, at.0, at.1]);
