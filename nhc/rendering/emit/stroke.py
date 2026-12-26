@@ -335,6 +335,11 @@ def _emit_wall_strokes(
         [(edge, at, half * CELL)
          for edge, at, half in getattr(enclosure, "gaps", None) or []],
         0,      # CutStyle.None: an opening and nothing in it
+    ) + cuts_for_enclosure_gates(
+        coords_px,
+        [(edge, at, half * CELL) for edge, at, half in getattr(
+            enclosure, "water_gates", None) or []],
+        CutStyle.PortcullisGate,
     )
     base_seed = builder.ctx.seed
     rng_seed = (base_seed + 0xE101 + n) & 0xFFFFFFFFFFFFFFFF

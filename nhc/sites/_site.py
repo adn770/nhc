@@ -62,6 +62,10 @@ class Enclosure(FillsDefaults):
     # Breaches of a ruined wall: ``(edge, where along it from 0 to 1,
     # half its width in squares)``.
     gaps: list[tuple[int, float, float]] = field(default_factory=list)
+    # Where a canal goes under it, behind a grille: told as the breaches
+    # are. Nobody walks through one.
+    water_gates: list[tuple[int, float, float]] = field(
+        default_factory=list)
 
 
 @dataclass

@@ -3843,6 +3843,10 @@ device:
   table_sews: "Els braços es desperten i et cusen, sense cap mirament i amb punts menuts. (+{hp} PV)"
 
 wall:
+  grille: "El canal passa per sota el mur, darrere una reixa. Els barrots no arriben al fons."
+  dive: "Agafar aire i passar-hi per sota"
+  dived: "Passes per sota els barrots i treus el cap a l'altra banda."
+  choked: "L'aire se t'acaba a mig camí i recules, ennuegant-te. (-{damage} PV)"
   in_the_way: "El mur et barra el pas."
   hedge: "La bardissa és massa espessa per travessar-la."
   no_landing: "A l'altra banda no hi ha lloc per baixar."

@@ -3474,6 +3474,10 @@ device:
   table_sews: "The arms wake and sew you up, with no feeling and small stitches. (+{hp} HP)"
 
 wall:
+  grille: "The canal goes under the wall, behind a grille. The bars do not reach the bottom."
+  dive: "Take a breath and go under"
+  dived: "You go under the bars, and come up on the other side."
+  choked: "Your breath gives out half way, and you turn back choking. (-{damage} HP)"
   in_the_way: "There is a wall in the way."
   hedge: "The hedge is too thick to get through."
   no_landing: "There is no room to come down on the other side."

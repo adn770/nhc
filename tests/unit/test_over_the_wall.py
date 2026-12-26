@@ -97,3 +97,17 @@ def test_a_ladder_needs_no_luck_and_minds_no_hedge(monkeypatch, theme):
     asyncio.run(_bump(scene).execute(world, level))
     assert world.get_component(hero, "Position").x == 3
     assert world.get_component(hero, "Health").current == 20
+
+
+@pytest.mark.parametrize("die, x, hurt", [(20, 3, False), (1, 2, True)])
+def test_one_may_dive_under_a_grille(monkeypatch, die, x, hurt):
+    monkeypatch.setattr(wall, "d20", lambda: die)
+    scene = world, level, hero = _scene()
+    for at in (2, 3):
+        level.tile_at(at, 1).terrain = Terrain.WATER
+    asyncio.run(_bump(scene, answer="dive").execute(world, level))
+    assert world.get_component(hero, "Position").x == x
+    assert (world.get_component(hero, "Health").current < 20) is hurt
+    # Without a hook there is nothing to climb with.
+    if x == 2:
+        assert isinstance(_bump(scene, answer="climb"), HoldAction)

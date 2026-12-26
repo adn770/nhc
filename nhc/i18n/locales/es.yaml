@@ -3560,6 +3560,10 @@ device:
   table_sews: "Los brazos se despiertan y te cosen, sin miramientos y con puntos menudos. (+{hp} PV)"
 
 wall:
+  grille: "El canal pasa por debajo del muro, tras una reja. Los barrotes no llegan al fondo."
+  dive: "Tomar aire y pasar por debajo"
+  dived: "Pasas por debajo de los barrotes y sacas la cabeza al otro lado."
+  choked: "El aire se te acaba a medio camino y retrocedes, atragantándote. (-{damage} PV)"
   in_the_way: "El muro te cierra el paso."
   hedge: "El seto es demasiado espeso para atravesarlo."
   no_landing: "Al otro lado no hay sitio para bajar."

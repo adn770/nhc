@@ -27,8 +27,8 @@ use flatbuffers::{ForwardsUOffset, Vector};
 use crate::ir::{Cut, CutStyle, CornerStyle};
 use crate::painter::material::{substance_color, Family, PaletteRole};
 use crate::painter::{
-    Color, LineCap, LineJoin, Paint, Painter, PathOps, Rect, Stroke,
-    Transform, Vec2,
+    Color, FillRule, LineCap, LineJoin, Paint, Painter, PathOps, Rect,
+    Stroke, Transform, Vec2,
 };
 use crate::rng::SplitMix64;
 
@@ -123,7 +123,9 @@ fn project_cuts_onto_polygon(
                 (Some(s), Some(e)) => ((s.x(), s.y()), (e.x(), e.y())),
                 _ => return None,
             };
-            let bears_gate = cut.style() != CutStyle::None;
+            // (a grille is drawn by itself: see ``water_gates``)
+            let bears_gate = !matches!(
+                cut.style(), CutStyle::None | CutStyle::PortcullisGate);
             Some((cs, ce, bears_gate))
         })
         .collect();
@@ -622,6 +624,66 @@ fn circle_path_ops(cx: f32, cy: f32, r: f32) -> PathOps {
 }
 
 
+// ── Grilles over the water ────────────────────────────────────
+
+/// Pixels between the bars of a grille, and how thick each is.
+const BAR_STEP: f32 = 7.0;
+const BAR_RADIUS: f32 = 1.9;
+/// Half the side of the posts it hangs between.
+const POST: f32 = 6.5;
+const POST_RGB: (u8, u8, u8) = (0xD8, 0xD2, 0xC4);
+const BAR_RGB: (u8, u8, u8) = (0x3A, 0x3C, 0x42);
+
+/// A row of bars between two posts of stone, wherever a wall has one:
+/// what is under it, water most times, shows between them.
+fn water_gates(
+    cuts: Option<Vector<'_, ForwardsUOffset<Cut<'_>>>>,
+    painter: &mut dyn Painter,
+) {
+    let Some(cuts) = cuts else { return };
+    for cut in cuts.iter().filter(|c| c.style() == CutStyle::PortcullisGate) {
+        if let (Some(s), Some(e)) = (cut.start(), cut.end()) {
+            water_gate((s.x(), s.y()), (e.x(), e.y()), painter);
+        }
+    }
+}
+
+fn water_gate(a: (f32, f32), b: (f32, f32), painter: &mut dyn Painter) {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let long = (dx * dx + dy * dy).sqrt();
+    if long < 2.0 * POST {
+        return;
+    }
+    let (ux, uy) = (dx / long, dy / long);
+    let bar = rgb_paint(BAR_RGB);
+    for across in [-1.6, 1.6] {
+        let mut path = PathOps::new();
+        path.move_to(Vec2::new(a.0 - uy * across, a.1 + ux * across));
+        path.line_to(Vec2::new(b.0 - uy * across, b.1 + ux * across));
+        painter.stroke_path(&path, &bar, &thin_stroke(0.9));
+    }
+    let n = ((long - 2.0 * POST) / BAR_STEP).round().max(1.0) as i32;
+    for i in 0..n {
+        let at = POST + (long - 2.0 * POST) * (i as f32 + 0.5) / n as f32;
+        painter.fill_circle(a.0 + ux * at, a.1 + uy * at, BAR_RADIUS, &bar);
+    }
+    let (stone, ink) = (rgb_paint(POST_RGB), rgb_paint(BAR_RGB));
+    for (x, y) in [a, b] {
+        let mut path = PathOps::new();
+        for (i, (s, t)) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+            .into_iter().enumerate()
+        {
+            let p = Vec2::new(
+                x + POST * (ux * s - uy * t), y + POST * (uy * s + ux * t));
+            if i == 0 { path.move_to(p) } else { path.line_to(p) };
+        }
+        path.close();
+        painter.fill_path(&path, &stone, FillRule::Winding);
+        painter.stroke_path(&path, &ink, &thin_stroke(1.6));
+    }
+}
+
+
 // ── Render entries ─────────────────────────────────────────────
 
 
@@ -659,6 +721,7 @@ pub fn render_palisade_polygon(
             );
         }
     }
+    water_gates(cuts, painter);
 }
 
 
@@ -722,6 +785,7 @@ pub fn render_fortification_polygon(
             );
         }
     }
+    water_gates(cuts, painter);
     for &(x, y) in polygon {
         corner_shape(x, y, corner_style, painter);
     }
@@ -731,6 +795,22 @@ pub fn render_fortification_polygon(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_grille_has_two_posts_and_bars_to_see_between() {
+        use crate::painter::test_util::{MockPainter, PainterCall};
+        let mut p = MockPainter::default();
+        water_gate((0.0, 0.0), (71.0, 0.0), &mut p);
+        let bars = p.calls.iter().filter(
+            |c| matches!(c, PainterCall::FillCircle(..))).count();
+        let posts = p.calls.iter().filter(
+            |c| matches!(c, PainterCall::FillPath(..))).count();
+        assert_eq!((bars, posts), (8, 2));
+        // One with no room for a bar is not drawn.
+        let mut p = MockPainter::default();
+        water_gate((0.0, 0.0), (9.0, 0.0), &mut p);
+        assert!(p.calls.is_empty());
+    }
 
     #[test]
     fn subsegments_with_no_cuts_returns_full_segment() {

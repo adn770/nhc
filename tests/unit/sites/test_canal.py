@@ -7,11 +7,13 @@ import random
 import pytest
 
 from nhc.dungeon.bridges import BRIDGES
+from nhc.dungeon.edges import edge_blocks_movement
 from nhc.dungeon.model import SurfaceType, Terrain
 from nhc.dungeon.placing import covered
 from nhc.hexcrawl.model import Biome
 from nhc.sites import _canal
 from nhc.sites._canal import WIDE, _course, _spans, dig_canal
+from nhc.sites._walls import close_walls
 from nhc.sites.town import assemble_town
 
 
@@ -119,3 +121,46 @@ def test_the_paving_ends_at_the_water(monkeypatch):
 def test_it_is_dug_only_once_in_a_while(monkeypatch):
     site = assemble_town("n", random.Random(3), size_class="village")
     assert not dig_canal(site, "village", None, set())
+
+
+def test_it_goes_under_the_wall_behind_a_grille(monkeypatch):
+    for site in _dug(monkeypatch, "city"):
+        wet, corners = _wet(site), site.enclosure.polygon
+        grilles = site.enclosure.water_gates
+        assert len(grilles) >= 2, "one where it comes in, one where it goes"
+        for edge, at, half in grilles:
+            a, b = corners[edge], corners[(edge + 1) % len(corners)]
+            x, y = (a[i] + (b[i] - a[i]) * at for i in (0, 1))
+            for side in (-0.5, 0.5):
+                on = (x, y + side) if a[1] == b[1] else (x + side, y)
+                assert (int(on[0]), int(on[1])) in wet
+            assert WIDE / 2 <= half < WIDE
+        # And nobody walks through.
+        close_walls(site)
+        surface = site.surface
+        for x, y in wet:
+            for near in ((x + 1, y), (x, y + 1)):
+                if near in wet and _is_wall_between(corners, (x, y), near):
+                    assert edge_blocks_movement(surface, (x, y), near)
+
+
+def _is_wall_between(corners, a, b) -> bool:
+    (x0, y0), (x1, y1) = corners[0], corners[2]
+
+    def inside(s):
+        return x0 <= s[0] < x1 and y0 <= s[1] < y1
+    return inside(a) != inside(b)
+
+
+def test_the_grille_is_drawn(monkeypatch):
+    from nhc.rendering.ir._fb.CutStyle import CutStyle
+    from nhc.rendering.ir._fb.FloorIR import FloorIR, FloorIRT
+    from nhc.rendering.ir_emitter import build_floor_ir
+
+    site = next(_dug(monkeypatch, "town"))
+    ir = FloorIRT.InitFromObj(FloorIR.GetRootAs(bytes(
+        build_floor_ir(site.surface, seed=1, site=site)), 0))
+    styles = [cut.style for entry in ir.ops
+              for cut in getattr(entry.op, "cuts", None) or ()]
+    assert styles.count(CutStyle.PortcullisGate) == len(
+        site.enclosure.water_gates)

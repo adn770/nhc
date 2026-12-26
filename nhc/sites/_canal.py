@@ -139,6 +139,32 @@ def _bridges(site: Site, wet: set[Square], land: set[Square],
     return taken
 
 
+def _under_the_wall(corners: list[tuple[int, int]], wet: set[Square],
+                    ) -> list[tuple[int, float, float]]:
+    """Where the water goes from one side of a wall to the other: which
+    side of the wall, where along it, and half of how wide."""
+    out = []
+    for n, (ax, ay) in enumerate(corners):
+        bx, by = corners[(n + 1) % len(corners)]
+        long = abs(bx - ax) + abs(by - ay)
+        if not long or ax != bx and ay != by:
+            continue
+        flat = ay == by
+        start = min(ax, bx) if flat else min(ay, by)
+        through = [i for i in range(long) if all(
+            ((start + i, ay + side) if flat else (ax + side, start + i))
+            in wet for side in (-1, 0))]
+        while through:
+            first = last = through.pop(0)
+            while through and through[0] == last + 1:
+                last = through.pop(0)
+            middle = (first + last + 1) / 2 / long
+            if (bx, by) < (ax, ay):
+                middle = 1 - middle
+            out.append((n, middle, (last - first + 1) / 2 + QUAY))
+    return out
+
+
 def _wall_in(surface: Level, wet: set[Square]) -> None:
     """Give the water straight banks, with a quay of stone on each."""
     paper = box(0, 0, surface.width, surface.height)
@@ -193,6 +219,9 @@ def dig_canal(site: Site, size_class: str, biome: Biome | None,
     for at in wet:
         surface.set_tile(*at, Tile(terrain=Terrain.WATER))
     _wall_in(surface, wet)
+    if site.enclosure is not None:
+        site.enclosure.water_gates = _under_the_wall(
+            site.enclosure.polygon, wet)
     for span in crossed:
         (x0, y0), (x1, y1) = span[0], span[-1]
         for end in (span[0], span[-1]):
