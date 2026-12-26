@@ -3405,6 +3405,16 @@ device:
   table_cuts: "The arms wake, and cut where there was nothing to cut. (-{damage} HP)"
   table_sews: "The arms wake and sew you up, with no feeling and small stitches. (+{hp} HP)"
 
+wall:
+  in_the_way: "There is a wall in the way."
+  hedge: "The hedge is too thick to get through."
+  no_landing: "There is no room to come down on the other side."
+  title: "The wall is twice your height."
+  leave_it: "Leave it"
+  climb: "Throw the hook and climb over"
+  over: "The hook holds. Up one side, and down the other."
+  fell: "The hook comes loose, and so do you. (-{damage} HP)"
+
 slopes:
   up: "You climb to the top of the crag."
   slip: "Your feet slip, and you are down again."

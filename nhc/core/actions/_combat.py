@@ -20,6 +20,7 @@ from nhc.core.events import (
     MessageEvent,
 )
 from nhc.utils.spatial import chebyshev
+from nhc.dungeon.edges import edge_blocks_movement
 from nhc.entities.components import (
     CombatEngaged,
     Cursed,
@@ -118,7 +119,9 @@ class MeleeAttackAction(Action):
             return False
         if _closed_door_blocks(level, apos.x, apos.y, tpos.x, tpos.y):
             return False
-        return True
+        # Nobody strikes through the wall of a town.
+        return not (level.walls and edge_blocks_movement(
+            level, (apos.x, apos.y), (tpos.x, tpos.y)))
 
     async def execute(self, world: "World", level: "Level") -> list[Event]:
         events: list[Event] = []

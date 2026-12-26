@@ -4339,10 +4339,12 @@ class Game:
         """Validate and execute an action, emitting events."""
         from nhc.core.actions._brink import at_the_brink
         from nhc.core.actions._confirm import confirm_peaceful_attack
+        from nhc.core.actions._over_the_wall import at_the_wall
 
         prompt = getattr(
             self.renderer, "show_selection_menu", None,
         )
+        action = at_the_wall(self.world, self.level, action, prompt)
         action = confirm_peaceful_attack(
             self.world, self.level, action, prompt,
         )

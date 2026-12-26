@@ -3491,6 +3491,16 @@ device:
   table_cuts: "Los brazos se despiertan, y cortan donde no había nada que cortar. (-{damage} PV)"
   table_sews: "Los brazos se despiertan y te cosen, sin miramientos y con puntos menudos. (+{hp} PV)"
 
+wall:
+  in_the_way: "El muro te cierra el paso."
+  hedge: "El seto es demasiado espeso para atravesarlo."
+  no_landing: "Al otro lado no hay sitio para bajar."
+  title: "El muro te dobla en altura."
+  leave_it: "Dejarlo estar"
+  climb: "Lanzar el gancho y saltarlo"
+  over: "El gancho aguanta. Arriba por un lado y abajo por el otro."
+  fell: "El gancho se suelta, y tú con él. (-{damage} PV)"
+
 slopes:
   up: "Trepas a lo alto del peñasco."
   slip: "Te resbalan los pies y vuelves a estar abajo."

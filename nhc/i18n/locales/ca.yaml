@@ -3772,6 +3772,16 @@ device:
   table_cuts: "Els braços es desperten, i tallen on no hi havia res per tallar. (-{damage} PV)"
   table_sews: "Els braços es desperten i et cusen, sense cap mirament i amb punts menuts. (+{hp} PV)"
 
+wall:
+  in_the_way: "El mur et barra el pas."
+  hedge: "La bardissa és massa espessa per travessar-la."
+  no_landing: "A l'altra banda no hi ha lloc per baixar."
+  title: "El mur fa el doble que tu."
+  leave_it: "Deixar-ho córrer"
+  climb: "Llançar-hi el ganxo i saltar-lo"
+  over: "El ganxo aguanta. Amunt per una banda i avall per l'altra."
+  fell: "El ganxo es deixa anar, i tu amb ell. (-{damage} PV)"
+
 slopes:
   up: "T'enfiles a dalt del cingle."
   slip: "Et rellisquen els peus i tornes a ser a baix."
