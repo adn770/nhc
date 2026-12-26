@@ -878,6 +878,7 @@ class Decor:
     # What an author put in it: item id, and dice for how much gold.
     holds: tuple[tuple[str, str], ...] = ()
     used: bool = False      # searched, or drunk from
+    shoved: int = 0         # how many times it was pushed (``_heavy.py``)
     secret: bool = False    # the author hides it from the players
 
 

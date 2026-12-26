@@ -38,6 +38,7 @@ from nhc.core.autosave import (
 )
 from nhc.core.ecs import World
 from nhc.core.events import (
+    FurnitureMoved,
     FurnitureUsed,
     CreatureAttacked,
     CreatureDied,
@@ -5049,6 +5050,8 @@ class Game:
         """
         self.event_bus.subscribe(MessageEvent, self._on_message)
         self.event_bus.subscribe(FurnitureUsed, self._on_furniture_used)
+        self.event_bus.subscribe(
+            FurnitureMoved, lambda event: self._redraw_if_worn())
         self.event_bus.subscribe(PortalStepped, self._on_portal_stepped)
         self.event_bus.subscribe(GameWon, self._on_game_won)
         self.event_bus.subscribe(CreatureDied, self._on_creature_died)

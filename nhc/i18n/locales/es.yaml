@@ -3559,6 +3559,12 @@ device:
   table_cuts: "Los brazos se despiertan, y cortan donde no había nada que cortar. (-{damage} PV)"
   table_sews: "Los brazos se despiertan y te cosen, sin miramientos y con puntos menudos. (+{hp} PV)"
 
+heavy:
+  pushed: "Empujas, y se desliza un paso más allá: {thing}."
+  dragged: "Más allá no cabe. Te escurres al otro lado y lo arrastras detrás de ti: {thing}."
+  stuck: "Empujas con todas tus fuerzas y no se mueve: {thing}."
+  no_room: "Aquí no hay sitio para moverlo: {thing}."
+
 wall:
   grille: "El canal pasa por debajo del muro, tras una reja. Los barrotes no llegan al fondo."
   dive: "Tomar aire y pasar por debajo"

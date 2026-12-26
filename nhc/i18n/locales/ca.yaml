@@ -3842,6 +3842,12 @@ device:
   table_cuts: "Els braços es desperten, i tallen on no hi havia res per tallar. (-{damage} PV)"
   table_sews: "Els braços es desperten i et cusen, sense cap mirament i amb punts menuts. (+{hp} PV)"
 
+heavy:
+  pushed: "Empenys, i això rellisca un pas més enllà: {thing}."
+  dragged: "No hi cap més enllà. T'hi esmunyes i ho arrossegues darrere teu: {thing}."
+  stuck: "Empenys amb totes les forces i no es mou gens: {thing}."
+  no_room: "Aquí no hi ha lloc per moure-ho: {thing}."
+
 wall:
   grille: "El canal passa per sota el mur, darrere una reixa. Els barrots no arriben al fons."
   dive: "Agafar aire i passar-hi per sota"

@@ -3473,6 +3473,12 @@ device:
   table_cuts: "The arms wake, and cut where there was nothing to cut. (-{damage} HP)"
   table_sews: "The arms wake and sew you up, with no feeling and small stitches. (+{hp} HP)"
 
+heavy:
+  pushed: "You push, and it slides a step further: {thing}."
+  dragged: "It will go no further. You squeeze past and drag it after you: {thing}."
+  stuck: "You push with all your strength, and it does not move: {thing}."
+  no_room: "There is no room to move it here: {thing}."
+
 wall:
   grille: "The canal goes under the wall, behind a grille. The bars do not reach the bottom."
   dive: "Take a breath and go under"

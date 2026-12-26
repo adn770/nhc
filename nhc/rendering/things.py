@@ -893,11 +893,14 @@ def seen_as(thing: str, used: bool) -> str:
 
 
 def worn(level: "Level") -> int:
-    """How many things of a level no longer look as they did."""
+    """How many things of a level no longer look as they did. What was
+    pushed counts by where it is, so that no two places are the same."""
     decor, spent = getattr(level, "decor", ()), getattr(level, "spent", ())
     # Nothing is blasted till a storm does it, and a duckboard is only
     # ``used`` if the hero has laid it (``_brink.py``).
-    return sum((d.used and d.thing in AFTER_USE)
+    moved = sum((n + 1) * (1000 * d.x + d.y + 1) * 100
+                for n, d in enumerate(decor) if d.shoved)
+    return moved + sum((d.used and d.thing in AFTER_USE)
                + (d.thing == "blasted-tree")
                + (d.used and d.thing == "duckboard") for d in decor) + sum(
         FEATURE_THINGS.get(tile.feature or "", ("",))[0] in AFTER_USE
