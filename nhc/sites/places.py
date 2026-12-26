@@ -253,36 +253,6 @@ def landmark(c: Country, at: Square, tag: str) -> None:
             c.put("small-boulder", x, y, jitter=0.2)
 
 
-# ── lairs and camps ──────────────────────────────────────────
-
-
-def camp(c: Country, at: Square, tag: str) -> None:
-    """Tents about a fire: a lone traveller's, or a whole company's."""
-    x, y = at
-    tents = c.rng.choice((1, 2, 2, 3, 4))
-    bare_earth(c, at, 2.5 + 0.7 * tents)
-    spots = [(-4, 0, "east"), (0, -4, "south"), (4, 0, "west"),
-             (-3, -3, "south"), (3, -3, "south")]
-    pitched: list[Square] = []
-    for i, j, facing in c.rng.sample(spots, len(spots)):
-        clear = all(max(abs(i - a), abs(j - b)) > 2 for a, b in pitched)
-        if len(pitched) < tents and clear and c.is_free(x + i, y + j, 1):
-            c.put("tent", x + i, y + j, facing=facing, size=2.6)
-            pitched.append((i, j))
-    for thing, i, j, how in (
-            ("logs", -2, 1, {"size": 1.4}), ("stump", 2, -1, {}),
-            ("stump", 1, 2, {})):
-        if c.rng.random() < 0.65:
-            c.put(thing, x + i, y + j, **how)
-    stores = [("crate", {}), ("barrel", {}), ("sack-pile", {}),
-              ("woodpile", {"long": 2}), ("cart", {"facing": "east"}),
-              ("horse", {"facing": "west"})]
-    for thing, how in c.rng.sample(stores, min(tents, 3)):
-        near = c.rng.choice(ring(c, at, 4, 9))
-        if c.is_free(*near, 1):
-            c.put(thing, *near, **how)
-
-
 # ── plots: a wall or a fence, and rows inside ────────────────
 
 

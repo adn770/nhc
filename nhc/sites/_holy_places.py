@@ -10,7 +10,7 @@ import math
 from collections.abc import Callable
 
 from nhc.dungeon.model import Decor
-from nhc.sites._scene_help import raise_shape
+from nhc.sites._scene_help import fell, open_land, raise_shape
 from nhc.sites.places import bare_earth, pave, ring, strewn, track
 from nhc.sites.wild import Country, Square
 
@@ -21,31 +21,11 @@ def holy_ground(c: Country, at: Square, tag: str) -> None:
     settings = [s for s in _SETTINGS[tag] if s not in _BROAD]
     # Few places are open enough for these; most of those have one.
     settings += [s for s in _SETTINGS[tag] if s in _BROAD
-                 and _open_land(c, at, _BROAD[s])] * 4
+                 and open_land(c, at, _BROAD[s])] * 4
     c.rng.choice(settings)(c, at)
     x, y = at
     if c.rng.random() < 0.55:
         track(c, (x, y + 3 if y + 3 < c.h else y))
-
-
-def _open_land(c: Country, at: Square, reach: int) -> bool:
-    """Whether so much about it is level and dry; if so, trees are cut."""
-    about = {(at[0] + i, at[1] + j) for i in range(-reach, reach + 1)
-             for j in range(-reach, reach + 1)
-             if math.hypot(i, j) <= reach}
-    if (not all(c.inside(s, 1) for s in about)
-            or about & (c.water | c.way | c.high | c.slopes)):
-        return False
-    _fell(c, about)
-    return True
-
-
-def _fell(c: Country, squares: set[Square]) -> None:
-    for square in squares:
-        tile = c.surface.tile_at(*square)
-        if tile and tile.feature in ("tree", "bush"):
-            tile.feature = None
-            c.taken.discard(square)
 
 
 def _paving(c: Country, at: Square) -> None:
@@ -64,7 +44,7 @@ def _paving(c: Country, at: Square) -> None:
 def _lay(c: Country, squares: set[Square]) -> None:
     """Paving, with no other ground over it."""
     squares = squares - c.way - c.water
-    _fell(c, {(x + i, y + j) for x, y in squares
+    fell(c, {(x + i, y + j) for x, y in squares
               for i in (-1, 0, 1) for j in (-1, 0, 1)})
     pave(c, squares)
     c.surface.patches = [

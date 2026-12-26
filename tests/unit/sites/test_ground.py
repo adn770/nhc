@@ -299,7 +299,8 @@ def test_camps_and_dens_have_trampled_earth():
         assemble_campsite("c", random.Random(2)),
         assemble_den("d", random.Random(2), biome=Biome.FOREST,
                      feature=MinorFeatureType.LAIR)):
-        assert any(p.kind == "mud" and site.heart in p.squares
+        assert any(p.kind in ("mud", "dirt", "sand")
+                   and site.heart in p.squares
                    for p in site.surface.patches)
 
 

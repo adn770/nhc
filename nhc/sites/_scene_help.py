@@ -85,3 +85,23 @@ def raise_shape(c: Country, relief: str, squares: set[Square],
     c.high |= squares
     c.taken |= edge
     return squares
+
+
+def open_land(c: Country, at: Square, reach: int) -> bool:
+    """Whether so much about it is level and dry; if so, trees are cut."""
+    about = {(at[0] + i, at[1] + j) for i in range(-reach, reach + 1)
+             for j in range(-reach, reach + 1)
+             if math.hypot(i, j) <= reach}
+    if (not all(c.inside(s, 1) for s in about)
+            or about & (c.water | c.way | c.high | c.slopes)):
+        return False
+    fell(c, about)
+    return True
+
+
+def fell(c: Country, squares: set[Square]) -> None:
+    for square in squares:
+        tile = c.surface.tile_at(*square)
+        if tile and tile.feature in ("tree", "bush"):
+            tile.feature = None
+            c.taken.discard(square)

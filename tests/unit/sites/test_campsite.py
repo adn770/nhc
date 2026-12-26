@@ -12,7 +12,7 @@ from __future__ import annotations
 import random
 
 from nhc.dungeon.model import SurfaceType, Terrain
-from nhc.hexcrawl.model import MinorFeatureType
+from nhc.hexcrawl.model import Biome, MinorFeatureType
 from nhc.sites._types import SiteTier
 from nhc.sites._site import Site
 from nhc.sites.campsite import assemble_campsite
@@ -119,3 +119,26 @@ class TestCampsiteDeterminism:
             _feature_tiles(a.surface, "campfire")
             == _feature_tiles(b.surface, "campfire")
         )
+
+
+def _things(biome: Biome, water: str = "") -> set[str]:
+    out: set[str] = set()
+    for seed in range(30):
+        site = assemble_campsite(f"c{seed}", random.Random(seed),
+                                 biome=biome, water=water)
+        x, y = site.heart
+        out |= {d.thing for d in site.surface.decor
+                if max(abs(d.x - x), abs(d.y - y)) <= 11}
+    return out
+
+
+def test_all_sorts_of_people_camp():
+    assert {"tent", "covered-wagon", "stakes", "fence", "sheep",
+            "tanning-frame"} <= _things(Biome.GREENLANDS)
+
+
+def test_a_camp_goes_with_its_land():
+    assert "igloo" in _things(Biome.ICELANDS)
+    dry = _things(Biome.SANDLANDS)
+    assert "camel" in dry and "igloo" not in dry
+    assert "fish-rack" in _things(Biome.GREENLANDS, "lake")
