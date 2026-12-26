@@ -422,6 +422,13 @@ const HexMap = {
     }
     fogCtx.restore();
 
+    if (state.player) {
+      const {lx, ly} = this._sizedTo;
+      Sky.overHexes(document.getElementById("hex-sky-layer"), state.sky,
+                    axialToPixel, HEX_SIZE, lx, ly,
+                    axialToPixel(state.player.q, state.player.r));
+    }
+
     // ── Entity layer: player glyph (redrawn each turn) ──
     entCtx.save();
     // clearRect needs real canvas pixels (no transform).

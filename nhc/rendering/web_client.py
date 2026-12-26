@@ -42,6 +42,7 @@ from nhc.hexcrawl.weather import Sky, sky_over
 from nhc.sites._lights import lamps_msg, sky_msg
 from nhc.i18n import t as tr
 from nhc.rendering.client import GameClient
+from nhc.rendering.hex_sky import flower_sky, world_sky
 from nhc.rendering.hex_sheet import (
     FLOWER_SIZE,
     WORLD_SIZE,
@@ -113,6 +114,7 @@ def build_hex_state_msg(
         "player": {"q": player_coord.q, "r": player_coord.r},
         "cells": cells_payload,
         "sheet": world_sheet(hex_world),
+        "sky": world_sky(hex_world),
     }
 
 
@@ -179,6 +181,7 @@ def build_flower_state_msg(
         "player": {"q": player_sub.q, "r": player_sub.r},
         "cells": cells_payload,
         "sheet": flower_sheet(hex_world, macro),
+        "sky": flower_sky(hex_world, macro, cell),
     }
 
 

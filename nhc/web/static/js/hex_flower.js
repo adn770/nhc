@@ -365,6 +365,13 @@ const HexFlower = {
     }
     fogCtx.restore();
 
+    if (state.player) {
+      Sky.overHexes(document.getElementById("flower-sky-layer"), state.sky,
+                    _flowerAxialToPixel, HEX_FLOWER_SIZE,
+                    base.offsetWidth, base.offsetHeight,
+                    _flowerAxialToPixel(state.player.q, state.player.r));
+    }
+
     /* -- entity layer -- */
     entCtx.save();
     entCtx.clearRect(0, 0, ent.width, ent.height);

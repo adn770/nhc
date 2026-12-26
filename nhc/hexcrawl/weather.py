@@ -11,6 +11,7 @@ import random
 from dataclasses import dataclass
 from enum import Enum
 
+from nhc.hexcrawl.coords import HexCoord
 from nhc.hexcrawl.model import Biome, HexWorld, TimeOfDay
 
 
@@ -56,6 +57,9 @@ _DARK = 4
 _FIREFLIES = frozenset({Biome.GREENLANDS, Biome.FOREST, Biome.HILLS,
                         Biome.MARSH, Biome.SWAMP})
 
+#: Hexes across that have the same weather, if they are of one country.
+REGION = 6
+
 #: However thick it gets, this much can always be seen.
 NEAREST = 4
 
@@ -85,15 +89,17 @@ class Sky:
         return max(min(radius, NEAREST), radius - less)
 
 
-def weather_at(seed: int, day: int, hour: TimeOfDay,
-               biome: Biome) -> Weather:
-    """What the sky does over a country at a part of a day."""
+def weather_at(seed: int, day: int, hour: TimeOfDay, biome: Biome,
+               region: tuple[int, int] = (0, 0)) -> Weather:
+    """What the sky does over a country at a part of a day. It can rain
+    in one region and not in the next."""
     odds = dict(_ODDS[biome])
     if Weather.FOG in odds:
         odds[Weather.FOG] = round(odds[Weather.FOG] * _FOG_BY_HOUR[hour])
     # A string, since the hash of one is not the same in every process.
     roll = random.Random(
-        f"sky:{seed}:{day}:{hour.name}:{biome.value}").randrange(100)
+        f"sky:{seed}:{day}:{hour.name}:{biome.value}:{region}"
+    ).randrange(100)
     for weather, odd in odds.items():
         if roll < odd:
             return weather
@@ -101,10 +107,12 @@ def weather_at(seed: int, day: int, hour: TimeOfDay,
     return Weather.CLEAR
 
 
-def sky_over(world: HexWorld, coord: object) -> Sky | None:
+def sky_over(world: HexWorld, coord: HexCoord | None) -> Sky | None:
     """The sky over a hex just now; None off the map."""
     cell = world.cells.get(coord)
     if cell is None:
         return None
-    return Sky(weather_at(world.seed, world.day, world.time, cell.biome),
-               world.time, cell.biome)
+    # Rows of hexes slant in these coordinates; a region must not.
+    region = (coord.q // REGION, (coord.r + coord.q // 2) // REGION)
+    return Sky(weather_at(world.seed, world.day, world.time, cell.biome,
+                          region), world.time, cell.biome)

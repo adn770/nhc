@@ -67,6 +67,10 @@ shortens the sight (`sight_radius`), is told when it changes, and goes to
 the browser in the state message, where `sky.js` draws it between the map
 and whoever walks on it.
 
+Hexes of one biome in the same region (`REGION` across) share it, and
+the hex maps show it over the hexes that have been revealed, with the
+towns alight at night (`nhc/rendering/hex_sky.py`).
+
 ## Schedules: the DailyRoutine model
 
 Citizens know where to be via a new `DailyRoutine` component. It generalizes today's single-anchor

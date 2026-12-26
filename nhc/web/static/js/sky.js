@@ -144,14 +144,18 @@ const Sky = {
   },
 
   /** The picture of a weather, drawn the first time it is wanted. */
-  _tile(weather) {
+  _picture(weather) {
     if (!this._tiles[weather]) {
       const tile = document.createElement("canvas");
       tile.width = tile.height = this.SIZE;
       this._DRAW[weather](this, tile.getContext("2d"), FogTexture._dice(11));
-      this._tiles[weather] = `url(${tile.toDataURL()})`;
+      this._tiles[weather] = tile;
     }
     return this._tiles[weather];
+  },
+
+  _tile(weather) {
+    return `url(${this._picture(weather).toDataURL()})`;
   },
 
   /** The dark of the night, open round the hero and round each lamp.
@@ -230,6 +234,63 @@ const Sky = {
     const drawn = weather in this._DRAW;
     sheet.className = drawn ? `sky-sheet sky-${weather}` : "sky-sheet";
     sheet.style.backgroundImage = drawn ? this._tile(weather) : "none";
+  },
+
+  /** The sky of a map of hexes. ``at`` tells where one is, ``size`` is
+   * from its middle to a corner, and w and h are the whole map's. */
+  overHexes(layer, sky, at, size, w, h, hero) {
+    if (!layer || !sky) return;
+    // The night is drawn by squares: let some of them make up a hex.
+    const cs = size * 0.4;
+    const told = {...sky};
+    if (sky.lights) {
+      told.lights = sky.lights.map(([q, r, far]) => {
+        const {x, y} = at(q, r);
+        return [x / cs - 0.5, y / cs - 0.5, far * size / cs];
+      });
+    }
+    const map = {mapW: w, mapH: h, cellSize: cs, padding: 0};
+    this.lay(layer, told, map, hero.x, hero.y);
+    this._clouds(layer, sky.clouds, at, size, w, h);
+  },
+
+  /** Each weather over the hexes that have it, with soft edges. */
+  _clouds(layer, clouds, at, size, w, h) {
+    let canvas = layer.querySelector(".sky-clouds");
+    if (!canvas) {
+      canvas = document.createElement("canvas");
+      canvas.className = "sky-clouds";
+      layer.append(canvas);
+    }
+    const now = JSON.stringify([clouds, w, h]);
+    if (now === canvas._now) return;
+    canvas._now = now;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    for (const [weather, hexes] of Object.entries(clouds)) {
+      if (!(weather in this._DRAW)) continue;
+      const patch = document.createElement("canvas");
+      patch.width = w;
+      patch.height = h;
+      const own = patch.getContext("2d");
+      for (const [q, r] of hexes) {
+        const {x, y} = at(q, r);
+        const far = size * 1.25;
+        const soft = own.createRadialGradient(x, y, size * 0.7, x, y, far);
+        soft.addColorStop(0, "rgba(0, 0, 0, 1)");
+        soft.addColorStop(1, "rgba(0, 0, 0, 0)");
+        own.fillStyle = soft;
+        own.fillRect(x - far, y - far, far * 2, far * 2);
+      }
+      own.globalCompositeOperation = "source-in";
+      // Smaller than over a place, since all is farther off.
+      const fill = own.createPattern(this._picture(weather), "repeat");
+      fill.setTransform(new DOMMatrix().scale(0.6));
+      own.fillStyle = fill;
+      own.fillRect(0, 0, w, h);
+      ctx.drawImage(patch, 0, 0);
+    }
   },
 
   /** Show what the server tells of the sky; nothing of it, indoors. */
