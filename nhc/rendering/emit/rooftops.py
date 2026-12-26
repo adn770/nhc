@@ -1,5 +1,6 @@
 """What stands on the roofs of a site: chimneys over the fires inside,
-windows to the light, weathervanes, nests, and now and then a cat."""
+windows to the light, dormers, weathervanes, nests, what the years
+have left, and now and then a cat."""
 
 from __future__ import annotations
 
@@ -21,6 +22,10 @@ _WINDOWS = 4            # of ten houses
 _VANES = 4              # of ten pointed roofs; and nests on
 _NESTS = 1
 _CATS = 1               # of ten houses
+_DORMERS = 6            # of ten houses with a slope for them
+_BETWEEN = 6            # squares from one to the next
+_DEEP = 3.5             # from the ridge to the eaves, at the least
+_MOSSY, _PATCHED, _ROOST = 4, 2, 2      # of ten houses
 _LEAST = 6              # squares, for a roof to have a slope with room
 
 Square = tuple[int, int]
@@ -94,16 +99,87 @@ def _finery(building: Any, flues: list[Any]) -> list[Any]:
         half = 0.0 if rect.width % 2 else -0.5
         if thing and _free(x, y, flues, 2):
             out.append(Decor(thing, x, y, size=1.5, dx=half, dy=half))
+    out += _dormers(building, flues + out)
     slopes = [s for s in _slopes(building) if _free(*s, flues + out, 3)]
     if (slopes and _luck(building, "window") < _WINDOWS
             and building.roof_material not in _DARK_ROOFS):
         x, y = _pick(building, "skylight", slopes)
         out.append(Decor("skylight", x, y, size=1.3))
         slopes = [s for s in slopes if _free(*s, out, 3)]
+    out += _pigeons(building, flues + out)
+    for thing, share in (
+            ("roof-moss", _MOSSY), ("roof-patch", _PATCHED)):
+        if slopes and _luck(building, thing) < share:
+            x, y = _pick(building, thing, slopes)
+            out.append(Decor(
+                thing, x, y, size=(2.0 if thing == "roof-moss" else 1.3)
+                + _number(building, thing) % 9 / 10))
+            slopes = [s for s in slopes if _free(*s, out, 3)]
     if slopes and _luck(building, "cat") < _CATS:
         x, y = _pick(building, "cat", slopes)
         out.append(Decor(
             "cat", x, y, size=1.5, turn=float(_number(building, "turn") % 360)))
+    return out
+
+
+def _ridged(building: Any) -> bool:
+    rect = building.base_rect
+    return (isinstance(building.base_shape, RectShape)
+            and rect.width != rect.height)
+
+
+def _dormers(building: Any, others: list[Any]) -> list[Any]:
+    """A row of them half way down a slope, or down both; on a pointed
+    roof, one to each side."""
+    if (not isinstance(building.base_shape, RectShape)
+            or _luck(building, "dormers") >= _DORMERS):
+        return []
+    rect = building.base_rect
+    long, short = max(rect.width, rect.height), min(rect.width, rect.height)
+    if short / 2 < _DEEP + (0 if _ridged(building) else 1):
+        return []
+    cx, cy = rect.x + (rect.width - 1) / 2, rect.y + (rect.height - 1) / 2
+    down = short / 4 + 0.3
+    if _ridged(building):
+        count = max(1, min(4, long // _BETWEEN))
+        step = long / count
+        along = [(n - (count - 1) / 2) * step for n in range(count)]
+        ways = (1, -1) if _luck(building, "both slopes") < 5 else (1,)
+        flat = rect.width > rect.height
+        at = [((a, way * down) if flat else (way * down, a),
+               ("south" if way > 0 else "north") if flat
+               else "east" if way > 0 else "west")
+              for way in ways for a in along]
+    else:
+        down += 0.8
+        at = [((0, down), "south"), ((0, -down), "north"),
+              ((down, 0), "east"), ((-down, 0), "west")]
+    out = []
+    for (i, j), facing in at:
+        x, y = round(cx + i), round(cy + j)
+        if _free(x, y, others, 2):
+            out.append(Decor("dormer", x, y, size=1.7, facing=facing,
+                             dx=cx + i - x, dy=cy + j - y))
+    return out
+
+
+def _pigeons(building: Any, others: list[Any]) -> list[Any]:
+    """In a row on the ridge."""
+    if not _ridged(building) or _luck(building, "pigeons") >= _ROOST:
+        return []
+    rect = building.base_rect
+    cx, cy = rect.x + (rect.width - 1) / 2, rect.y + (rect.height - 1) / 2
+    start = _number(building, "roost") % 5 / 2 - 2
+    out = []
+    for n in range(3 + _number(building, "flock") % 3):
+        far = start + n * 0.8
+        x, y = ((cx + far, cy) if rect.width > rect.height
+                else (cx, cy + far))
+        if _free(round(x), round(y), others, 2):
+            out.append(Decor(
+                "pigeon", round(x), round(y), size=0.7,
+                dx=x - round(x), dy=y - round(y),
+                turn=float(_number(building, f"pigeon {n}") % 360)))
     return out
 
 

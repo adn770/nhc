@@ -63,10 +63,10 @@ def test_everything_in_the_registry_is_drawn(thing):
 
 
 @pytest.mark.parametrize("thing", sorted(set(THINGS) - {
-    "daylight", "stained-light"}))
+    "daylight", "stained-light", "roof-moss"}))
 def test_everything_shows_in_black_and_white(thing):
-    """Pale paint without an outline is lost on paper, as light is
-    meant to be."""
+    """Pale paint without an outline is lost on paper, as light and
+    moss are meant to be."""
     def printed(decor):
         level = _room()
         level.rooms[0].wear = ()
