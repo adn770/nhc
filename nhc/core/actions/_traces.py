@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from nhc.core.actions._devices import _hurt
-from nhc.core.actions._spot import Outcome, Spot, found
+from nhc.core.actions._spot import Outcome, Spot, found, point_out
 from nhc.i18n import t
 from nhc.utils.rng import d20, roll_dice
 
@@ -28,6 +28,7 @@ IN_NET = [("fish", 0.6), ("twine", 0.3), ("gold", 0.05, "1d6")]
 IN_DUNG = [("mushroom", 0.3), ("gold", 0.12, "2d6"), ("egg", 0.05)]
 IN_VAT = [("face_paint", 0.4)]
 MOST_STAKES = [("wooden_stakes", 1.0)]
+SIGNED = 5      # hexes that a road sign tells of
 FAR = 40        # squares that a track is followed
 
 
@@ -108,6 +109,14 @@ def pull_stakes(spot: Spot) -> Outcome:
     return found(spot, spot.drop(MOST_STAKES)), True
 
 
+def read_sign(spot: Spot) -> Outcome:
+    """Where the road goes, for whoever does not know it."""
+    place = point_out(spot.hex_world, SIGNED)
+    if place is None:
+        return [t("traces.sign_worn")], True
+    return [t("traces.sign", **place)], True
+
+
 def _look_through(table: list[tuple], nothing: str) -> Callable[
         [Spot], Outcome]:
     def look(spot: Spot) -> Outcome:
@@ -120,6 +129,7 @@ WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "tracks": follow, "tent": look_in_tent, "mound": dig_up,
     "ants": disturb_ants, "great bones": search_bones, "reeds": cut_reeds,
     "willow": peel_willow, "stakes": pull_stakes,
+    "road sign": read_sign,
     "net": _look_through(IN_NET, "traces.net"),
     "muck": _look_through(IN_DUNG, "traces.muck"),
     "dye": _look_through(IN_VAT, "traces.dye"),

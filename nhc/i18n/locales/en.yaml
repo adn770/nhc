@@ -3441,6 +3441,8 @@ brink:
 
 # ── What others left behind them ──
 traces:
+  sign: "The sign points {direction}: {place}. You mark it on the map."
+  sign_worn: "Time has worn away the letters of the sign."
   track: "You follow the tracks with your eyes: {name}, {direction}."
   track_old: "The tracks are old. Whoever made them is far away."
   track_lost: "You follow the tracks for a while, until they mix with your own."

@@ -7,6 +7,8 @@ import random
 import pytest
 
 from nhc.dungeon.bridges import BRIDGES
+from nhc.dungeon.placing import covered
+from nhc.dungeon.settle import settle
 from nhc.dungeon.model import Terrain
 from nhc.dungeon.placing import covered
 from nhc.dungeon.settle import settle
@@ -134,10 +136,56 @@ def test_some_rivers_have_an_island():
     assert 6 < with_one < 34
 
 
-def test_a_lake_fills_a_good_part():
-    level = _wild(1, Biome.GREENLANDS, water="lake").surface
-    wet = sum(t.terrain is Terrain.WATER for t in level.iter_tiles())
-    assert 0.2 < wet / (level.width * level.height) < 0.6
+def test_lakes_are_large_and_unlike():
+    shares, many = [], set()
+    for seed in range(40):
+        level = _wild(seed, Biome.GREENLANDS, water="lake").surface
+        wet = _wet(level)
+        shares.append(len(wet) / (level.width * level.height))
+        many.add(len(_pieces(wet)))
+    assert all(0.04 < s < 0.6 for s in shares), shares
+    assert sum(shares) / len(shares) > 0.15
+    assert len(many) > 2
+
+
+def test_what_is_on_an_island_can_be_reached():
+    found = 0
+    for seed in range(60):
+        level = _wild(seed, Biome.GREENLANDS, water="lake").surface
+        boards = [d for d in level.decor if d.thing == "duckboard"]
+        if not boards:
+            continue
+        found += 1
+        settle(level)
+        deck = {s for d in boards for s in covered(d)}
+        walked, todo = set(), [min(deck, key=lambda s: s[1])]
+        while todo:
+            x, y = at = todo.pop()
+            tile = level.tile_at(*at)
+            if at in walked or tile is None or not (
+                    at in deck or tile.walkable
+                    and tile.terrain is not Terrain.WATER):
+                continue
+            walked.add(at)
+            todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+        assert any(y == level.height - 1 for _, y in walked), seed
+    assert found > 6
+
+
+def test_a_road_comes_from_below_and_goes_off_the_map():
+    ends = set()
+    for seed in range(40):
+        level = _wild(seed, Biome.HILLS, road=True).surface
+        road = max((p for p in level.patches if p.kind == "dirt"),
+                   key=lambda p: len(p.squares)).squares
+        assert (level.width // 2, level.height - 1) in road, seed
+        assert len(_pieces(road)) == 1, seed
+        ends |= {side for side, at in (
+            ("north", {y for _, y in road} & {0}),
+            ("west", {x for x, _ in road} & {0}),
+            ("east", {x for x, _ in road} & {level.width - 1})) if at}
+        assert ends
+    assert ends == {"north", "west", "east"}
 
 
 def test_a_road_over_a_river_has_a_crossing():

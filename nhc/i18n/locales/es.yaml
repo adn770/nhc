@@ -3527,6 +3527,8 @@ brink:
 
 # ── What others left behind them ──
 traces:
+  sign: "El letrero señala {direction}: {place}. Lo marcas en el mapa."
+  sign_worn: "El tiempo ha borrado las letras del letrero."
   track: "Sigues las huellas con la vista: {name}, {direction}."
   track_old: "Son huellas viejas. Quien las dejó ya está lejos."
   track_lost: "Sigues las huellas un trecho, hasta que se confunden con las tuyas."

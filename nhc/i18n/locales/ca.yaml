@@ -3808,6 +3808,8 @@ brink:
 
 # ── What others left behind them ──
 traces:
+  sign: "El rètol assenyala {direction}: {place}. El marques al mapa."
+  sign_worn: "El temps ha esborrat les lletres del rètol."
   track: "Segueixes les petjades amb la vista: {name}, {direction}."
   track_old: "Són petjades velles. Qui les va fer ja és lluny."
   track_lost: "Segueixes les petjades un tros, fins que se't confonen amb les teves."

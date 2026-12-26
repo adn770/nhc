@@ -24,9 +24,11 @@ from nhc.dungeon.placing import covered
 from nhc.hexcrawl.encounter import DEFAULT_BIOME_POOLS
 from nhc.hexcrawl.encounter_pipeline import rate_for_biome
 from nhc.hexcrawl.model import Biome
+from nhc.sites._lakes import wild_lake
 from nhc.sites._rivers import wild_river
 from nhc.sites._site import Site
 from nhc.sites._skeletons import lay_bones
+from nhc.sites._tracks import wild_road
 from nhc.sites._types import SiteTier
 from nhc.sites._webs import hang_webs, web_wood
 
@@ -53,9 +55,11 @@ def assemble_wild(
     if water == "river":
         wild_river(land, road)
     elif water == "lake":
-        land.lake()
-    if road:
+        wild_lake(land, road)
+    if road and water:
         land.road()
+    elif road:
+        wild_road(land)
     forms = LANDFORMS_OF.get(biome, LANDFORMS_OF[Biome.GREENLANDS])
     # A river or a lake is already most of what there is to see.
     for form in rng.sample(forms, 1 if water else 2):

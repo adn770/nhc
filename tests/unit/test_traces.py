@@ -8,11 +8,14 @@ from nhc.core.actions import _traces as traces
 from nhc.core.actions._spot import Spot
 from nhc.entities.components import AI, Description, Position
 from nhc.entities.registry import EntityRegistry
+from nhc.hexcrawl.coords import HexCoord
+from nhc.hexcrawl.model import HexFeatureType
 from nhc.i18n import init, t
 from nhc.rendering.things import THINGS
 from nhc.utils.rng import set_seed
 
 from tests.unit.test_household import Room
+from tests.unit.test_outdoors import _world
 
 
 @pytest.fixture(autouse=True)
@@ -92,6 +95,17 @@ def test_what_grows_is_cut_with_a_blade(monkeypatch, thing):
 def test_stakes_come_out_for_the_strong(monkeypatch, roll, spent):
     rolls(monkeypatch, roll)
     assert work(Room("stakes"), "stakes")[1] is spent
+
+
+def test_a_road_sign_tells_of_a_place():
+    hw = _world()
+    hw.cells[HexCoord(2, 0)].feature = HexFeatureType.CITY
+    room = Room("sign")
+    spot = Spot(room.world, room.level, room.hero, "sign", 4, 3, None, hw)
+    said, _ = traces.WORKS[THINGS["sign"].use](spot)
+    assert t("hex.feature.city").lower() in said[0]
+    assert HexCoord(2, 0) in hw.revealed
+    assert traces.read_sign(spot)[0] == [t("traces.sign_worn")]
 
 
 @pytest.mark.parametrize("lang", ["en", "ca", "es"])
