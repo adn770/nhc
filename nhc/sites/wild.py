@@ -24,6 +24,7 @@ from nhc.dungeon.placing import covered
 from nhc.hexcrawl.encounter import DEFAULT_BIOME_POOLS
 from nhc.hexcrawl.encounter_pipeline import rate_for_biome
 from nhc.hexcrawl.model import Biome
+from nhc.sites._rivers import wild_river
 from nhc.sites._site import Site
 from nhc.sites._skeletons import lay_bones
 from nhc.sites._types import SiteTier
@@ -50,7 +51,7 @@ def assemble_wild(
     """Lay out a piece of country. ``water`` is "river", "lake" or ""."""
     land = Country(site_id, rng, biome, tier)
     if water == "river":
-        land.river()
+        wild_river(land, road)
     elif water == "lake":
         land.lake()
     if road:
@@ -475,9 +476,9 @@ class Country:
         self.flood(bed)
         self.reeds(0.15)
         if self.rng.random() < 0.6:
-            self._cross(self.rng.randint(4, self.w - 5), "stepping-stones")
+            self.cross(self.rng.randint(4, self.w - 5), "stepping-stones")
 
-    def _cross(self, x: int, thing: str, wide: int = 1) -> None:
+    def cross(self, x: int, thing: str, wide: int = 1) -> None:
         """Something to walk on over the water of a column, or of the
         two columns of a road: a bridge if it is not said what."""
         column = sorted(y for i, y in self.water if x <= i < x + wide)
@@ -551,9 +552,9 @@ class Country:
         self.taken |= dry
         if self.water:
             if over := sorted(squares & self.water):
-                self._cross(over[0][0], "", wide=2)
+                self.cross(over[0][0], "", wide=2)
             else:
-                self._cross(self.w // 3, "stepping-stones")
+                self.cross(self.w // 3, "stepping-stones")
         for x, y in sorted(dry):
             tile = self.surface.tile_at(x, y)
             tile.feature = None

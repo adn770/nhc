@@ -85,12 +85,53 @@ def test_things_are_known_and_on_the_map(biome):
             assert level.in_bounds(d.x, d.y)
 
 
-def test_a_river_crosses_from_side_to_side():
-    for seed in range(6):
+def _wet(level):
+    return {(x, y) for x, y, t in level.iter_world()
+            if t.terrain is Terrain.WATER}
+
+
+def _pieces(squares):
+    left, out = set(squares), []
+    while left:
+        piece, todo = set(), [min(left)]
+        while todo:
+            x, y = at = todo.pop()
+            if at in left:
+                left.remove(at)
+                piece.add(at)
+                todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+        out.append(piece)
+    return sorted(out, key=len)
+
+
+def test_a_river_goes_all_the_way_across_or_down():
+    across = 0
+    for seed in range(40):
         level = _wild(seed, Biome.GREENLANDS, water="river").surface
-        wet = {(x, y) for x, y, t in level.iter_world()
-               if t.terrain is Terrain.WATER}
-        assert {x for x, _ in wet} == set(range(level.width))
+        river = _pieces(_wet(level))[-1]
+        flat = {x for x, _ in river} == set(range(level.width))
+        across += flat
+        assert flat or {y for _, y in river} == set(range(level.height)), seed
+    assert 10 < across < 38
+
+
+def test_under_a_road_there_is_always_a_river_to_cross():
+    for seed in range(20):
+        level = _wild(seed, Biome.HILLS, water="river", road=True).surface
+        assert {x for x, _ in _pieces(_wet(level))[-1]} == set(
+            range(level.width))
+
+
+def test_some_rivers_have_an_island():
+    with_one = 0
+    for seed in range(40):
+        level = _wild(seed, Biome.GREENLANDS, water="river").surface
+        dry = {(x, y) for x, y, _ in level.iter_world()} - _wet(level)
+        with_one += any(
+            4 <= len(piece) < 60 and not any(
+                x in (0, level.width - 1) or y in (0, level.height - 1)
+                for x, y in piece) for piece in _pieces(dry))
+    assert 6 < with_one < 34
 
 
 def test_a_lake_fills_a_good_part():

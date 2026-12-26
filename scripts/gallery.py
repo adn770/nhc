@@ -603,11 +603,12 @@ def catalogue(places: Path | None = None) -> list[Item]:
             Shot("flower", (b.value, wet), "river" if wet else "")
             for wet in (False, True))) for b in LANDS),
         *(Item("wild", b.value, tuple(
-            Shot("place", ("wild", seed, b.value, "", water, road), note)
+            Shot("place", ("wild", seed + 10 * n, b.value, "", water, road),
+                 note)
             for seed, water, road, note in (
                 (1, "", False, ""), (2, "river", False, "river"),
                 (3, "lake", False, "lake"), (4, "", True, "road"))))
-          for b in LANDS),
+          for n, b in enumerate(LANDS)),
         *(Item("towns", size, tuple(
             Shot("site", ("town", seed, b, size, False, 0.6), f"land:{b}")
             for seed, b in ((4, "greenlands"), (7, "drylands"),
