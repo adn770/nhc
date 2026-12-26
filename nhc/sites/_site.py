@@ -405,6 +405,7 @@ def assemble_site(
     from nhc.sites._interiors import furnish_building, use_of
     from nhc.sites._parterres import lay_out
     from nhc.sites._precincts import lay_precinct
+    from nhc.sites._surrounds import settle_in
     from nhc.sites._walls import close_walls
     if kind == "tower":
         from nhc.sites.tower import assemble_tower
@@ -460,8 +461,12 @@ def assemble_site(
             walk = None
         if walk and site.building_doors:
             path_to_edge(site.surface, next(iter(site.building_doors)), walk)
+        garden: set[tuple[int, int]] = set()
         if kind in ("mansion", "mage_residence"):
-            lay_out(site)
+            garden = lay_out(site)
+        if kind in ("tower", "cottage", "mage_residence"):
+            settle_in(site, biome, mage_variant or kind == "mage_residence",
+                      garden)
         for building in site.buildings:
             furnish_building(building, use_of(kind, building))
     lay_biome_ground(site.surface, biome)

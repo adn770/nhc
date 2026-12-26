@@ -40,7 +40,7 @@ MAGE_SHAPE_POOL = ("octagon", "circle")
 # read in the macro view. The 1-tile VOID margin (per
 # ``design/level_surface_layout.md``) is preserved by the surface
 # builder skipping the outermost row / column.
-MAGE_SURFACE_PADDING = 7
+MAGE_SURFACE_PADDING = 10
 # Trees are planted on a regular lattice centred on the surface
 # (every Nth tile both axes) — a kept orchard/allée look, never a
 # random scatter. The bush hedge traces the playable border ring.

@@ -38,12 +38,12 @@ COTTAGE_DIMS_BY_TIER: dict[SiteTier, tuple[int, int]] = {
     # ``design/level_surface_layout.md``); the building pos shifts
     # by (+1, +1) to keep the cottage centred inside the new
     # buildable area.
-    SiteTier.TINY: (16, 14),
+    SiteTier.TINY: (24, 20),
 }
 
 COTTAGE_SURFACE_WIDTH = COTTAGE_DIMS_BY_TIER[SiteTier.TINY][0]
 COTTAGE_SURFACE_HEIGHT = COTTAGE_DIMS_BY_TIER[SiteTier.TINY][1]
-COTTAGE_BUILDING_POS = (5, 4)
+COTTAGE_BUILDING_POS = (9, 7)
 COTTAGE_BUILDING_SIZE = (5, 5)
 COTTAGE_GARDEN_RING = 1
 

@@ -41,7 +41,7 @@ TOWER_SHAPE_POOL = ("circle", "octagon", "square")
 # Tiles of FIELD periphery on every side of the tower footprint.
 # Sized to give tree / bush scatter visible room without making
 # the macro view feel empty.
-TOWER_SURFACE_PADDING = 6
+TOWER_SURFACE_PADDING = 10
 
 # (tree_density, bush_density) per biome. Forest watchtowers carry
 # the densest canopy; sand / ice / dead variants stay nearly bare

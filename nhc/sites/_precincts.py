@@ -6,15 +6,15 @@ from __future__ import annotations
 
 import math
 import random
-from collections.abc import Callable
 
 from nhc.dungeon.model import (
-    Decor, GroundPatch, Level, Rect, SurfaceType, Terrain, Tile,
+    Decor, GroundPatch, Level, Rect, SurfaceType,
 )
-from nhc.dungeon.placing import SIDES, Square, covered
+from nhc.dungeon.placing import SIDES, Square
 from nhc.hexcrawl.model import Biome
-from nhc.sites._ground import BIOME_GROUND, beside_doors, fence_round
+from nhc.sites._ground import BIOME_GROUND
 from nhc.sites._parterres import quarters
+from nhc.sites._plots import Plot, burials, lay_plots, squares, water
 from nhc.sites._site import Site
 
 COURT = 2               # squares of paving about the temple
@@ -23,20 +23,11 @@ LINED_WITH = ("statue", "obelisk", "brazier", "stone-guardian", "urn")
 GREEN = frozenset({Biome.FOREST, Biome.GREENLANDS, Biome.HILLS, None})
 
 
-def _squares(r: Rect, by: int = 0) -> set[Square]:
-    return {(x, y) for x in range(r.x - by, r.x2 + by)
-            for y in range(r.y - by, r.y2 + by)}
-
-
 # ── what is in the open ──────────────────────────────────────
 
 def pool(surface: Level, r: Rect, rng: random.Random) -> None:
     """Still water, with flowers on it and somebody of stone who looks."""
-    for x, y in _squares(r):
-        # Without its corners.
-        if (x in (r.x, r.x2 - 1)) and (y in (r.y, r.y2 - 1)):
-            continue
-        surface.set_tile(x, y, Tile(terrain=Terrain.WATER))
+    water(surface, r)
     middle = r.y + r.height // 2
     for x in range(r.x + 1, r.x2 - 1):
         if surface.metadata.ground != "snow" and rng.random() < 0.5:
@@ -47,16 +38,6 @@ def pool(surface: Level, r: Rect, rng: random.Random) -> None:
     surface.decor.append(Decor(
         rng.choice(("statue", "stone-toad", "stone-figure")),
         r.x + r.width // 2, r.y - 1))
-
-
-def burials(surface: Level, r: Rect, rng: random.Random) -> None:
-    """Those who served here before, in rows behind a fence."""
-    fence_round(surface, r, gap=rng.choice(("north", "south")))
-    for x in range(r.x + 1, r.x2 - 1, 2):
-        for y in range(r.y + 1, r.y2 - 1, 2):
-            if rng.random() < 0.85:
-                surface.decor.append(Decor(
-                    rng.choice(("gravestone", "grave-cross")), x, y))
 
 
 def stones(surface: Level, r: Rect, rng: random.Random) -> None:
@@ -86,13 +67,9 @@ def orchard(surface: Level, r: Rect, rng: random.Random) -> None:
         surface.decor.append(Decor("beehive", x, r.y2 - 1))
 
 
-Place = tuple[Callable[[Level, Rect, random.Random], None],
-              tuple[int, int], bool]
-# Each with its size, and whether it needs a green land.
-PLACES: tuple[Place, ...] = (
-    (pool, (7, 4), False), (burials, (7, 5), False), (stones, (7, 7), False),
-    (garden, (7, 7), True), (orchard, (7, 6), True),
-)
+PLACES: tuple[Plot, ...] = (
+    (pool, (7, 4)), (burials, (7, 5)), (stones, (7, 7)))
+GREEN_PLACES: tuple[Plot, ...] = ((garden, (7, 7)), (orchard, (7, 6)))
 
 
 # ── the way in ───────────────────────────────────────────────
@@ -127,7 +104,7 @@ def _avenue(site: Site, thing: str) -> set[Square]:
               if 0 <= s[0] < surface.width and 0 <= s[1] < surface.height
               and surface.tile_at(*s).surface_type
               is not SurfaceType.FLAGSTONE
-              and s not in _squares(site.buildings[0].base_rect)}
+              and s not in squares(site.buildings[0].base_rect)}
     for at in beyond:
         surface.tile_at(*at).feature = None
     surface.patches.append(GroundPatch("gravel", beyond))
@@ -163,27 +140,14 @@ def lay_precinct(site: Site, biome: Biome | None) -> bool:
     surface = site.surface
     surface.metadata.ground = BIOME_GROUND.get(biome, "")
     rng = random.Random(f"{site.id}:precinct")
-    r = site.buildings[0].base_rect
-    # The court and its border of flowers.
-    taken = _squares(r, COURT + 2) | beside_doors(site) | {
-        (e.x, e.y) for e in surface.entities}
+    taken: set[Square] = set()
     avenue = bool(site.building_doors) and rng.random() < AVENUE
     if avenue:
-        taken |= _avenue(site, rng.choice(LINED_WITH))
+        taken = _avenue(site, rng.choice(LINED_WITH))
     else:
         _columns(site)
-    places = [p for p in PLACES if biome in GREEN or not p[2]]
-    rng.shuffle(places)
-    for put, (w, h), _ in places[:rng.randint(2, 4)]:
-        spots = [
-            spot for x in range(3, surface.width - w - 2)
-            for y in range(3, surface.height - h - 2)
-            if not _squares(spot := Rect(x, y, w, h), 1) & taken]
-        if not spots:
-            continue
-        spot = rng.choice(spots)
-        taken |= _squares(spot, 1)
-        for at in _squares(spot, 1):
-            surface.tile_at(*at).feature = None
-        put(surface, spot, rng)
+    places = PLACES + (GREEN_PLACES if biome in GREEN else ())
+    # Clear of the court and its border of flowers.
+    lay_plots(site, places, rng.randint(2, 4), rng, keep_off=taken,
+              clear=COURT + 2)
     return avenue

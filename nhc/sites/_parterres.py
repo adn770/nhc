@@ -202,14 +202,15 @@ def maze(surface: Level, bed: Rect, way_in: str,
 
 # ── the whole of it ──────────────────────────────────────────
 
-def lay_out(site: Site) -> None:
-    """Clip the hedges of a site, and lay out its garden."""
+def lay_out(site: Site) -> set[Square]:
+    """Clip the hedges of a site, and lay out its garden. Returns the
+    squares it takes."""
     surface = site.surface
     rng = random.Random(f"{site.id}:parterres")
     clip_the_ring(surface)
     room = _room(site)
     if room is None:
-        return
+        return set()
     size = room.height
     cx = room.x + room.width // 2
     y = room.y
@@ -217,7 +218,7 @@ def lay_out(site: Site) -> None:
     while (room.width - size) // 2 <= size:
         size -= 2
     if size < LEAST:
-        return
+        return set()
     each = min(2, (room.width - size) // 2 // (size + 1))
     wide = size // 2 + 1 + each * (size + 1)
     whole = Rect(cx - wide + 1, y, 2 * wide - 1, size)
@@ -254,3 +255,4 @@ def lay_out(site: Site) -> None:
                              ((-1, 1), "north"), ((1, 1), "north")):
         surface.decor.append(Decor(
             "bench", cx + dx * 2, middle + dy * reach, facing=facing))
+    return _squares(whole)

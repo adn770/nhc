@@ -10,15 +10,14 @@ from __future__ import annotations
 
 import pytest
 
+from nhc.sites.tower import TOWER_SIZE_RANGE, TOWER_SURFACE_PADDING
 from scripts.site_inspect import (
     SiteReport, aggregate, format_reports, inspect_site,
 )
 
-# Tower: base rect width = height in TOWER_SIZE_RANGE (7, 11) and the
-# surface adds TOWER_SURFACE_PADDING (6) on every side, so the square
-# surface dim is in [7 + 12, 11 + 12] = [19, 23].
-TOWER_MIN_DIM = 7 + 2 * 6
-TOWER_MAX_DIM = 11 + 2 * 6
+# The land of a tower goes TOWER_SURFACE_PADDING beyond it every way.
+TOWER_MIN_DIM, TOWER_MAX_DIM = (
+    size + 2 * TOWER_SURFACE_PADDING for size in TOWER_SIZE_RANGE)
 
 
 class TestInspectSite:
