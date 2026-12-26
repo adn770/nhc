@@ -13,6 +13,7 @@ from nhc.authoring.freeze import freeze
 from nhc.dungeon.generator import GenerationParams
 from nhc.dungeon.model import Level, SurfaceType, Terrain
 from nhc.dungeon.pipeline import generate_level
+from nhc.rendering.things import THINGS
 
 
 def _roll(theme: str, seed: int) -> Level:
@@ -70,10 +71,11 @@ def test_who_lives_there_is_kept():
 
     assert count(again, "creature") == count(rolled, "creature") > 0
     assert count(again, "item") >= count(rolled, "item") * 0.9
-    # (a plan cannot say what is in a passage)
+    # (a plan cannot say what is in a passage or on a table)
     assert {d.thing for d in again.decor} == {
         d.thing for d in rolled.decor if rolled.tile_at(
-            d.x, d.y).surface_type is not SurfaceType.CORRIDOR}
+            d.x, d.y).surface_type is not SurfaceType.CORRIDOR
+        and not THINGS[d.thing].laid}
 
 
 def test_what_is_left_out_is_said():

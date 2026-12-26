@@ -3827,6 +3827,27 @@ greenery:
   pillar: "Dones uns copets al pilar. Pedra massissa."
   pillar_hollow: "Dones uns copets al pilar, i una pedra es mou. A dins hi ha un amagatall!"
 
+tableware:
+  mugs: "Escures el que queda a les gerres. Tèbia i sense força, però cervesa. (+{hp} PV)"
+  mugs_fly: "Escures el que queda en una gerra, i alguna cosa hi nedava."
+  mugs_bold: "Escures el que queda a les gerres. Aquesta era la bona! Que vinguin tots."
+  meal: "T'acabes el que algú ha deixat al plat. Seria una llàstima llençar-ho. (+{hp} PV)"
+  meal_bad: "T'acabes el que algú ha deixat al plat. Ara saps per què ho va deixar. (-{damage} PV)"
+  cards: "Talles la baralla: el quatre de bastos. Ni fred ni calor."
+  cards_win: "Talles la baralla: el rei d'oros! El que hi ha apostat és teu."
+  cards_death: "Talles la baralla: un esquelet amb una dalla. Et recorre una esgarrifança. (-{damage} PV)"
+  map: "Estudies el mapa. La creu cau just en una taca de vi."
+  map_place: "Estudies el mapa: {direction} hi ha una creu, i un nom: {place}."
+  bottles: "Sacseges les ampolles una per una. Algú tenia set."
+  flasks: "Ensumes els flascons un per un. No te'n beuries cap."
+  flasks_burst: "Agafes un flascó, i no li agrada gens. Bum! (-{damage} PV)"
+  book_mark: "D'entre les pàgines del llibre cau alguna cosa!"
+  book_1: "Llegeixes una pàgina. Parla de naps, i n'està ben segura."
+  book_2: "Llegeixes una pàgina. Algú ha escrit al marge: «Mentida. Jo hi era.»"
+  book_3: "Llegeixes una pàgina. L'heroi obre la porta i... falta la pàgina següent."
+  book_4: "Llegeixes una pàgina. És una llista de deutes, i n'hi ha un de ratllat en vermell."
+  book_5: "Llegeixes una pàgina. No entens la llengua, però el dibuix és prou clar. Tanques el llibre."
+
 countryside:
   stone: "Gires la pedra. A sota hi ha terra, i un cuc molt enfadat."
   stone_bites: "Gires la pedra, i el que hi vivia et mossega! (-{damage} PV)"

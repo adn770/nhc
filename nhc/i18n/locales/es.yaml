@@ -3546,6 +3546,27 @@ greenery:
   pillar: "Das unos golpecitos al pilar. Piedra maciza."
   pillar_hollow: "Das unos golpecitos al pilar, y una piedra se mueve. ¡Dentro hay un escondrijo!"
 
+tableware:
+  mugs: "Apuras lo que queda en las jarras. Tibia y sin fuerza, pero cerveza. (+{hp} PV)"
+  mugs_fly: "Apuras lo que queda en una jarra, y algo nadaba dentro."
+  mugs_bold: "Apuras lo que queda en las jarras. ¡Esta era la buena! Que vengan todos."
+  meal: "Te acabas lo que alguien dejó en el plato. Sería una lástima tirarlo. (+{hp} PV)"
+  meal_bad: "Te acabas lo que alguien dejó en el plato. Ahora sabes por qué lo dejó. (-{damage} PV)"
+  cards: "Cortas la baraja: el cuatro de bastos. Ni fu ni fa."
+  cards_win: "Cortas la baraja: ¡el rey de oros! Lo que hay apostado es tuyo."
+  cards_death: "Cortas la baraja: un esqueleto con una guadaña. Te recorre un escalofrío. (-{damage} PV)"
+  map: "Estudias el mapa. La cruz cae justo en una mancha de vino."
+  map_place: "Estudias el mapa: {direction} hay una cruz, y un nombre: {place}."
+  bottles: "Agitas las botellas una a una. Alguien tenía sed."
+  flasks: "Olisqueas los frascos uno a uno. No te beberías ninguno."
+  flasks_burst: "Coges un frasco, y no le gusta nada. ¡Pum! (-{damage} PV)"
+  book_mark: "¡De entre las páginas del libro cae algo!"
+  book_1: "Lees una página. Habla de nabos, y está muy segura de lo que dice."
+  book_2: "Lees una página. Alguien ha escrito al margen: «Mentira. Yo estaba allí.»"
+  book_3: "Lees una página. El héroe abre la puerta y... falta la página siguiente."
+  book_4: "Lees una página. Es una lista de deudas, y una está tachada en rojo."
+  book_5: "Lees una página. No entiendes la lengua, pero el dibujo está bastante claro. Cierras el libro."
+
 countryside:
   stone: "Le das la vuelta a la piedra. Debajo hay tierra, y una lombriz muy enfadada."
   stone_bites: "Le das la vuelta a la piedra, ¡y lo que vivía allí te muerde! (-{damage} PV)"

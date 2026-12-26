@@ -14,8 +14,9 @@ from collections import Counter
 
 from nhc.authoring.plan import MARKS
 from nhc.dungeon.generators.cellular import CaveShape
-from nhc.dungeon.model import Level, Room, SurfaceType, Terrain
+from nhc.dungeon.model import Decor, Level, Room, SurfaceType, Terrain
 from nhc.dungeon.placing import SIDES, Square, covered
+from nhc.rendering.things import THINGS
 
 _DOORS = {"door_closed": "+", "door_locked": "+", "door_secret": "s",
           "door_open": "/"}
@@ -142,12 +143,18 @@ def _things(level: Level, notes: list[str],
     marks: dict[Square, str] = {}
     letters: dict[str, str] = {}
     moved = 0
-    # A plan has no way to say what lies in a passage.
-    away = [d for d in level.decor if _in_passage(level, d.x, d.y)]
-    notes += [f"a {thing} in a passage was left out"
-              + (f", {n} times" if n > 1 else "")
-              for thing, n in sorted(Counter(d.thing for d in away).items())]
-    decors = [d for d in level.decor if not _in_passage(level, d.x, d.y)]
+    # A plan has no way to say what lies in a passage or on a table.
+    decors: list[Decor] = []
+    away: Counter[str] = Counter()
+    for decor in level.decor:
+        if _in_passage(level, decor.x, decor.y):
+            away[f"a {decor.thing} in a passage"] += 1
+        elif THINGS[decor.thing].laid:
+            away[f"a {decor.thing} on a table"] += 1
+        else:
+            decors.append(decor)
+    notes += [f"{what} was left out" + (f", {n} times" if n > 1 else "")
+              for what, n in sorted(away.items())]
     for x, y, tile in level.iter_world():
         if tile.terrain in _GROUND:
             what = _GROUND[tile.terrain]

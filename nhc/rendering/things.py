@@ -51,6 +51,7 @@ class Thing:
     span: int = 1           # squares each way, if it is always that big
     spills: bool = False    # is drawn a little over the squares around
     flat: bool = False      # lies on the floor, under everything else
+    laid: bool = False      # lies on a table, over everything else
 
 
 _K = FixtureKind
@@ -535,6 +536,21 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
     _p("fishing-net", "xarxa", "red", use="net"),
   ),
   "Workshop and laboratory": (
+    _p("tankards", "gerres", "jarras", laid=True, use="mugs"),
+    _p("meal", "plat a mig menjar", "plato a medio comer", laid=True,
+       use="meal"),
+    _p("candle", "espelma", "vela", turns=False, laid=True,
+       use="candle"),
+    _p("playing-cards", "cartes", "cartas", laid=True, use="cards"),
+    _p("old-map", "mapa vell", "mapa viejo", laid=True,
+       use="treasure map"),
+    _p("fruit-bowl", "fruitera", "frutero", turns=False, laid=True,
+       use="fruit"),
+    _p("loaf", "pa i formatge", "pan con queso", laid=True, use="loaf"),
+    _p("bottles", "ampolles", "botellas", laid=True, use="bottles"),
+    _p("open-book", "llibre obert", "libro abierto", laid=True,
+       use="book"),
+    _p("flasks", "flascons", "frascos", laid=True, use="flasks"),
     _p("workbench", "banc de treball", "banco de trabajo",
        wall=True, grows=True, solid=True,
        use="hone"),
@@ -843,6 +859,7 @@ AFTER_USE: dict[str, str] = {
     "timber-prop": "rubble", "barricade": "rubble", "dead-tree": "stump",
     "raft": "plank", "crystal": "", "ice-block": "puddle",
     "force-cage": "metal-plate",
+    "loaf": "", "fruit-bowl": "", "bottles": "", "flasks": "", "candle": "",
 }
 
 

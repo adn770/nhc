@@ -25,6 +25,7 @@ from nhc.core.actions import _machines as machines
 from nhc.core.actions import _leavings as leavings
 from nhc.core.actions import _greenery as greenery
 from nhc.core.actions import _countryside as countryside
+from nhc.core.actions import _tableware as tableware
 from nhc.core.actions._furniture import FINDS, rummage
 from nhc.core.actions._spot import (
     DIRECTIONS, Outcome, Spot, bearing, found, point_out,
@@ -183,7 +184,7 @@ WORKS: dict[str, Callable[[Spot], Outcome]] = {
     **oddments.WORKS,
     **machines.WORKS,
     **leavings.WORKS, **greenery.WORKS,
-    **countryside.WORKS,
+    **countryside.WORKS, **tableware.WORKS,
     "fire": cook_or_warm_up,
 }
 

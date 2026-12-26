@@ -3460,6 +3460,27 @@ greenery:
   pillar: "You tap the pillar. Solid stone."
   pillar_hollow: "You tap the pillar, and a stone moves. There is a hiding place inside!"
 
+tableware:
+  mugs: "You drain what is left in the mugs. Warm and flat, but beer. (+{hp} HP)"
+  mugs_fly: "You drain what is left in a mug, and something in it was swimming."
+  mugs_bold: "You drain what is left in the mugs. This was the good one! Let them all come."
+  meal: "You finish what somebody left on the plate. It would be a pity to waste it. (+{hp} HP)"
+  meal_bad: "You finish what somebody left on the plate. Now you know why they did. (-{damage} HP)"
+  cards: "You cut the deck: the four of clubs. Neither one thing nor the other."
+  cards_win: "You cut the deck: the king of coins! The stakes on the table are yours."
+  cards_death: "You cut the deck: a skeleton with a scythe. A chill goes through you. (-{damage} HP)"
+  map: "You study the map. The cross is right on a stain of wine."
+  map_place: "You study the map: to the {direction} there is a cross, and a name: {place}."
+  bottles: "You shake the bottles one by one. Somebody was thirsty."
+  flasks: "You sniff the flasks one by one. Nothing you would drink."
+  flasks_burst: "You pick up a flask, and it does not like it. Bang! (-{damage} HP)"
+  book_mark: "Something falls out from between the pages of the book!"
+  book_1: "You read a page. It is about turnips, and it is very sure of itself."
+  book_2: "You read a page. Somebody has written in the margin: ‘Not true. I was there.’"
+  book_3: "You read a page. The hero opens the door and... the next page is missing."
+  book_4: "You read a page. It is a list of debts, and one of them is crossed out in red."
+  book_5: "You read a page. You do not know the language, but the drawing is quite clear. You shut the book."
+
 countryside:
   stone: "You turn the stone over. Under it there is earth, and a very cross worm."
   stone_bites: "You turn the stone over, and what lived there bites you! (-{damage} HP)"

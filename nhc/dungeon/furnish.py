@@ -26,6 +26,7 @@ from nhc.dungeon.placing import (
 from nhc.dungeon.scenes import (
     SCENE_SHARE, SCENES, SCENES_OF, dress_passages,
 )
+from nhc.dungeon.tableware import lay_tables
 from nhc.rendering.surfaces import usual_wear
 from nhc.rendering.things import THINGS
 
@@ -497,6 +498,9 @@ def furnish_room(
                 floor.reserved |= over & floor.squares
             break
     added = _clear(added)
+    # (with luck of its own, that moves nothing else)
+    added += lay_tables(added, kind, random.Random(
+        f"{kind}:{sorted((d.x, d.y) for d in added)}"))
     level.decor.extend(added)
     return added
 

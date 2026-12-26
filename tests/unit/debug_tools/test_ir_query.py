@@ -23,6 +23,13 @@ _FIXTURE_RECT = _FIXTURE_ROOT / "seed42_rect_dungeon_dungeon" / "floor.nir"
 _FIXTURE_CAVE = _FIXTURE_ROOT / "seed99_cave_cave_cave" / "floor.nir"
 
 
+def _ops_written() -> int:
+    """As many as its JSON has: every new piece of furniture adds some."""
+    said = json.loads(_FIXTURE_RECT.with_suffix(".json").read_text())
+    assert len(said["ops"]) > 140
+    return len(said["ops"])
+
+
 @pytest.mark.asyncio
 async def test_get_ir_buffer_returns_metadata() -> None:
     from nhc.debug_tools.tools.ir_query import GetIRBufferTool
@@ -33,10 +40,7 @@ async def test_get_ir_buffer_returns_metadata() -> None:
     # v5 regions for the seed42 fixture: 1 dungeon + 1 corridor +
     # 17 rooms + 1 vault + 5 water = 25.
     assert result["region_count"] == 25
-    # v5 op stream for the seed42 fixture: ShadowOp 19, PaintOp 24,
-    # StrokeOp 19, StampOp 25, FixtureOp 56, HatchOp 2,
-    # and what furnishes it, = 190.
-    assert result["op_count"] == 190
+    assert result["op_count"] == _ops_written()
     assert result["size_bytes"] > 0
     assert result["file_identifier"] == "NIR5"
     assert "dump" not in result  # off by default
@@ -107,8 +111,8 @@ async def test_get_ir_ops_summary() -> None:
     from nhc.debug_tools.tools.ir_query import GetIROpsTool
     result = await GetIROpsTool().execute(path=str(_FIXTURE_RECT))
     assert "summary" in result
-    assert result["total"] == 190
-    assert sum(result["summary"].values()) == 190
+    assert result["total"] == _ops_written()
+    assert sum(result["summary"].values()) == _ops_written()
     assert "ShadowOp" in result["summary"]
     # v5 paints surfaces with PaintOp (24 in the seed42 fixture)
     # rather than the retired v4 FloorOp.
@@ -185,7 +189,7 @@ async def test_fixture_shortcut_resolves_to_correct_path() -> None:
     )
     assert "error" not in result
     assert result["major"] == 5
-    assert result["op_count"] == 190
+    assert result["op_count"] == _ops_written()
     assert "seed42_rect_dungeon_dungeon" in result["path"]
 
 

@@ -227,7 +227,7 @@ def _thing_ops(
     Things that are neither turned, shifted nor resized share one op
     per drawing; the painter turns and scales a whole op, so any other
     thing gets an op of its own. What lies flat goes first, under the
-    rest.
+    rest, and what is laid on tables goes last.
     """
     from nhc.dungeon.model import Decor
     from nhc.rendering.things import (
@@ -259,8 +259,11 @@ def _thing_ops(
               for d in placed if (seen := seen_as(d.thing, d.used))]
 
     flat = [d for d in placed if THINGS[d.thing].flat]
-    rest = [d for d in placed if not THINGS[d.thing].flat]
-    return _ops_of(flat, seed) + _ops_of(rest, seed)
+    laid = [d for d in placed if THINGS[d.thing].laid]
+    rest = [d for d in placed
+            if not (THINGS[d.thing].flat or THINGS[d.thing].laid)]
+    return (_ops_of(flat, seed) + _ops_of(rest, seed)
+            + _ops_of(laid, seed))
 
 
 def _ops_of(placed: list[Any], seed: int) -> list[OpEntryT]:

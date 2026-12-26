@@ -14761,6 +14761,81 @@
         "anchors": [
           {
             "__type": "AnchorT",
+            "x": 36,
+            "y": 8,
+            "variant": 89,
+            "orientation": 0,
+            "scale": 0,
+            "cxOff": 0,
+            "groupId": 1,
+            "cyOff": 0,
+            "pad0": 0
+          }
+        ],
+        "seed": 99,
+        "scale": 0.75
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
+        "kind": "Prop",
+        "anchors": [
+          {
+            "__type": "AnchorT",
+            "x": 50,
+            "y": 16,
+            "variant": 89,
+            "orientation": 0,
+            "scale": 0,
+            "cxOff": 0,
+            "groupId": 1,
+            "cyOff": 0,
+            "pad0": 0
+          }
+        ],
+        "seed": 99,
+        "scale": 0.75
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
+        "kind": "Prop",
+        "anchors": [
+          {
+            "__type": "AnchorT",
+            "x": 51,
+            "y": 16,
+            "variant": 89,
+            "orientation": 253,
+            "scale": 0,
+            "cxOff": 0,
+            "groupId": 1,
+            "cyOff": 0,
+            "pad0": 0
+          }
+        ],
+        "seed": 99,
+        "scale": 0.75
+      }
+    },
+    {
+      "__type": "OpEntryT",
+      "opType": "FixtureOp",
+      "op": {
+        "__type": "FixtureOpT",
+        "regionRef": "",
+        "kind": "Prop",
+        "anchors": [
+          {
+            "__type": "AnchorT",
             "x": 4,
             "y": 2,
             "variant": 38,
@@ -15344,42 +15419,6 @@
             "__type": "AnchorT",
             "x": 45,
             "y": 7,
-            "variant": 0,
-            "orientation": 0,
-            "scale": 0,
-            "cxOff": 0,
-            "groupId": 0,
-            "cyOff": 0,
-            "pad0": 0
-          },
-          {
-            "__type": "AnchorT",
-            "x": 36,
-            "y": 8,
-            "variant": 0,
-            "orientation": 0,
-            "scale": 0,
-            "cxOff": 0,
-            "groupId": 0,
-            "cyOff": 0,
-            "pad0": 0
-          },
-          {
-            "__type": "AnchorT",
-            "x": 36,
-            "y": 8,
-            "variant": 0,
-            "orientation": 0,
-            "scale": 0,
-            "cxOff": 0,
-            "groupId": 0,
-            "cyOff": 0,
-            "pad0": 0
-          },
-          {
-            "__type": "AnchorT",
-            "x": 36,
-            "y": 8,
             "variant": 0,
             "orientation": 0,
             "scale": 0,

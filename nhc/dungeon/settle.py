@@ -91,6 +91,9 @@ def open_ways(level: Level) -> None:
 
 
 def furniture_at(level: Level, x: int, y: int) -> Decor | None:
-    """What stands on a square: things before what lies flat on it."""
+    """What stands on a square: what is laid on a table while there is
+    some of it, and things before what lies flat."""
     here = [d for d in level.decor if (x, y) in covered(d)]
-    return min(here, key=lambda d: THINGS[d.thing].flat, default=None)
+    return min(here, key=lambda d: (
+        not THINGS[d.thing].laid or d.used,
+        THINGS[d.thing].flat, THINGS[d.thing].laid), default=None)
