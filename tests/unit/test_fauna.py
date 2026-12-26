@@ -400,6 +400,41 @@ def test_the_herd_lies_down_at_night():
     assert steps(TimeOfDay.NIGHT) * 2 < steps(TimeOfDay.MIDDAY)
 
 
+def test_a_hedgehog_is_as_lively_at_night():
+    from nhc.hexcrawl.model import TimeOfDay
+
+    def steps(hour):
+        set_seed(5)
+        world, level = World(), _field()
+        world.time_of_day = hour
+        hero, moved = _hero(world, 2, 2), 0
+        spiky = _beast(world, "hedgehog", 12, 8)
+        for _ in range(200):
+            before = _at(world, spiky)
+            fauna.stir(world, level, hero)
+            moved += before != _at(world, spiky)
+        return moved
+    assert steps(TimeOfDay.NIGHT) == steps(TimeOfDay.MIDDAY) > 10
+
+
+def test_an_owl_warns_and_a_bat_never_rests():
+    world, level = World(), _field()
+    hero = _hero(world, 10, 10)
+    owl, bat = _beast(world, "owl", 14, 11), _beast(
+        world, "pipistrelle", 12, 5)
+    _monster(world, 21, 11)
+    level.tile_at(21, 11).visible = False
+    moved = 0
+    said = []
+    for _ in range(20):
+        before = _at(world, bat)
+        said += _run(world, level, hero, 1)
+        moved += before != _at(world, bat)
+        assert chebyshev(12, 5, *_at(world, bat)) <= 5
+    assert sum("òliba" in s for s in said) == 1
+    assert moved > 14 and _at(world, owl) == (14, 11)
+
+
 def test_the_cock_crows_once_in_the_morning():
     from nhc.hexcrawl.model import TimeOfDay
     world, level = World(), _field()

@@ -292,6 +292,8 @@ status bar says which. Each brings its own:
 Underground too: a torch or a brazier shows from afar whatever is
 near it, if nothing is in the way.
 
+And by night the owls come out, who see coming what you do not.
+
 ## Traps
 
 Traps are hidden until detected. Use `s` (search) adjacent to

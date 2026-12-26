@@ -467,6 +467,8 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
     _p("swan", "cigne", "cisne"),
     _p("mouse", "ratolí", "ratón"),
     _p("hedgehog", "eriçó", "erizo"),
+    _p("owl", "òliba", "lechuza"),
+    _p("pipistrelle", "ratapinyada", "murcielaguillo"),
     _p("fish-shoal", "banc de peixos", "banco de peces",
        use="tickle fish"),
   ),

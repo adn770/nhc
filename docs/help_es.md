@@ -310,6 +310,8 @@ en la barra de estado. Cada uno trae lo suyo:
 Bajo tierra también: una antorcha o un brasero muestran de lejos
 todo lo que tienen cerca, si nada lo tapa.
 
+Y de noche salen las lechuzas, que ven venir lo que tú no ves.
+
 ## Trampas
 
 Las trampas están ocultas hasta detectarse. Usa `s` (buscar)

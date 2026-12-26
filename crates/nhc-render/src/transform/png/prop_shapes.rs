@@ -3087,4 +3087,6 @@ pub(crate) const PROPS: &[Prop] = &[
             (0.36, 0.5)], GLOW, 0.6),
         D(0.5, 0.5, 0.05, FLAME, 0.6),
     ]),
+    one("owl", beasts::OWL),
+    one("pipistrelle", beasts::PIPISTRELLE),
 ];

@@ -1809,6 +1809,7 @@ fauna:
   aside: "{entity} se aparta y te deja pasar."
   barks: "{entity} se detiene, enseña los dientes y ladra hacia donde no se ve a nadie."
   befriended: "{entity} te mira de arriba abajo y decide que va contigo."
+  hoots: "{entity} gira la cabeza del todo, y chilla hacia donde no se ve a nadie."
   climbs: "{entity} trepa a un árbol y se pierde entre las ramas."
   eats: "{entity} se come lo que había en el suelo: {item}."
   flies: "{entity} echa a volar."

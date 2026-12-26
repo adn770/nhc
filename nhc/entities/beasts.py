@@ -32,7 +32,8 @@ ANYTHING = GRASS_EATER | MEAT_EATER | {"mushroom", "garlic", "honeycomb"}
 class Habit:
     """How a kind of animal lives."""
 
-    way: str            # "herd", "fowl", "pond", "dog", "cat", "wild", "fox"
+    # "herd", "fowl", "pond", "dog", "cat", "wild", "fox", "owl", "bat"
+    way: str
     glyph: str
     color: str
     stir: float         # how often it takes a step for no reason
@@ -45,6 +46,7 @@ class Habit:
     walks: bool = True      # out of the water
     hunts: frozenset[str] = frozenset()
     meat: int = 0       # pieces of it, for who hunts it
+    nocturnal: bool = False     # as lively at night as others by day
 
 
 def _herd(color: str, stir: float = 0.12, **kw: Any) -> Habit:
@@ -89,15 +91,21 @@ HABITS: dict[str, Habit] = {
     "heron": Habit("wild", "b", "white", 0.08, wary=5, swims=True,
                    eats=frozenset({"fish"}), leaves="wings"),
     "fox": Habit("fox", "d", "bright_red", 0.4, wary=5, stride=2, roam=20,
-                 eats=MEAT_EATER, leaves="edge", hunts=FOWL | {"rabbit"}),
+                 eats=MEAT_EATER, leaves="edge", hunts=FOWL | {"rabbit"},
+                 nocturnal=True),
     "pigeon": Habit("wild", "b", "white", 0.4, wary=1, eats=PECKER,
                     leaves="wings"),
     "gull": Habit("wild", "b", "bright_white", 0.3, wary=2, swims=True,
                   eats=MEAT_EATER | PECKER, leaves="wings"),
     "swan": Habit("pond", "b", "bright_white", 0.2, eats=PECKER, swims=True),
     "mouse": Habit("wild", "r", "white", 0.5, wary=2, stride=2,
-                   eats=ANYTHING, leaves="hole"),
-    "hedgehog": Habit("wild", "r", "yellow", 0.15, eats=ANYTHING),
+                   eats=ANYTHING, leaves="hole", nocturnal=True),
+    "hedgehog": Habit("wild", "r", "yellow", 0.15, eats=ANYTHING,
+                      nocturnal=True),
+    "owl": Habit("owl", "b", "yellow", 0.0, wary=2, roam=12, leaves="wings",
+                 hunts=frozenset({"mouse", "lizard"}), nocturnal=True),
+    "pipistrelle": Habit("bat", "b", "bright_black", 0.9, wary=1, stride=2,
+                         roam=4, nocturnal=True),
     "fish-shoal": Habit("wild", "~", "cyan", 0.4, wary=2, stride=2,
                         eats=PECKER, swims=True, walks=False),
 }
@@ -106,11 +114,12 @@ MANY = frozenset({"piglets", "chicks"})
 HERS: dict[str, frozenset[str]] = {
     "ca": frozenset({
         "cow", "brown-cow", "sheep", "black-sheep", "goat", "chicken",
-        "goose", "frog", "lizard", "doe", "fox", "gull"}),
+        "goose", "frog", "lizard", "doe", "fox", "gull", "owl",
+        "pipistrelle"}),
     "es": frozenset({
         "cow", "brown-cow", "sheep", "black-sheep", "goat", "chicken",
         "goose", "frog", "lizard", "doe", "squirrel", "heron", "gull",
-        "pigeon"}),
+        "pigeon", "owl"}),
 }
 
 

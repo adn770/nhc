@@ -1735,6 +1735,7 @@ fauna:
   aside: "{entity} steps aside and lets you by."
   barks: "{entity} stops, bares its teeth and barks at where nobody is to be seen."
   befriended: "{entity} looks you up and down and decides to come with you."
+  hoots: "{entity} turns its head right round, and screeches at where nobody is to be seen."
   climbs: "{entity} runs up a tree and is lost among the branches."
   eats: "{entity} eats what was lying on the ground: {item}."
   flies: "{entity} takes wing."

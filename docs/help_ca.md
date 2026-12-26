@@ -305,6 +305,8 @@ a la barra d'estat. Cadascun porta el seu:
 Sota terra també: una torxa o un braser ensenyen de lluny tot el
 que tenen a la vora, si res no ho tapa.
 
+I de nit surten les òlibes, que veuen venir el que tu no veus.
+
 ## Trampes
 
 Les trampes estan ocultes fins que les detectes. Usa `s` (cerca)

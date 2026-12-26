@@ -1878,6 +1878,7 @@ fauna:
   aside: "{entity} s'aparta i et deixa passar."
   barks: "{entity} s'atura, ensenya les dents i borda cap a un lloc on no es veu ningú."
   befriended: "{entity} et mira de dalt a baix i decideix que ve amb tu."
+  hoots: "{entity} gira el cap del tot, i xiscla cap a un lloc on no es veu ningú."
   climbs: "{entity} s'enfila en un arbre i es perd entre les branques."
   eats: "{entity} es menja el que hi havia a terra: {item}."
   flies: "{entity} arrenca el vol."

@@ -7,7 +7,7 @@ import pytest
 from nhc.core import night_ticks
 from nhc.core.ecs import World
 from nhc.core.night_ticks import SHY, WAY, tick_night
-from nhc.dungeon.model import Level, Terrain, Tile
+from nhc.dungeon.model import Decor, Level, Terrain, Tile
 from nhc.entities.components import Health, Player, Position, StatusEffect
 from nhc.entities.registry import EntityRegistry
 from nhc.hexcrawl.model import Biome, TimeOfDay
@@ -153,3 +153,51 @@ def test_the_fireflies_are_out_on_still_green_nights():
     assert not Sky(Weather.RAIN, TimeOfDay.NIGHT, Biome.FOREST).fireflies
     assert not Sky(Weather.CLEAR, TimeOfDay.NIGHT, Biome.ICELANDS).fireflies
     assert not Sky(Weather.CLEAR, TimeOfDay.MIDDAY, Biome.FOREST).fireflies
+
+
+def _visitors(game):
+    return sorted(b.thing for _, b, at in game.world.query(
+        "Beast", "Position") if at.level_id == game.level.id)
+
+
+def test_bats_and_owls_come_at_night_and_are_gone_by_day():
+    seen = set()
+    for seed in range(12):
+        set_seed(seed)
+        game = _night(Biome.FOREST)
+        for x in range(5, 35, 5):
+            game.level.tile_at(x, 9).feature = "tree"
+        tick_night(game)
+        came = _visitors(game)
+        assert came.count("owl") <= 1 and came.count("pipistrelle") <= 4
+        for _, _, at in game.world.query("Beast", "Position"):
+            assert game.level.tile_at(at.x, at.y).walkable
+            assert chebyshev(at.x, at.y, *game.at()) >= 3
+        for _ in range(20):
+            tick_night(game)
+        assert _visitors(game) == came, "they come once a night"
+        seen |= set(came)
+        game.sky = lambda: Sky(Weather.CLEAR, TimeOfDay.MORNING, Biome.FOREST)
+        tick_night(game)
+        assert not _visitors(game)
+    assert seen == {"owl", "pipistrelle"}
+
+
+@pytest.mark.parametrize("biome, weather", [
+    (Biome.ICELANDS, Weather.CLEAR), (Biome.FOREST, Weather.STORM)])
+def test_nobody_comes_out_on_such_a_night(biome, weather):
+    for seed in range(8):
+        set_seed(seed)
+        game = _night(biome, weather)
+        tick_night(game)
+        assert not _visitors(game)
+
+
+def test_bats_go_about_the_lamps():
+    for seed in range(8):
+        set_seed(seed)
+        game = _night(Biome.HILLS)
+        game.level.decor = [Decor("street-lamp", 28, 15)]
+        tick_night(game)
+        for _, beast, at in game.world.query("Beast", "Position"):
+            assert chebyshev(at.x, at.y, 28, 15) <= 3

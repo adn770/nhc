@@ -170,7 +170,8 @@ class _Turn:
             return
         if self.drinks():
             return
-        drowsy = DROWSY if self.scene.night else 1.0
+        drowsy = (DROWSY if self.scene.night and not self.habit.nocturnal
+                  else 1.0)
         if self.rng.random() < self.habit.stir * drowsy:
             self.step(lambda s: 0.0)
         elif self.rng.random() < 0.08:
@@ -360,7 +361,7 @@ class _Turn:
 
     def shelters(self) -> bool:
         """Under a tree, while it rains; the fowl of a pond like it."""
-        if (not self.scene.wet or self.habit.way == "pond"
+        if (not self.scene.wet or self.habit.way in ("pond", "bat")
                 or self.beast.fed):
             return False
         if self.beside_a_tree():
@@ -402,7 +403,8 @@ class _Turn:
                  and t.terrain is Terrain.WATER]
         return bool(water) and self.towards(min(water, key=self.away))
 
-    def as_dog(self) -> bool:
+    def warns(self, key: str) -> bool:
+        """Once, of something that the hero does not see."""
         scene, beast = self.scene, self.beast
         hidden = [at for _, _, at in scene.foes if self.away(at) <= HEARING
                   and not scene.level.tile_at(*at).visible]
@@ -411,9 +413,22 @@ class _Turn:
             beast.told = True
             at = min(hidden, key=self.away)
             beast.turn = _look(self.at, at)
-            scene.say("barks", self.eid)
+            scene.say(key, self.eid)
             return True
-        return self.goes_along(1.0 if beast.fed else 0.35)
+        return False
+
+    def as_dog(self) -> bool:
+        return self.warns("barks") or self.goes_along(
+            1.0 if self.beast.fed else 0.35)
+
+    def as_owl(self) -> bool:
+        return self.warns("hoots") or self.hunts()
+
+    def as_bat(self) -> bool:
+        """Here and there, twice as fast as anybody walks."""
+        for _ in range(self.habit.stride):
+            self.step(lambda s: 0.0)
+        return True
 
     def as_cat(self) -> bool:
         return self.hunts() or self.goes_along(
