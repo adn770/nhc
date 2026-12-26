@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from nhc.core.actions._crafts import RECIPES, can_make, knead, make
 from nhc.core.actions._furniture import rummage
 from nhc.core.actions._spot import Outcome, Spot, found, point_out
 from nhc.i18n import t
@@ -247,9 +248,11 @@ def read_epitaph(spot: Spot) -> Outcome:
 
 WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "sleep": sleep, "cook": cook, "milk": milk, "wash": wash, "brew": brew,
-    "hone": hone, "train": train, "study": study, "read": browse, "telescope": look_afar,
+    "hone": hone, "train": train, "study": study, "read": browse,
+    "telescope": look_afar,
     "cage": open_cage, "throne": sit_enthroned, "play": play,
-    "epitaph": read_epitaph,
+    "epitaph": read_epitaph, "knead": knead,
+    **{use: make(use) for use in RECIPES},
 }
 # The others can always be done, until they are spent.
 READY: dict[str, Callable[[Spot], bool]] = {
@@ -261,6 +264,8 @@ READY: dict[str, Callable[[Spot], bool]] = {
                        and s.status().honed <= HONED_TURNS // 2),
     "train": lambda s: _rested(s, "train"),
     "play": lambda s: _rested(s, "play"),
+    "knead": lambda s: _rested(s, "knead"),
+    **{use: can_make(use) for use in RECIPES},
 }
 
 

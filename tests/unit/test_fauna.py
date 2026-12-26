@@ -515,6 +515,7 @@ def test_a_stag_is_hunted_with_a_bow(monkeypatch, roll):
     _throw(world, level, hero, bow, stag)
     assert world.has_component(stag, "Beast") is (roll == 2)
     assert len(_lying(world, "game_meat")) == (3 if roll == 20 else 0)
+    assert len(_lying(world, "hide")) == (roll == 20)
     assert world.get_component(doe, "Beast").fright
     before = _at(world, doe)
     fauna.stir(world, level, hero)

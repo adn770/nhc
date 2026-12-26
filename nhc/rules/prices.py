@@ -199,6 +199,7 @@ ITEM_PRICES: dict[str, int] = {
     "quill_and_ink":       1,
     "blank_book":          300,
     "twine":               5,
+    "hide":                6,
     "glue":                1,
     "grease":              1,
     "soap":                1,

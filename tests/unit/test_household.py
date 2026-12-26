@@ -349,3 +349,32 @@ def test_a_level_saved_before_a_field_existed_still_plays():
     room.level = pickle.loads(pickle.dumps(room.level))
     assert room.level.told == set() and room.level.spent == set()
     room.do(MoveAction(room.hero, 0, 1))
+
+
+# ── the tools of a trade ─────────────────────────────────────
+
+@pytest.mark.parametrize("thing, given, left, made", [
+    ("tanning-frame", ["hide"] * 3, ["hide"], ["leather_armor"]),
+    ("tanning-frame", ["hide"], ["hide"], []),
+    ("loom", ["twine"] * 2, [], ["rope"]),
+    ("chopping-block", ["game_meat"], [], ["dried_meat"] * 2),
+    ("chopping-block", ["fish"], ["fish"], []),
+])
+def test_a_trade_makes_one_thing_of_another(thing, given, left, made):
+    from nhc.core.actions._spot import Spot
+    room = Room(thing, items=given)
+    use = THINGS[thing].use
+    spot = Spot(room.world, room.level, room.hero, thing, 4, 3)
+    ready = house.READY[use](spot)
+    said, spent = house.WORKS[use](spot)
+    assert ready is bool(made) and said and not spent
+    assert room.carried() == left and room.lying() == made
+
+
+def test_one_bakes_a_loaf_a_day():
+    from nhc.core.actions._spot import Spot
+    room = Room("dough-table")
+    spot = Spot(room.world, room.level, room.hero, "dough-table", 4, 3)
+    house.WORKS["knead"](spot)
+    house.WORKS["knead"](spot)
+    assert room.lying() == ["bread"]

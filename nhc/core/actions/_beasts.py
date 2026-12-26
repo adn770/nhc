@@ -104,9 +104,10 @@ def fell(world: "World", target: int, hit: bool) -> list[Event]:
         return [MessageEvent(text=_msg("fauna.missed", world, target=target))]
     many = HABITS[world.get_component(target, "Beast").thing].meat
     said = _msg("fauna.felled", world, target=target, many=many)
-    for _ in range(many):
+    # The large ones leave their hide too.
+    for item in ["game_meat"] * many + ["hide"] * (many > 1):
         world.create_entity({
-            **EntityRegistry.get_item("game_meat"),
+            **EntityRegistry.get_item(item),
             "Position": Position(at.x, at.y, at.level_id)})
     world.destroy_entity(target)
     return [MessageEvent(text=said)]

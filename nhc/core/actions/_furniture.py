@@ -34,7 +34,6 @@ FINDS: dict[str, list[tuple]] = {
              ("rations", 0.03)],
     "baking": [("bread", 0.5), ("bread", 0.2)],
     "larder": [("dried_meat", 0.3), ("game_meat", 0.2)],
-    "hides": [("twine", 0.15), ("gambeson", 0.03)],
     "tools": [("nails", 0.15), ("twine", 0.10), ("iron_tongs", 0.05),
               ("crowbar", 0.04)],
     "grave": [("gold", 0.20, "2d6")],

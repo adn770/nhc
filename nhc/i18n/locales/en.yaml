@@ -1590,6 +1590,16 @@ house:
   play_alone: "You pluck a few strings. There is nobody to hear it."
   play_enough: "They have heard you enough for today."
 
+craft:
+  tan_done: "You scrape, soak and stretch the hides, and cut from them a suit of leather."
+  tan_nothing: "A frame to stretch hides on. With two of them you could make a suit of leather."
+  weave_done: "You twist the twine, strand over strand, into a good rope."
+  weave_nothing: "It wants thread. With two balls of twine you could twist a rope."
+  cure_done: "You cut the game in strips, and rub salt into them. They will keep."
+  cure_nothing: "A block and a cleaver. Game could be cut here, and salted to keep."
+  knead_done: "You knead, wait, and knead again. The loaf comes out crooked, and it is good."
+  knead_enough: "You have baked enough for one day."
+
 book:
   "0": "On Bees and Their Tempers"
   "1": "A Hundred Dishes with Turnip"
@@ -2284,6 +2294,10 @@ items:
     name: "Honeycomb"
     short: "a dripping honeycomb"
     long: "Wild honey, still in the wax. Worth a sting or two."
+  hide:
+    name: "Hide"
+    short: "a raw hide"
+    long: "Stiff, and it smells. A tanner would know what to do with it."
   game_meat:
     name: "Game Meat"
     short: "a cut of game"

@@ -1664,6 +1664,16 @@ house:
   play_alone: "Haces sonar cuatro cuerdas. No hay nadie para oírlo."
   play_enough: "Hoy ya te han oído bastante."
 
+craft:
+  tan_done: "Raspas, remojas y estiras las pieles, y cortas de ellas una armadura de cuero."
+  tan_nothing: "Un bastidor para estirar pieles. Con dos podrías hacer una armadura de cuero."
+  weave_done: "Vas trenzando el cordel, cabo sobre cabo, hasta hacer una buena cuerda."
+  weave_nothing: "Le falta hilo. Con dos rollos de cordel podrías trenzar una cuerda."
+  cure_done: "Cortas la caza en tiras y las frotas con sal. Así se conservarán."
+  cure_nothing: "Un tajo y un hacha de carnicero. Aquí se podría cortar carne de caza y salarla."
+  knead_done: "Amasas, esperas y vuelves a amasar. El pan sale torcido, pero está bien bueno."
+  knead_enough: "Hoy ya has amasado bastante."
+
 book:
   "0": "De las abejas y su genio"
   "1": "Cien platos de nabo"
@@ -2361,6 +2371,11 @@ items:
     gender: "m"
     short: "un panal que gotea"
     long: "Miel silvestre, aún en la cera. Bien vale algún picotazo."
+  hide:
+    name: "Piel cruda"
+    gender: "f"
+    short: "una piel cruda"
+    long: "Acartonada y maloliente. Un curtidor sabría sacarle provecho."
   game_meat:
     name: "Carne de caza"
     gender: "f"

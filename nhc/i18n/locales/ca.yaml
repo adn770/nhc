@@ -1733,6 +1733,16 @@ house:
   play_alone: "Fas sonar quatre cordes. No hi ha ningú per escoltar-ho."
   play_enough: "Avui ja t'han sentit prou."
 
+craft:
+  tan_done: "Rasques, remulles i estires les pells, i en talles una armadura de cuir."
+  tan_nothing: "Un bastidor per estirar-hi pells. Amb dues en podries fer una armadura de cuir."
+  weave_done: "Vas trenant el cordill, cap sobre cap, fins a fer-ne una bona corda."
+  weave_nothing: "Hi falta fil. Amb dos rotlles de cordill podries trenar una corda."
+  cure_done: "Talles la caça a tires i les fregues amb sal. Així es conservaran."
+  cure_nothing: "Un tallador i una destral de carnisser. S'hi podria tallar carn de caça i salar-la."
+  knead_done: "Pastes, esperes i tornes a pastar. El pa surt tort, però és ben bo."
+  knead_enough: "Avui ja has pastat prou."
+
 book:
   "0": "De les abelles i el seu geni"
   "1": "Cent plats de nap"
@@ -2505,6 +2515,11 @@ items:
     gender: "f"
     short: "una bresca que regalima"
     long: "Mel boscana, encara dins la cera. Bé val alguna picada."
+  hide:
+    name: "Pell crua"
+    gender: "f"
+    short: "una pell crua"
+    long: "Encartonada i pudent. Un adober en sabria treure profit."
   game_meat:
     name: "Carn de caça"
     gender: "f"
