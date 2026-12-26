@@ -104,3 +104,24 @@ def test_ferns_and_leaves_may_hide_somebody(monkeypatch):
     rolls(monkeypatch, 1)
     for thing, who in (("fern", "fern_hisses"), ("lily-pads", "pads_leap")):
         assert work(Room(thing), thing) == ([t(f"leavings.{who}")], True)
+
+
+def test_a_window_shows_the_land_from_upstairs(monkeypatch):
+    room = Room("window")
+    rolls(monkeypatch, 3)
+    assert work(room, "window") == ([t("leavings.window_stared")], True)
+    rolls(monkeypatch, 20)
+    assert work(room, "window") == ([t("leavings.window_still")], True)
+    room.level.floor_index = 1
+    spot = spot_of(room, "window")
+    seen = []
+    monkeypatch.setattr(
+        lv, "look_out", lambda s: seen.append(s) or (["far"], True))
+    spot.hex_world = object()
+    assert lv.look_through(spot) == (["far"], True) and seen
+
+
+def test_the_light_of_stained_glass_heals():
+    room = Room("stained-window", hp=5)
+    said, spent = work(room, "stained-window")
+    assert spent and room.of("Health").current > 5

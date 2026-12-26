@@ -14,6 +14,7 @@ from nhc.core.actions._devices import _hurt
 from nhc.core.actions._engines import _foes
 from nhc.core.actions._helpers import _msg
 from nhc.core.actions._oddments import _or_else
+from nhc.core.actions._outdoors import look_out
 from nhc.core.actions._spot import Outcome, Spot, found
 from nhc.core.events import MessageEvent
 from nhc.dungeon.settle import open_ways
@@ -139,11 +140,27 @@ def knock_prop(spot: Spot) -> Outcome:
     return said, True
 
 
+def look_through(spot: Spot) -> Outcome:
+    """From a window high up one sees the land; from the others, the
+    neighbours."""
+    if (spot.level.floor_index or 0) > 0 and spot.hex_world is not None:
+        return look_out(spot)
+    roll = d20()
+    word = ("stared" if roll <= 5 else "street" if roll <= 10
+            else "weather" if roll <= 15 else "still")
+    return [t(f"leavings.window_{word}")], True
+
+
+def stand_in_light(spot: Spot) -> Outcome:
+    return [t("leavings.glass", hp=spot.heal(roll_dice("1d4")))], True
+
+
 WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "take torch": take_torch, "drain lantern": drain_lantern,
     "bend bars": bend_bars, "untie": untie, "valve": turn_valve,
     "part": part_ferns, "brine": scrape_salt, "reflection": look_in_puddle,
     "snap": snap_stone, "channel": drink_from_channel,
     "pads": look_under_pads, "speak": speak_from_dais,
-    "knock": knock_prop,
+    "knock": knock_prop, "window": look_through,
+    "stained glass": stand_in_light,
 }

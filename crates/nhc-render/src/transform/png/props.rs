@@ -650,8 +650,11 @@ mod tests {
         for (i, p) in PROPS.iter().enumerate() {
             assert!(!p.shapes.is_empty(), "{}", p.name);
             assert!(PROPS[..i].iter().all(|q| q.name != p.name), "{}", p.name);
-            if p.name == "smoking-chimney" {
-                continue; // The wind takes the smoke.
+            // The wind takes the smoke, windows are in the wall and light
+            // falls where it will.
+            if ["smoking-chimney", "window", "stained-window", "daylight",
+                "stained-light"].contains(&p.name) {
+                continue;
             }
             for shape in p.shapes {
                 let points: Vec<(f32, f32)> = match *shape {

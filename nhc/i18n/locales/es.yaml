@@ -3547,6 +3547,11 @@ greenery:
   pillar_hollow: "Das unos golpecitos al pilar, y una piedra se mueve. ¡Dentro hay un escondrijo!"
 
 leavings:
+  window_stared: "Miras por la ventana. Al otro lado, alguien te miraba a ti."
+  window_street: "Miras por la ventana. La gente va y viene, y nadie levanta la cabeza."
+  window_weather: "Miras por la ventana. Por el color del cielo, mañana hará bueno. O no."
+  window_still: "Miras por la ventana. No se mueve ni una hoja."
+  glass: "La luz de la vidriera te cae encima, roja y azul y de oro. Te hace bien. (+{hp} PV)"
   lantern: "El farol está seco. Alguien lo ha pensado antes que tú."
   lantern_burns: "¡El farol quema más de lo que parece! (-{damage} PV)"
   bars_hold: "Tiras de los barrotes hasta que te zumban los oídos. No se mueven."

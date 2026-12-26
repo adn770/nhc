@@ -47,6 +47,12 @@ const ASH_DARK: Color = Color::rgba(0x7C, 0x71, 0x67, 1.0);
 const ASH_TOP: Color = Color::rgba(0x9E, 0x94, 0x86, 1.0);
 const DYED_BLUE: Color = Color::rgba(0x58, 0x74, 0x98, 1.0);
 const DYED_GREEN: Color = Color::rgba(0x6A, 0x86, 0x5C, 1.0);
+const PANE: Color = Color::rgba(0xD6, 0xE8, 0xEE, 1.0);
+const DAYLIGHT: Color = Color::rgba(0xFF, 0xE9, 0xA0, 0.30);
+const GLASS_RED: Color = Color::rgba(0xC8, 0x5A, 0x50, 0.42);
+const GLASS_GOLD: Color = Color::rgba(0xE8, 0xC4, 0x58, 0.42);
+const GLASS_BLUE: Color = Color::rgba(0x5C, 0x86, 0xC0, 0.42);
+const GLASS_GREEN: Color = Color::rgba(0x74, 0xA4, 0x60, 0.42);
 const BARK: Color = Color::rgba(0x6E, 0x62, 0x56, 1.0);
 pub(super) const STRAW: Color = Color::rgba(0xE2, 0xCC, 0x84, 1.0);
 const WATER: Color = Color::rgba(0x9C, 0xC4, 0xD8, 1.0);
@@ -2929,5 +2935,31 @@ pub(crate) const PROPS: &[Prop] = &[
         L(&[(0.62, 0.56), (0.78, 0.80)], 1.1), L(&[(0.57, 0.58), (0.62, 0.56), (0.65, 0.51)], 0.8),
         L(&[(0.60, 0.62), (0.65, 0.60), (0.68, 0.55)], 0.8), D(0.79, 0.82, 0.028, SHADE, 0.0),
         L(&[(0.24, 0.84), (0.50, 0.76)], 1.1),
+    ]),
+    // ── Windows: the wall they are in is at the back ──
+    one("window", &[
+        R(0.10, -0.17, 0.90, 0.17, WOOD, 1.2), R(0.18, -0.09, 0.82, 0.09, PANE, 0.8),
+        L(&[(0.50, -0.09), (0.50, 0.09)], 1.0),
+        L(&[(0.26, 0.05), (0.33, -0.05)], 0.5), L(&[(0.60, 0.05), (0.67, -0.05)], 0.5),
+    ]),
+    one("stained-window", &[
+        R(0.06, -0.17, 0.94, 0.17, STONE_DARK, 1.2),
+        R(0.12, -0.09, 0.28, 0.09, CLOTH, 0.6), R(0.28, -0.09, 0.44, 0.09, BRASS, 0.6),
+        R(0.44, -0.09, 0.56, 0.09, DYED_BLUE, 0.6), R(0.56, -0.09, 0.72, 0.09, BRASS, 0.6),
+        R(0.72, -0.09, 0.88, 0.09, DYED_GREEN, 0.6),
+    ]),
+    // The light starts a square behind, at the window.
+    one("daylight", &[
+        P(&[(0.18, -0.82), (0.48, -0.82), (0.47, 0.95), (-0.02, 0.95)], DAYLIGHT, 0.0),
+        P(&[(0.52, -0.82), (0.82, -0.82), (1.02, 0.95), (0.53, 0.95)], DAYLIGHT, 0.0),
+        P(&[(0.18, -0.82), (0.48, -0.82), (0.475, 0.25), (0.05, 0.25)], DAYLIGHT, 0.0),
+        P(&[(0.52, -0.82), (0.82, -0.82), (0.95, 0.25), (0.525, 0.25)], DAYLIGHT, 0.0),
+    ]),
+    one("stained-light", &[
+        P(&[(0.12, -0.82), (0.28, -0.82), (0.16, 0.95), (-0.10, 0.95)], GLASS_RED, 0.0),
+        P(&[(0.28, -0.82), (0.44, -0.82), (0.40, 0.95), (0.16, 0.95)], GLASS_GOLD, 0.0),
+        P(&[(0.44, -0.82), (0.56, -0.82), (0.60, 0.95), (0.40, 0.95)], GLASS_BLUE, 0.0),
+        P(&[(0.56, -0.82), (0.72, -0.82), (0.84, 0.95), (0.60, 0.95)], GLASS_GOLD, 0.0),
+        P(&[(0.72, -0.82), (0.88, -0.82), (1.10, 0.95), (0.84, 0.95)], GLASS_GREEN, 0.0),
     ]),
 ];

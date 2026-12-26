@@ -3461,6 +3461,11 @@ greenery:
   pillar_hollow: "You tap the pillar, and a stone moves. There is a hiding place inside!"
 
 leavings:
+  window_stared: "You look through the window. On the other side, somebody was looking at you."
+  window_street: "You look through the window. People come and go, and nobody looks up."
+  window_weather: "You look through the window. By the colour of the sky, tomorrow will be fine. Or not."
+  window_still: "You look through the window. Not a leaf is moving."
+  glass: "The light of the stained glass falls on you, red and blue and gold. It does you good. (+{hp} HP)"
   lantern: "The lantern is dry. Somebody has thought of it before."
   lantern_burns: "The lantern is hotter than it looks! (-{damage} HP)"
   bars_hold: "You pull at the bars until your ears ring. They do not budge."

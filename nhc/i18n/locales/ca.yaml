@@ -3828,6 +3828,11 @@ greenery:
   pillar_hollow: "Dones uns copets al pilar, i una pedra es mou. A dins hi ha un amagatall!"
 
 leavings:
+  window_stared: "Mires per la finestra. A l'altra banda, algú et mirava a tu."
+  window_street: "Mires per la finestra. La gent va i ve, i ningú no aixeca el cap."
+  window_weather: "Mires per la finestra. Pel color del cel, demà farà bon dia. O no."
+  window_still: "Mires per la finestra. No es mou ni una fulla."
+  glass: "La llum del vitrall et cau a sobre, vermella i blava i d'or. Et fa bé. (+{hp} PV)"
   lantern: "El fanal és eixut. Algú hi ha pensat abans que tu."
   lantern_burns: "El fanal crema més que no sembla! (-{damage} PV)"
   bars_hold: "Estires els barrots fins que et xiulen les orelles. No es mouen gens."

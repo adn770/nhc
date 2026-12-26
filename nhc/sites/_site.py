@@ -413,6 +413,7 @@ def assemble_site(
     from nhc.sites._precincts import lay_precinct
     from nhc.sites._surrounds import settle_in
     from nhc.sites._walls import close_walls
+    from nhc.sites._windows import open_windows
     if kind == "tower":
         from nhc.sites.tower import assemble_tower
         site = assemble_tower(
@@ -475,6 +476,7 @@ def assemble_site(
                       garden)
         for building in site.buildings:
             furnish_building(building, use_of(kind, building))
+    open_windows(site, kind)
     lay_biome_ground(site.surface, biome)
     close_walls(site)
     return site

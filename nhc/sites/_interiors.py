@@ -11,7 +11,10 @@ import random
 
 from nhc.dungeon.building import Building
 from nhc.dungeon.furnish import furnish_room
-from nhc.dungeon.model import Level, Room, SurfaceType
+from nhc.dungeon.model import (
+    CrossShape, Decor, Level, Room, SurfaceType,
+)
+from nhc.dungeon.placing import covered
 
 # Use of a building → rooms of the ground floor, the next, and so on;
 # the last line serves for whatever floors remain.
@@ -103,6 +106,43 @@ def furnish_building(building: Building, use: str) -> None:
                 continue
             furnish_room(floor, room, kind, random.Random(
                 f"{building.id}:{index}:{i}:furniture"))
+            if kind == "temple" and isinstance(room.shape, CrossShape):
+                _fill_cross(floor, room)
+
+
+def _fill_cross(floor: Level, room: Room) -> None:
+    """Benches on both sides of the nave of a temple that is a cross,
+    before its altar, and a chapel at the end of each arm."""
+    own = room.floor_tiles()
+    r = room.rect
+    # Those of any temple would stand in the crossing.
+    floor.decor = [d for d in floor.decor if d.thing != "bench"]
+    middle = [y for y in range(r.y, r.y2) if (r.x, y) in own]
+    nave = [x for x in range(r.x, r.x2) if (x, r.y) in own]
+    kept = {(x + i, y + j) for x, y, tile in floor.iter_world()
+            if tile.feature for i in (-1, 0, 1) for j in (-1, 0, 1)}
+    kept |= {s for d in floor.decor for s in covered(d)}
+
+    def put(thing: str, x: int, y: int, **kw: object) -> None:
+        new = Decor(thing, x, y, **kw)
+        squares = covered(new)
+        if squares <= own - kept:
+            floor.decor.append(new)
+            kept.update(squares)
+
+    each = (len(nave) - 1) // 2     # with an aisle between them
+    for y in range(middle[-1] + 1, r.y2 - 1, 2):
+        for i in range(each):
+            put("bench", nave[i], y, facing="north")
+            put("bench", nave[-1 - i], y, facing="north")
+    at = middle[len(middle) // 2]
+    for x, facing, inward in ((r.x, "east", 1), (r.x2 - 1, "west", -1)):
+        put("statue", x, at, facing=facing)
+        put("candelabrum", x, at - 1)
+        put("candelabrum", x, at + 1)
+        put("cushions", x + 2 * inward, at)
+    put("round-rug", nave[len(nave) // 2], at, size=min(
+        len(nave), len(middle)) * 0.7)
 
 
 def _lay_floor(
