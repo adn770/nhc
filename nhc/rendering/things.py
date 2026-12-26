@@ -430,6 +430,8 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
     _p("stalagmite", "estalagmita", "estalagmita", solid=True, use="snap"),
     _p("dead-tree", "arbre mort", "árbol muerto",
        use="dead wood"),
+    _p("blasted-tree", "arbre fulminat", "árbol fulminado",
+       solid=True, use="dead wood"),
     _p("fir", "avet", "abeto", turns=False, use="shake"),
     _p("snowy-fir", "avet nevat", "abeto nevado", turns=False, use="shake"),
     _p("snowy-bush", "arbust nevat", "arbusto nevado", turns=False,
@@ -860,6 +862,7 @@ AFTER_USE: dict[str, str] = {
     "hanging-herbs": "", "hanging-meat": "", "berry-bush": "bush",
     "spent-arrows": "", "fallen-arms": "", "stalagmite": "rubble",
     "timber-prop": "rubble", "barricade": "rubble", "dead-tree": "stump",
+    "blasted-tree": "stump",
     "raft": "plank", "crystal": "", "ice-block": "puddle",
     "force-cage": "metal-plate",
     "loaf": "", "fruit-bowl": "", "bottles": "", "flasks": "", "candle": "",
@@ -874,7 +877,9 @@ def seen_as(thing: str, used: bool) -> str:
 def worn(level: "Level") -> int:
     """How many things of a level no longer look as they did."""
     decor, spent = getattr(level, "decor", ()), getattr(level, "spent", ())
-    return sum(d.used and d.thing in AFTER_USE for d in decor) + sum(
+    # Nothing is blasted till a storm does it.
+    return sum((d.used and d.thing in AFTER_USE)
+               + (d.thing == "blasted-tree") for d in decor) + sum(
         FEATURE_THINGS.get(tile.feature or "", ("",))[0] in AFTER_USE
         for at in spent if (tile := level.tile_at(*at)) is not None)
 

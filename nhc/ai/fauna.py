@@ -30,6 +30,7 @@ Square = tuple[int, int]
 
 REACH = 14          # squares from the hero where they are about at all
 NOSE = 5            # how far they smell something to eat
+WET = ("rain", "storm", "blizzard")     # what sends them under a tree
 DREAD = 5           # how near a monster may come
 PREY_SIGHT = 9      # how far a fox sees a hen
 HEARING = 9         # how far a dog hears a monster
@@ -106,6 +107,7 @@ class _Scene:
                       for s in covered(d)}
         hour = getattr(world.time_of_day, "name", "")
         self.night, self.morning = hour == "NIGHT", hour == "MORNING"
+        self.wet = getattr(world, "weather", "") in WET
         from nhc.ai.behavior import PEACEFUL_BEHAVIORS
         self.foes = [
             (eid, ai, (at.x, at.y))
@@ -161,6 +163,8 @@ class _Turn:
         asleep = self.scene.night and self.habit.way in ("herd", "fowl")
         special = None if asleep else getattr(self, f"as_{self.habit.way}", None)
         if self.crows():
+            return
+        if self.shelters():
             return
         if special is not None and special():
             return
@@ -353,6 +357,21 @@ class _Turn:
             self.beast.told = True
             self.scene.say("drinks", self.eid)
         return True
+
+    def shelters(self) -> bool:
+        """Under a tree, while it rains; the fowl of a pond like it."""
+        if (not self.scene.wet or self.habit.way == "pond"
+                or self.beast.fed):
+            return False
+        if self.beside_a_tree():
+            return self.rng.random() < 0.9
+        x, y = self.at
+        level = self.scene.level
+        trees = [(x + i, y + j) for i in range(-NOSE, NOSE + 1)
+                 for j in range(-NOSE, NOSE + 1)
+                 if (t := level.tile_at(x + i, y + j)) is not None
+                 and t.feature == "tree"]
+        return bool(trees) and self.towards(min(trees, key=self.away))
 
     # ── and each in its way ──────────────────────────────────
 

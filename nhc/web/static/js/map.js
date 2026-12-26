@@ -1589,10 +1589,44 @@ const GameMap = {
     });
   },
 
+  /** The lightning, or the sparks that tell where it will fall. */
+  _drawBolt(ctx, effect, cx, cy, t) {
+    const cs = this.cellSize;
+    ctx.globalAlpha = 1 - t;
+    ctx.lineJoin = "round";
+    const bolt = new Path2D();
+    if (effect === "spark") {
+      // Little ones round the top of a tree, that come and go.
+      for (let i = 0; i < 7; i++) {
+        const a = i * 0.9 + Math.floor(t * 6) * 0.5;
+        const [x, y] = [cx + Math.cos(a) * cs * 0.8, cy + Math.sin(a) * cs * 0.8];
+        bolt.moveTo(x, y);
+        bolt.lineTo(x + cs * 0.14, y - cs * 0.10);
+        bolt.lineTo(x + cs * 0.10, y + cs * 0.10);
+        bolt.lineTo(x + cs * 0.26, y - cs * 0.02);
+      }
+    } else {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
+      ctx.fillRect(0, 0, this.mapW, this.mapH);
+      const high = [0.5, -0.35, 0.6, -0.1, 0.45, 0];
+      high.forEach((off, i) => {
+        const y = cy - (high.length - 1 - i) * cs * 1.3;
+        if (i === 0) bolt.moveTo(cx + off * cs, y);
+        else bolt.lineTo(cx + off * cs, y);
+      });
+    }
+    for (const [ink, wide] of [["#2a2540", 7], ["#ffe98a", 3.6]]) {
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = effect === "spark" ? wide * 0.6 : wide;
+      ctx.stroke(bolt);
+    }
+  },
+
   /**
    * Play a transient visual effect on a tile.
    * "dig_treasure" — fading-to-black circle.
    * "dig_hole"     — fading-to-black square.
+   * "spark", "lightning" — on a tree in a storm.
    */
   playEffect(effect, gx, gy) {
     const cs = this.cellSize;
@@ -1620,6 +1654,8 @@ const GameMap = {
       } else if (effect === "dig_hole") {
         const half = cs * 0.44;
         ctx.fillRect(cx - half, cy - half, half * 2, half * 2);
+      } else if (effect === "spark" || effect === "lightning") {
+        this._drawBolt(ctx, effect, cx, cy, t);
       }
 
       ctx.restore();

@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from nhc.ai import fauna
 from nhc.ai.behavior import decide_action
-from nhc.core import game_input, game_ticks
+from nhc.core import game_input, game_ticks, sky_ticks
 from nhc.core.death import DeathHandler
 from nhc.core.hex_session import HexSession
 from nhc.core.npc_interactions import NpcInteractions
@@ -4876,6 +4876,7 @@ class Game:
         game_ticks.tick_hunger,
         game_ticks.tick_stairs_proximity,
         game_ticks.tick_room_text,
+        sky_ticks.tick_sky,
     )
 
     def _apply_turn_ticks(self) -> None:

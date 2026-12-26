@@ -22,6 +22,8 @@ class World:
         # site / structure, else None. Synced by Game's slow-drift
         # site clock so AI schedules can read it (design/town_life.md).
         self.time_of_day = None
+        # What falls from the sky on the level in play, or "" indoors.
+        self.weather = ""
 
     def create_entity(self, components: dict[str, Any] | None = None) -> EntityId:
         """Create a new entity, optionally with initial components."""

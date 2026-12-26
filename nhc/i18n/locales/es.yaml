@@ -3756,3 +3756,12 @@ sky:
   falls:
     night: "Se hace de noche, y más allá de tu luz todo son sombras."
     morning: "Clarea: la noche se ha acabado."
+  bolt: "un rayo"
+  thunder: "Retumba un trueno."
+  hair_rises: "Se te eriza el cabello: ¡el rayo busca el árbol que tienes al lado!"
+  tree_crackles: "La copa de un árbol chispea y crepita."
+  strikes: "¡Un rayo cae de lleno en un árbol y lo parte de arriba abajo!"
+  struck_you: "El rayo te sacude: pierdes {damage} puntos de vida."
+  struck: "El rayo alcanza a {target}: {damage} puntos de daño."
+  cold_bites: "El frío de la ventisca te muerde hasta los huesos. Te haría falta un fuego o un techo."
+  sand_in_eyes: "¡El viento te llena los ojos de arena y no ves nada!"

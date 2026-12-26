@@ -3670,3 +3670,12 @@ sky:
   falls:
     night: "Night falls, and past your light there is nothing but shadows."
     morning: "It grows light: the night is over."
+  bolt: "a bolt of lightning"
+  thunder: "Thunder rolls."
+  hair_rises: "Your hair stands on end: the lightning is looking for the tree beside you!"
+  tree_crackles: "The top of a tree sparks and crackles."
+  strikes: "Lightning strikes a tree and splits it from top to bottom!"
+  struck_you: "The lightning shakes you: you lose {damage} hit points."
+  struck: "The lightning hits {target} for {damage} damage."
+  cold_bites: "The cold of the blizzard bites to the bone. You could do with a fire or a roof."
+  sand_in_eyes: "The wind fills your eyes with sand, and you cannot see!"

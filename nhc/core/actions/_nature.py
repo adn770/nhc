@@ -292,7 +292,9 @@ def fish(world: "World", level: Level, actor: int) -> list[Event]:
                         FurnitureUsed(entity=actor, x=at[0], y=at[1])]
             if not spot.carries("fishing_rod"):
                 return []
-            if d20() + spot.stat("wisdom") < 13:
+            # They bite better while it rains.
+            wet = 4 if getattr(world, "weather", "") == "rain" else 0
+            if d20() + spot.stat("wisdom") + wet < 13:
                 return [MessageEvent(text=t("nature.fish_none"))]
             spot.drop([("fish", 1.0)])
             level.spent.add(at)

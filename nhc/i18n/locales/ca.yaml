@@ -4037,3 +4037,12 @@ sky:
   falls:
     night: "Es fa de nit, i més enllà del teu llum tot són ombres."
     morning: "Clareja: la nit s'ha acabat."
+  bolt: "un llamp"
+  thunder: "Retruny un tro."
+  hair_rises: "Se t'ericen els cabells: el llamp busca l'arbre que tens al costat!"
+  tree_crackles: "La copa d'un arbre espurneja i crepita."
+  strikes: "Un llamp cau de ple en un arbre i el parteix de dalt a baix!"
+  struck_you: "El llamp et sacseja: perds {damage} punts de vida."
+  struck: "El llamp toca {target}: {damage} punts de dany."
+  cold_bites: "El fred del torb et mossega fins al moll de l'os. Et caldria un foc o un sostre."
+  sand_in_eyes: "El vent t'omple els ulls de sorra i no hi veus!"
