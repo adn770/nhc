@@ -25,6 +25,7 @@ from nhc.dungeon.model import (
 from nhc.hexcrawl.model import DungeonRef
 from nhc.sites._ground import beside_doors, cultivate, path_to_edge
 from nhc.sites._interiors import furnish_building, use_of
+from nhc.sites._holdings import add_holdings
 from nhc.sites._livestock import stock_yard
 from nhc.sites._types import SiteTier
 from nhc.sites._site import (
@@ -42,11 +43,11 @@ from nhc.sites._site import (
 # buildable area.
 FARM_SURFACE_WIDTH: dict[SiteTier, int] = {
     SiteTier.TINY: 17,
-    SiteTier.SMALL: 32,
+    SiteTier.SMALL: 38,
 }
 FARM_SURFACE_HEIGHT: dict[SiteTier, int] = {
     SiteTier.TINY: 12,
-    SiteTier.SMALL: 24,
+    SiteTier.SMALL: 28,
 }
 FARM_FARMHOUSE_POS: dict[SiteTier, tuple[int, int]] = {
     SiteTier.TINY: (5, 3),
@@ -105,6 +106,11 @@ def assemble_farm(
         farmhouse_pos[0], farmhouse_pos[1],
         farmhouse_size[0], farmhouse_size[1],
     )
+    # Of itself the house is always up on the left and the barn down on
+    # the right: each farm turns them its own way.
+    turns = random.Random(f"{site_id}:turns")
+    across, down = turns.random() < 0.5, turns.random() < 0.5
+    farmhouse_rect = _turned(farmhouse_rect, tier, across, down)
     farmhouse_shape = _pick_shape(rng)
     farmhouse_floors = rng.randint(*FARM_FLOOR_COUNT_RANGE)
     farmhouse_descent: DungeonRef | None = None
@@ -127,6 +133,7 @@ def assemble_farm(
             barn_pos[0], barn_pos[1],
             barn_size[0], barn_size[1],
         )
+        barn_rect = _turned(barn_rect, tier, across, down)
         barn_shape = RectShape()  # barns are always rect
         barn_floors = rng.randint(1, 2)
         barn = _build_farm_building(
@@ -161,10 +168,21 @@ def assemble_farm(
         path_to_edge(surface, next(iter(site.building_doors)))
     for building in buildings:
         furnish_building(building, use_of("farm", building))
+    held = beside_doors(site)
+    if tier is not SiteTier.TINY:
+        held |= add_holdings(site, held)
     cultivate(surface, site_id, share=0.75, at_most=6,
-              keep_off=beside_doors(site), pasture=tier is not SiteTier.TINY)
+              keep_off=held, pasture=tier is not SiteTier.TINY)
     stock_yard(site, beside_doors(site))
     return site
+
+
+def _turned(r: Rect, tier: SiteTier, across: bool, down: bool) -> Rect:
+    """Where a building goes on a farm seen in a mirror."""
+    return Rect(
+        FARM_SURFACE_WIDTH[tier] - r.x2 if across else r.x,
+        FARM_SURFACE_HEIGHT[tier] - r.y2 if down else r.y,
+        r.width, r.height)
 
 
 def _scatter_farm_trees(

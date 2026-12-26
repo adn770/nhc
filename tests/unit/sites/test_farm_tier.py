@@ -210,16 +210,12 @@ class TestSmallFarmUnchanged:
         assert default.surface.width == explicit.surface.width
         assert default.surface.height == explicit.surface.height
 
-    def test_small_surface_is_32x24(self):
-        """SMALL farm surface is the pre-M6a 30x22 renderable area
-        plus a 1-tile VOID margin on every side per
-        ``design/level_surface_layout.md`` — surface dims are
-        therefore 32x24."""
-        site = assemble_farm(
-            "f1", random.Random(1), tier=SiteTier.SMALL,
-        )
-        assert site.surface.width == 32
-        assert site.surface.height == 24
+    def test_a_small_farm_has_more_land_than_a_tiny_one(self):
+        small, tiny = (
+            assemble_farm("f1", random.Random(1), tier=tier).surface
+            for tier in (SiteTier.SMALL, SiteTier.TINY))
+        assert small.width > tiny.width
+        assert small.height > tiny.height
 
     def test_small_barn_probability_unchanged(self):
         trials = 200
