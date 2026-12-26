@@ -3526,6 +3526,33 @@ brink:
 
 
 # ── What others left behind them ──
+machines:
+  bellows: "Le das al fuelle. Las cenizas se avivan un momento y vuelven a apagarse."
+  bellows_spark: "Le das al fuelle, ¡y una chispa te salta a la manga! (-{damage} PV)"
+  stone: "Haces rodar la roca. Tierra húmeda y unas cochinillas."
+  stone_heavy: "Empujas la roca con el hombro. Está a gusto donde está."
+  stone_crawls: "Haces rodar la roca, ¡y lo que dormía debajo se desenrosca!"
+  helm: "El puente se ilumina y dibuja el cielo tal como era hace muchísimo tiempo."
+  helm_shows: "El puente dibuja la tierra vista desde arriba. Hay un lugar marcado {direction}: {place}."
+  notices: "Avisos viejos, unos encima de otros: una cabra perdida, una recompensa, un baile."
+  notices_place: "Uno de los avisos explica cómo llegar a un lugar {direction}: {place}."
+  screen_snow: "La pantalla se llena de nieve gris, y después de nada."
+  screen_rooms: "La pantalla enseña una sala tras otra. Ahora ya conoces el lugar."
+  gate: "La luz te traga y te suelta en otra parte."
+  gate_dark: "La luz tiembla. No tiene adónde llevarte."
+  pod: "La cápsula aún guarda la forma de quien dormía en ella."
+  engine: "El motor tose, da tres vueltas y calla para siempre."
+  engine_doors: "El motor brama. Por todas partes se oyen puertas que se abren con un clac."
+  engine_steam: "¡El motor te escupe un chorro de vapor! (-{damage} PV)"
+  pump: "La bomba gime y da agua fresca y limpia. (+{hp} PV)"
+  pump_rust: "La bomba gime y saca una cucharada de óxido."
+  cage: "La jaula se apaga. Dentro solo había luz."
+  cage_wakes: "La jaula se apaga. ¡Lo que encerraba llevaba tiempo esperándolo!"
+  cage_burns: "Los barrotes de luz te queman los dedos. (-{damage} PV)"
+  seed: "Abres la semilla. La pulpa huele a lluvia."
+  seed_hard: "La cáscara es dura como un cuerno. Te haría falta una hoja."
+  seed_dust: "La semilla revienta en polvo dorado, y el suelo empieza a mecerse."
+
 oddments:
   plinth: "La parte de arriba del pedestal cede un poco. Debe de haber forma de girarla."
   plinth_turns: "La parte de arriba del pedestal gira y se abre una portezuela en el lateral."

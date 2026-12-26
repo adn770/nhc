@@ -3440,6 +3440,33 @@ brink:
 
 
 # ── What others left behind them ──
+machines:
+  bellows: "You work the bellows. The ashes glow for a moment and go dull again."
+  bellows_spark: "You work the bellows, and a spark leaps into your sleeve! (-{damage} HP)"
+  stone: "You roll the boulder over. Damp earth and a few woodlice."
+  stone_heavy: "You put your shoulder to the boulder. It is comfortable where it is."
+  stone_crawls: "You roll the boulder over, and what slept under it uncoils!"
+  helm: "The helm lights up and draws the sky as it was a very long time ago."
+  helm_shows: "The helm draws the land from above. A place is marked to the {direction}: {place}."
+  notices: "Old notices, one on top of another: a lost goat, a reward, a dance."
+  notices_place: "One of the notices tells the way to a place to the {direction}: {place}."
+  screen_snow: "The screen fills with grey snow, and then with nothing."
+  screen_rooms: "The screen shows one room after another. Now you know this place."
+  gate: "The light swallows you, and lets you go somewhere else."
+  gate_dark: "The light flickers. It has nowhere to take you."
+  pod: "The pod still has the shape of whoever slept in it."
+  engine: "The engine coughs, turns three times and is quiet for ever."
+  engine_doors: "The engine roars. All over the place, doors unlock with a clack."
+  engine_steam: "The engine spits a jet of steam at you! (-{damage} HP)"
+  pump: "The pump groans and gives cold, clean water. (+{hp} HP)"
+  pump_rust: "The pump groans and gives a spoonful of rust."
+  cage: "The cage goes out. There was nothing in it but light."
+  cage_wakes: "The cage goes out. What it held had been waiting for this!"
+  cage_burns: "The bars of light burn your fingers. (-{damage} HP)"
+  seed: "You split the seed. The pulp smells of rain."
+  seed_hard: "The husk is as hard as horn. You would need a blade."
+  seed_dust: "The seed bursts in golden dust, and the ground begins to sway."
+
 oddments:
   plinth: "The top of the pedestal gives a little. There must be a way to turn it."
   plinth_turns: "The top of the pedestal turns, and a small door opens in its side."

@@ -3807,6 +3807,33 @@ brink:
 
 
 # ── What others left behind them ──
+machines:
+  bellows: "Manxes una estona. Les cendres s'encenen un moment i es tornen a apagar."
+  bellows_spark: "Manxes, i una guspira et salta a la màniga! (-{damage} PV)"
+  stone: "Fas rodolar la roca. Terra humida i quatre porquets de Sant Antoni."
+  stone_heavy: "Empenys la roca amb l'espatlla. S'hi troba bé, on és."
+  stone_crawls: "Fas rodolar la roca, i allò que hi dormia a sota es desenrosca!"
+  helm: "El pont s'il·lumina i dibuixa el cel tal com era fa moltíssim temps."
+  helm_shows: "El pont dibuixa la terra vista des de dalt. Hi ha un lloc marcat {direction}: {place}."
+  notices: "Avisos vells, els uns damunt dels altres: una cabra perduda, una recompensa, un ball."
+  notices_place: "Un dels avisos explica com arribar a un lloc {direction}: {place}."
+  screen_snow: "La pantalla s'omple de neu grisa, i després de no res."
+  screen_rooms: "La pantalla ensenya una sala rere l'altra. Ara ja coneixes el lloc."
+  gate: "La llum se t'empassa i et deixa anar en un altre lloc."
+  gate_dark: "La llum tremola. No té on portar-te."
+  pod: "La càpsula encara guarda la forma de qui hi dormia."
+  engine: "El motor estossega, fa tres voltes i calla per sempre."
+  engine_doors: "El motor brama. Pertot arreu se senten portes que s'obren amb un clac."
+  engine_steam: "El motor t'escup un raig de vapor! (-{damage} PV)"
+  pump: "La bomba gemega i raja aigua fresca i neta. (+{hp} PV)"
+  pump_rust: "La bomba gemega i treu una cullerada de rovell."
+  cage: "La gàbia s'apaga. A dins només hi havia llum."
+  cage_wakes: "La gàbia s'apaga. El que tancava feia temps que ho esperava!"
+  cage_burns: "Els barrots de llum et cremen els dits. (-{damage} PV)"
+  seed: "Obres la llavor. La polpa fa olor de pluja."
+  seed_hard: "La closca és dura com una banya. Et caldria una fulla."
+  seed_dust: "La llavor rebenta en pols daurada, i el terra comença a gronxar-se."
+
 oddments:
   plinth: "La part de dalt del pedestal cedeix una mica. Deu haver-hi manera de girar-la."
   plinth_turns: "La part de dalt del pedestal gira, i s'obre una porteta al costat."

@@ -35,10 +35,11 @@ HANDED = [("iron_tongs", 0.3), ("drill", 0.3), ("lens", 0.3),
 HEARD = 8       # hexes from which a dish hears of a place
 
 
-def _or_else(spot: Spot, table: list[tuple], word: str) -> list[str]:
+def _or_else(spot: Spot, table: list[tuple], word: str,
+             of: str = "oddments") -> list[str]:
     """What there is, or how there is nothing."""
     names = spot.drop(table)
-    return found(spot, names) if names else [t(f"oddments.{word}")]
+    return found(spot, names) if names else [t(f"{of}.{word}")]
 
 
 def turn_plinth(spot: Spot) -> Outcome:
