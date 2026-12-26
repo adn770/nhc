@@ -60,8 +60,10 @@ def test_the_round_trip_keeps_the_plan(theme, seed):
         assert kept >= 0.9 * len(rolled.rooms), (before, after)
 
 
-def test_who_lives_there_is_kept():
-    rolled = _roll("dungeon", 2)
+# (in 7 there is a room with floor for a figure and no more)
+@pytest.mark.parametrize("seed", [2, 7])
+def test_who_lives_there_is_kept(seed):
+    rolled = _roll("dungeon", seed)
     again = compile_level(parse_place(freeze(rolled, "r"))).level
 
     def count(level: Level, kind: str) -> int:

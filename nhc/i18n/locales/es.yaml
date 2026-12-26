@@ -3557,6 +3557,20 @@ shove:
   chasm: "{target} pierde pie y cae al vacío."
   lava: "{target} tropieza y mete los pies en la roca fundida. (-{damage} PV)"
 
+holes:
+  stuck: "La trampilla no se mueve. Quizá con más empuje, o con una palanca."
+  dark_below: "La trampilla se alza con un gemido. Debajo hay otro piso, y ninguna luz."
+  down: "Te dejas caer."
+  nothing_under: "Bajo la trampilla solo hay polvo y un olor a manzanas viejas."
+  sky: "Por el agujero del techo cae un rayo de luz. No pasaría ni un gato."
+  too_high: "Por el agujero del techo se ve otro piso. Con una escalera o un gancho llegarías."
+  room_above: "Por el agujero del techo se ve otro piso, y tienes con qué subir."
+  up: "Trepas por el agujero y sales al piso de arriba, lleno de polvo."
+  slip: "Bajas al foso más deprisa de lo que querías. (-{damage} PV)"
+  empty_pit: "En el fondo del foso solo hay barro."
+  spiked: "Un pincho te araña mientras metes el brazo. (-{damage} PV)"
+  only_bones: "Entre los pinchos solo quedan huesos."
+
 brink:
   title_lava: "Roca fundida. El aire tiembla encima."
   lay: "Poner el tablón"

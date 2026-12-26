@@ -3840,6 +3840,20 @@ shove:
   chasm: "{target} perd peu i cau daltabaix."
   lava: "{target} ensopega i fica els peus a la roca fosa. (-{damage} PV)"
 
+holes:
+  stuck: "La trapa no es mou. Potser amb més empenta, o amb una palanca."
+  dark_below: "La trapa s'alça amb un gemec. A sota hi ha un altre pis, i cap llum."
+  down: "T'hi deixes caure."
+  nothing_under: "Sota la trapa només hi ha pols i una olor de pomes velles."
+  sky: "Pel forat del sostre cau un raig de claror. No hi passaria ni un gat."
+  too_high: "Pel forat del sostre es veu un altre pis. Amb una escala o un ganxo hi arribaries."
+  room_above: "Pel forat del sostre es veu un altre pis, i tens amb què enfilar-t'hi."
+  up: "T'enfiles pel forat i surts al pis de dalt, ple de pols."
+  slip: "Baixes a la fossa més de pressa que no volies. (-{damage} PV)"
+  empty_pit: "Al fons de la fossa només hi ha fang."
+  spiked: "Una punxa t'esgarrapa mentre hi fiques el braç. (-{damage} PV)"
+  only_bones: "Entre les punxes només queden ossos."
+
 brink:
   title_lava: "Roca fosa. L'aire hi tremola."
   lay: "Posar-hi el tauló"

@@ -3471,6 +3471,20 @@ shove:
   chasm: "{target} loses its footing and goes over the edge."
   lava: "{target} stumbles into the molten rock. (-{damage} HP)"
 
+holes:
+  stuck: "The trapdoor does not move. Perhaps with a harder pull, or with a crowbar."
+  dark_below: "The trapdoor lifts with a groan. There is another floor below, and no light."
+  down: "You let yourself drop."
+  nothing_under: "Under the trapdoor there is only dust, and a smell of old apples."
+  sky: "A ray of light falls through the hole in the ceiling. Not even a cat would fit."
+  too_high: "Through the hole in the ceiling you see another floor. A ladder or a hook would get you there."
+  room_above: "Through the hole in the ceiling you see another floor, and you have the means to climb."
+  up: "You climb through the hole and come out on the floor above, covered in dust."
+  slip: "You go down into the pit faster than you meant to. (-{damage} HP)"
+  empty_pit: "At the bottom of the pit there is only mud."
+  spiked: "A spike scratches you as you reach in. (-{damage} HP)"
+  only_bones: "Among the spikes there are only bones left."
+
 brink:
   title_lava: "Molten rock. The air shivers over it."
   lay: "Lay the plank across"

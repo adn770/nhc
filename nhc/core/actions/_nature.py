@@ -24,6 +24,7 @@ from nhc.core.actions import _traces as traces
 from nhc.core.actions import _machines as machines
 from nhc.core.actions import _leavings as leavings
 from nhc.core.actions import _greenery as greenery
+from nhc.core.actions import _holes as holes
 from nhc.core.actions import _countryside as countryside
 from nhc.core.actions import _tableware as tableware
 from nhc.core.actions._furniture import FINDS, rummage
@@ -184,7 +185,7 @@ WORKS: dict[str, Callable[[Spot], Outcome]] = {
     **oddments.WORKS,
     **machines.WORKS,
     **leavings.WORKS, **greenery.WORKS,
-    **countryside.WORKS, **tableware.WORKS,
+    **countryside.WORKS, **tableware.WORKS, **holes.WORKS,
     "fire": cook_or_warm_up,
 }
 

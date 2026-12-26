@@ -43,20 +43,31 @@ SCENES: dict[str, tuple[str, ...]] = {
     "watchers": ("stone guardian in corners", "crack x2"),
     "fallen-star": ("fallen star at centre", "crack x3"),
     "crystals": ("crystal x3", "small boulder x3"),
+    "trapdoor": ("trapdoor at centre size 1.4", "crate x2 in corner sw",
+                 "torn web"),
+    "pitfall": ("spiked pit at centre size 1.8", "skull x2",
+                "spent arrows x2", "bloodstain"),
+    "dug-pit": ("pit at centre size 1.6", "small boulder x3", "rope"),
+    "hole-above": ("ceiling hole at centre size 1.8", "rubble x3",
+                   "ladder"),
 }
 _ANYWHERE = ("last-stand", "cold-camp", "cave-in", "webs", "dripping",
-             "rats", "drag-marks", "forgotten-goods")
+             "rats", "drag-marks", "forgotten-goods", "pitfall",
+             "trapdoor", "hole-above")
 SCENES_OF: dict[str, tuple[str, ...]] = {
     "dungeon": (*_ANYWHERE, "fallen-idol", "rite", "old-well", "colonnade",
                 "card-game", "broken-jars", "watchers", "damp-growth"),
     "crypt": (*_ANYWHERE, "fallen-idol", "rite", "wake", "colonnade",
               "standing-stones", "broken-jars", "watchers"),
     "cave": ("last-stand", "cold-camp", "cave-in", "webs", "dripping", "rats",
-             "damp-growth", "crystals", "standing-stones", "fallen-star"),
+             "damp-growth", "crystals", "standing-stones", "fallen-star",
+             "dug-pit", "hole-above"),
     "castle": ("last-stand", "cold-camp", "forgotten-goods", "webs", "rats",
-               "old-well", "colonnade", "card-game", "broken-jars"),
+               "old-well", "colonnade", "card-game", "broken-jars",
+               "trapdoor"),
     "abyss": ("last-stand", "rite", "drag-marks", "fallen-idol", "watchers",
-              "crystals", "fallen-star", "standing-stones", "cave-in"),
+              "crystals", "fallen-star", "standing-stones", "cave-in",
+              "pitfall", "dug-pit"),
 }
 
 SCENE_SHARE = 0.6       # of the rooms of no kind

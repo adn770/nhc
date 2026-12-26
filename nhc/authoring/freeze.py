@@ -33,7 +33,7 @@ def freeze(level: Level, place_id: str, seed: int = 0) -> str:
     cave = any(isinstance(r.shape, CaveShape) for r in level.rooms)
     marks, legend = _things(level, notes)
     squares = _squares(level, marks, notes)
-    numbered = _number(level, squares)
+    numbered = _number(level, squares, notes)
     xs, ys = [x for x, _ in squares], [y for _, y in squares]
     rows = [
         "".join(squares.get((x, y), " ")
@@ -114,11 +114,20 @@ def _squares(level: Level, marks: dict[Square, str],
     return squares
 
 
-def _number(level: Level, squares: dict[Square, str],
+def _cramped(room: Room, squares: dict[Square, str]) -> bool:
+    """Whether a number of two figures does not fit in a room."""
+    own = {s for s in room.floor_tiles() if squares.get(s) == "."}
+    return not any((x + 1, y) in own for x, y in own)
+
+
+def _number(level: Level, squares: dict[Square, str], notes: list[str],
             ) -> list[tuple[int, Room]]:
-    """Write the rooms' numbers on free floor near their middles."""
+    """Write the rooms' numbers on free floor near their middles. Those
+    with little of it come first, for the numbers of one figure."""
     numbered = []
     order = sorted(level.rooms, key=lambda r: (r.rect.y, r.rect.x))
+    if len(order) > 9:
+        order.sort(key=lambda r: not _cramped(r, squares))
     for room in order:
         own = {s for s in room.floor_tiles() if squares.get(s) == "."}
         number = len(numbered) + 1
@@ -128,7 +137,14 @@ def _number(level: Level, squares: dict[Square, str],
             (x, y) for x, y in own
             if all((x + i, y) in own for i in range(len(text)))]
         if not spots:
-            continue            # no room to write it: it stays unnumbered
+            # No room to write it: it stays unnumbered.
+            own = room.floor_tiles()
+            lost = Counter(e.entity_id for e in level.entities
+                           if (e.x, e.y) in own
+                           and e.entity_type in ("creature", "item"))
+            notes += [f"{n} {what} in a room too full to have a number "
+                      "was left out" for what, n in sorted(lost.items())]
+            continue
         x, y = min(spots, key=lambda s: (
             abs(s[0] - cx) + abs(s[1] - cy), s[1], s[0]))
         for i, digit in enumerate(text):
