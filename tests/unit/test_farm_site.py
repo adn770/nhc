@@ -16,6 +16,7 @@ import pytest
 from nhc.dungeon.model import LShape, RectShape, SurfaceType, Terrain
 from nhc.sites._types import SiteTier
 from nhc.sites._site import Site
+from nhc.dungeon.placing import SIDES
 from nhc.sites.farm import (
     FARM_BARN_PROBABILITY,
     FARM_DESCENT_PROBABILITY,
@@ -67,7 +68,7 @@ class TestFarmBuildings:
             site = assemble_farm("f1", random.Random(seed))
             for b in site.buildings:
                 seen.add(type(b.base_shape).__name__)
-        assert seen <= {"RectShape", "LShape"}
+        assert seen <= {"RectShape", "LShape", "CircleShape"}
 
     def test_farmhouse_has_entry_door_on_perimeter(self):
         """At least one ground-floor door sits on the perimeter — the
@@ -190,3 +191,48 @@ class TestFarmDeterminism:
         s1 = assemble_farm("f1", random.Random(42))
         s2 = assemble_farm("f1", random.Random(42))
         assert len(s1.buildings) == len(s2.buildings)
+
+
+class TestFarmsDiffer:
+    SITES = [assemble_farm(f"f{s}", random.Random(s)) for s in range(80)]
+
+    def test_houses_and_barns_are_of_many_sizes(self):
+        houses = {(b.width, b.height) for s in self.SITES
+                  for b in [s.buildings[0].base_rect]}
+        barns = {(type(b.base_shape).__name__, b.base_rect.width,
+                  b.base_rect.height)
+                 for s in self.SITES for b in s.buildings[1:]}
+        assert len(houses) >= 5
+        assert len(barns) >= 5
+
+    def test_all_stands_on_the_map_and_apart(self):
+        for site in self.SITES:
+            surface = site.surface
+            took = set()
+            for b in site.buildings:
+                own = b.base_shape.floor_tiles(b.base_rect)
+                assert not own & took, site.id
+                took |= own
+                for x, y in own:
+                    assert (1 < x < surface.width - 2
+                            and 1 < y < surface.height - 2), site.id
+
+    def test_some_have_a_trodden_yard_between_the_two(self):
+        yards = 0
+        for site in self.SITES:
+            for patch in site.surface.patches:
+                if patch.kind != "dirt" or len(site.buildings) < 2:
+                    continue
+                near = {(x + i, y + j) for x, y in patch.squares
+                        for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))}
+                yards += all(
+                    near & b.base_shape.floor_tiles(b.base_rect)
+                    for b in site.buildings)
+        assert yards >= 10
+
+    def test_the_doors_of_each_house_open_outwards(self):
+        for site in self.SITES:
+            for (x, y), (bid, bx, by) in site.building_doors.items():
+                b = next(b for b in site.buildings if b.id == bid)
+                dx, dy = SIDES[b.ground.tile_at(bx, by).door_side]
+                assert (bx + dx, by + dy) == (x, y), site.id

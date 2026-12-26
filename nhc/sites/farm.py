@@ -19,9 +19,10 @@ from nhc.dungeon.generators._stairs import (
 from nhc.dungeon.interior._floor import build_building_floor
 from nhc.dungeon.interior.registry import ARCHETYPE_CONFIG
 from nhc.dungeon.model import (
-    Level, LShape, Rect, RectShape, RoomShape, SurfaceType,
-    Terrain, Tile,
+    CircleShape, GroundPatch, Level, LShape, Rect, RectShape, RoomShape,
+    SurfaceType, Terrain, Tile,
 )
+from nhc.dungeon.placing import SIDES, Square
 from nhc.hexcrawl.model import DungeonRef
 from nhc.sites._ground import beside_doors, cultivate, path_to_edge
 from nhc.sites._interiors import furnish_building, use_of
@@ -29,8 +30,8 @@ from nhc.sites._holdings import add_holdings
 from nhc.sites._livestock import stock_yard
 from nhc.sites._types import SiteTier
 from nhc.sites._site import (
-    Site, outside_neighbour, paint_outer_grass_ring, paint_surface_doors,
-    stamp_building_door,
+    Site, is_clipped_corner_tile, outside_neighbour,
+    paint_outer_grass_ring, paint_surface_doors, stamp_building_door,
 )
 
 
@@ -57,14 +58,17 @@ FARM_FARMHOUSE_SIZE: dict[SiteTier, tuple[int, int]] = {
     SiteTier.TINY: (7, 6),
     SiteTier.SMALL: (8, 7),
 }
-FARM_BARN_POS: dict[SiteTier, tuple[int, int] | None] = {
-    SiteTier.TINY: None,
-    SiteTier.SMALL: (19, 11),
-}
-FARM_BARN_SIZE: dict[SiteTier, tuple[int, int] | None] = {
-    SiteTier.TINY: None,
-    SiteTier.SMALL: (6, 6),
-}
+# The houses and the barns there are where there is room to choose; a
+# barn is always smaller than its house.
+FARM_HOUSES: tuple[tuple[int, int], ...] = (
+    (8, 7), (10, 6), (7, 9), (11, 6), (9, 8))
+FARM_BARNS: tuple[tuple[RoomShape, int, int], ...] = (
+    (RectShape(), 6, 6), (RectShape(), 9, 4), (RectShape(), 4, 9),
+    (RectShape(), 8, 5), (CircleShape(), 7, 7))
+# How the two stand: across the farm from each other, or side by side or
+# one below the other with a trodden yard between them.
+FARM_LAYOUTS = ("apart", "beside", "below")
+FARM_YARD = 4
 FARM_BARN_PROBABILITY: dict[SiteTier, float] = {
     SiteTier.TINY: 0.0,
     SiteTier.SMALL: 0.5,
@@ -100,15 +104,17 @@ def assemble_farm(
     descent; ``SMALL`` keeps the macro-feature defaults
     (optional barn + occasional descent).
     """
-    farmhouse_pos = FARM_FARMHOUSE_POS[tier]
-    farmhouse_size = FARM_FARMHOUSE_SIZE[tier]
-    farmhouse_rect = Rect(
-        farmhouse_pos[0], farmhouse_pos[1],
-        farmhouse_size[0], farmhouse_size[1],
-    )
+    # (What the farm is like is drawn apart from what is in it.)
+    turns = random.Random(f"{site_id}:turns")
+    pos, size = FARM_FARMHOUSE_POS[tier], FARM_FARMHOUSE_SIZE[tier]
+    layout = turns.choice(FARM_LAYOUTS)
+    barn_shape, *barn_size = turns.choice(FARM_BARNS)
+    if tier is not SiteTier.TINY:
+        size = turns.choice(FARM_HOUSES)
+    farmhouse_rect = Rect(*pos, *size)
+    barn_rect = _beside(farmhouse_rect, tuple(barn_size), layout, turns)
     # Of itself the house is always up on the left and the barn down on
     # the right: each farm turns them its own way.
-    turns = random.Random(f"{site_id}:turns")
     across, down = turns.random() < 0.5, turns.random() < 0.5
     farmhouse_rect = _turned(farmhouse_rect, tier, across, down)
     farmhouse_shape = _pick_shape(rng)
@@ -122,19 +128,11 @@ def assemble_farm(
     )
 
     buildings = [farmhouse]
-    barn_pos = FARM_BARN_POS[tier]
-    barn_size = FARM_BARN_SIZE[tier]
-    if (
-        barn_pos is not None
-        and barn_size is not None
-        and rng.random() < FARM_BARN_PROBABILITY[tier]
-    ):
-        barn_rect = Rect(
-            barn_pos[0], barn_pos[1],
-            barn_size[0], barn_size[1],
-        )
+    yard: set[Square] = set()
+    if rng.random() < FARM_BARN_PROBABILITY[tier]:
         barn_rect = _turned(barn_rect, tier, across, down)
-        barn_shape = RectShape()  # barns are always rect
+        if layout != "apart":
+            yard = _between(farmhouse_rect, barn_rect)
         barn_floors = rng.randint(1, 2)
         barn = _build_farm_building(
             f"{site_id}_barn", barn_shape, barn_rect,
@@ -168,13 +166,43 @@ def assemble_farm(
         path_to_edge(surface, next(iter(site.building_doors)))
     for building in buildings:
         furnish_building(building, use_of("farm", building))
-    held = beside_doors(site)
+    held = beside_doors(site) | yard
     if tier is not SiteTier.TINY:
         held |= add_holdings(site, held)
     cultivate(surface, site_id, share=0.75, at_most=6,
               keep_off=held, pasture=tier is not SiteTier.TINY)
     stock_yard(site, beside_doors(site))
+    if yard:
+        # Trodden by the beasts and by those who go from one to the other.
+        for at in yard:
+            surface.tile_at(*at).feature = None
+        surface.patches.append(GroundPatch("dirt", yard))
     return site
+
+
+def _beside(
+    house: Rect, size: tuple[int, int], layout: str, rng: random.Random,
+) -> Rect:
+    """Where the barn goes, seen from its house."""
+    w, h = size
+    if layout == "beside":
+        return Rect(house.x2 + FARM_YARD, house.y + rng.randint(0, 3), w, h)
+    if layout == "below":
+        w, h = max(w, h), min(w, h)
+        return Rect(house.x + rng.randint(0, 3), house.y2 + FARM_YARD, w, h)
+    return Rect(22 + rng.randint(0, 3), 14 + rng.randint(0, 2), w, h)
+
+
+def _between(a: Rect, b: Rect) -> set[Square]:
+    """The ground between two buildings which stand side by side or one
+    below the other, as far as both of them go."""
+    x0, y0 = min(a.x, b.x), min(a.y, b.y)
+    x1, y1 = max(a.x2, b.x2), max(a.y2, b.y2)
+    if a.x2 <= b.x or b.x2 <= a.x:
+        x0, x1 = min(a.x2, b.x2), max(a.x, b.x)
+    else:
+        y0, y1 = min(a.y2, b.y2), max(a.y, b.y)
+    return {(x, y) for x in range(x0, x1) for y in range(y0, y1)}
 
 
 def _turned(r: Rect, tier: SiteTier, across: bool, down: bool) -> Rect:
@@ -362,7 +390,8 @@ def _place_entry_door(
         if not has_wall:
             continue
         nb = outside_neighbour(building, px, py)
-        if nb is None or nb in blocked:
+        if (nb is None or nb in blocked
+                or is_clipped_corner_tile(building, px, py)):
             continue
         candidates.append((px, py))
     if not candidates:
@@ -375,11 +404,17 @@ def _place_entry_door(
 def _find_entry_doors(
     building: Building,
 ) -> list[tuple[int, int]]:
-    """Return every ``door_closed`` tile on the building's perimeter."""
+    """Every ``door_closed`` tile on the building's perimeter that opens
+    outwards: a door between two rooms may be next to the wall too."""
     ground = building.ground
+    inside = building.base_shape.floor_tiles(building.base_rect)
     out: list[tuple[int, int]] = []
     for (px, py) in building.shared_perimeter():
-        if ground.tile_at(px, py).feature == "door_closed":
+        tile = ground.tile_at(px, py)
+        if tile.feature != "door_closed":
+            continue
+        dx, dy = SIDES[tile.door_side]
+        if (px + dx, py + dy) not in inside:
             out.append((px, py))
     return out
 

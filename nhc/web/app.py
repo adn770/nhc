@@ -1251,11 +1251,11 @@ def create_app(
         # Phase 8.5 drops the `building_id is not None` branch.
         # build_floor_ir resolves both via the `site=` param.
         from nhc.rendering.ir_emitter import (
-            SCHEMA_MAJOR, SCHEMA_MINOR, build_floor_ir,
+            SCHEMA_MAJOR, SCHEMA_MINOR, build_floor_ir, drawing_seed,
         )
         nir = bytes(build_floor_ir(
             level,
-            seed=session.game.seed or 0,
+            seed=drawing_seed(session.game.seed, level.id),
             hatch_distance=config.hatch_distance,
             site=site,
         ))

@@ -1209,6 +1209,76 @@ fn draw_wing(
     }
 }
 
+/// One in so many long roofs slopes at its ends too.
+const HIPPED: u64 = 3;
+
+/// The four slopes of a hipped roof over a box, each from its eave
+/// (first two points) to the ridge, which is as far from every eave.
+fn hips(x: f32, y: f32, w: f32, h: f32) -> [Vec<(f32, f32)>; 4] {
+    let half = w.min(h) / 2.0;
+    let (a, b) = if w >= h {
+        ((x + half, y + half), (x + w - half, y + half))
+    } else {
+        ((x + half, y + half), (x + half, y + h - half))
+    };
+    let (nw, ne) = ((x, y), (x + w, y));
+    let (se, sw) = ((x + w, y + h), (x, y + h));
+    if w >= h {
+        [vec![nw, ne, b, a], vec![ne, se, b], vec![se, sw, a, b],
+         vec![sw, nw, a]]
+    } else {
+        [vec![nw, ne, a], vec![ne, se, b, a], vec![se, sw, b],
+         vec![sw, nw, a, b]]
+    }
+}
+
+fn draw_hipped(
+    bbox: (f32, f32, f32, f32),
+    sub_pattern: RoofTilePattern,
+    sunlit: &[(u8, u8, u8); 3],
+    shadow: &[(u8, u8, u8); 3],
+    seed: u64,
+    painter: &mut dyn Painter,
+) {
+    let (x, y, w, h) = bbox;
+    let (cx, cy) = (x + w / 2.0, y + h / 2.0);
+    let mut lines = PathOps::new();
+    for slope in hips(x, y, w, h) {
+        let (a, b) = (slope[0], slope[1]);
+        let long = ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt();
+        let (ux, uy) = ((b.0 - a.0) / long, (b.1 - a.1) / long);
+        let (mx, my) = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+        let deep = w.min(h) / 2.0;
+        let tone = facet_tone(
+            if ux.abs() > 0.5 { 0.0 } else { mx - cx },
+            if ux.abs() > 0.5 { my - cy } else { 0.0 });
+        let palette = lerp_palette(shadow, sunlit, tone);
+        let mut face = PathOps::new();
+        append_ring(&mut face, &slope);
+        painter.fill_path(&face, &rgb_paint(palette[1], 1.0), FillRule::Winding);
+        if is_textured(sub_pattern) {
+            painter.push_clip(&face, FillRule::Winding);
+            // Along the eave, and up from it (the corners go clockwise).
+            painter.push_transform(Transform {
+                sx: ux, kx: -uy, tx: a.0, ky: uy, sy: ux, ty: a.1,
+            });
+            let mut rng = RoofRng::new(seed);
+            paint_pattern(
+                sub_pattern, (0.0, 0.0, long, deep), &palette,
+                &mut rng, painter);
+            painter.pop_transform();
+            painter.pop_clip();
+        }
+        // The hip at the end of each eave, and the ridge.
+        lines.move_to(Vec2::new(b.0, b.1));
+        lines.line_to(Vec2::new(slope[2].0, slope[2].1));
+        if slope.len() == 4 {
+            lines.line_to(Vec2::new(slope[3].0, slope[3].1));
+        }
+    }
+    painter.stroke_path(&lines, &rgb_paint((0, 0, 0), 1.0), &ridge_stroke());
+}
+
 /// Polygon-driven inner roof painter — invoked by the canonical
 /// RoofOp dispatch (`super::roof_op::draw`). The caller looks the
 /// region up in `regions`, extracts the polygon + shape_tag +
@@ -1262,6 +1332,20 @@ pub(super) fn draw_roof_polygon(
     } else {
         false
     };
+    let hipped = matches!(mode, Mode::Gable)
+        && polygon.len() == 4
+        && pw.max(ph) > 1.12 * pw.min(ph)
+        && RoofRng::new(seed ^ 0x41B5).inner.next_u64() % HIPPED == 0;
+    if hipped {
+        draw_hipped(bbox, sub_pattern, &sunlit, &shadow, seed, painter);
+        if is_textured(sub_pattern) {
+            eaves(polygon, painter);
+        }
+        if pushed {
+            painter.pop_clip();
+        }
+        return;
+    }
     let parts = match mode {
         Mode::Gable => wings(polygon),
         _ => None,
@@ -1437,6 +1521,40 @@ mod tests {
         let s = shingle_stroke();
         assert_eq!(s.width, SHINGLE_STROKE_WIDTH);
         assert_eq!(s.line_cap, LineCap::Butt);
+    }
+
+    #[test]
+    fn the_slopes_of_a_hipped_roof_cover_it_once() {
+        let area = |ring: &[(f32, f32)]| {
+            let n = ring.len();
+            (0..n).map(|i| {
+                let (a, b) = (ring[i], ring[(i + 1) % n]);
+                a.0 * b.1 - b.0 * a.1
+            }).sum::<f32>() / 2.0
+        };
+        for (w, h) in [(90.0, 40.0), (40.0, 90.0)] {
+            let slopes = hips(10.0, 20.0, w, h);
+            let whole: f32 = slopes.iter().map(|s| area(s)).sum();
+            assert!((whole - w * h).abs() < 0.1, "{whole}");
+            assert!(slopes.iter().all(|s| area(s) > 0.0));
+        }
+    }
+
+    #[test]
+    fn some_long_roofs_are_hipped_and_most_are_not() {
+        use crate::painter::test_util::MockPainter;
+        let polygon = [(0.0, 0.0), (96.0, 0.0), (96.0, 64.0), (0.0, 64.0)];
+        let many = (0..60u64).filter(|seed| {
+            // (A gable has two fills, a hipped roof one for each slope.)
+            let mut mock = MockPainter::default();
+            draw_roof_polygon(
+                &mut mock, &polygon, RoofStyle::Gable, RoofTilePattern(99),
+                "#8A5A3A", *seed, None);
+            mock.calls.iter().filter(|c| {
+                matches!(c, crate::painter::test_util::PainterCall::FillPath(..))
+            }).count() == 4
+        }).count();
+        assert!((10..=30).contains(&many), "{many} of 60");
     }
 
     #[test]

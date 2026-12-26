@@ -15,8 +15,11 @@ def _farms():
 
 
 def test_the_house_is_not_always_in_the_same_corner():
-    assert len({(f.buildings[0].base_rect.x, f.buildings[0].base_rect.y)
-                for f in _farms()}) == 4
+    corners = set()
+    for f in _farms():
+        x, y = f.buildings[0].base_rect.center
+        corners.add((x < f.surface.width / 2, y < f.surface.height / 2))
+    assert len(corners) == 4
 
 
 def test_each_has_something_of_its_own_clear_of_the_houses():

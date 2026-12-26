@@ -13,6 +13,7 @@ then drives the canonical v5 emit pipeline
 from __future__ import annotations
 
 import copy
+import zlib
 from typing import Any
 
 import flatbuffers
@@ -1573,6 +1574,13 @@ def emit_site_overlays(builder: FloorIRBuilder) -> None:
 
 
 # ── Public entry ────────────────────────────────────────────────
+
+
+def drawing_seed(game_seed: int | None, level_id: str) -> int:
+    """The seed to draw a level of a game with: the same whenever it is
+    drawn again, and another for each level, or the first house of every
+    place would have one same roof."""
+    return (game_seed or 0) ^ zlib.crc32(level_id.encode())
 
 
 def build_floor_ir(
