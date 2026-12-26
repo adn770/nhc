@@ -54,10 +54,9 @@ def safe_floor_near(
                     return (nx, ny)
         frontier = nxt
 
-    for y in range(level.height):
-        for x in range(level.width):
-            if usable(x, y):
-                return (x, y)
+    for x, y, _ in level.iter_world():
+        if usable(x, y):
+            return (x, y)
 
     raise RuntimeError(
         "safe_floor_near: no walkable, feature-free tile on level"

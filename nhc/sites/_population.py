@@ -346,15 +346,11 @@ def _pick_interior_tile(
     cx = building.base_rect.x + building.base_rect.width // 2
     cy = building.base_rect.y + building.base_rect.height // 2
     candidates: list[tuple[int, int]] = []
-    for y in range(ground.height):
-        for x in range(ground.width):
-            tile = ground.tile_at(x, y)
-            if tile is None or tile.terrain != Terrain.FLOOR:
-                continue
-            if tile.feature is not None:
-                continue
-            if (x, y) in used:
-                continue
+    # (By where they are in the world: a floor begins at its house.)
+    for x, y, tile in ground.iter_world():
+        if tile.terrain != Terrain.FLOOR or tile.feature is not None:
+            continue
+        if (x, y) not in used:
             candidates.append((x, y))
     if not candidates:
         return None

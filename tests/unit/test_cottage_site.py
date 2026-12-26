@@ -101,3 +101,17 @@ def test_assemble_cottage_has_perimeter_door() -> None:
     # building_doors maps the outside neighbour of the door to the
     # building side; expect exactly one surface-door mapping.
     assert len(site.building_doors) == 1
+
+
+def test_cottages_differ_in_shape_and_place():
+    shapes, corners = set(), set()
+    for seed in range(60):
+        site = assemble_cottage(f"c{seed}", random.Random(seed))
+        (b,) = site.buildings
+        shapes.add(b.base_shape.type_name.split("_shape")[0])
+        corners.add((b.base_rect.x, b.base_rect.y))
+        assert site.building_doors
+        assert b.base_rect.x2 < site.surface.width - 4
+        assert b.base_rect.y2 < site.surface.height - 4
+    assert shapes == {"rect", "l", "circle", "octagon"}
+    assert len(corners) > 15

@@ -88,3 +88,10 @@ class TestSafeFloorNear:
         level.set_tile(0, 0, Tile(terrain=Terrain.FLOOR))
         x, y = safe_floor_near(level, 2, 2, room)
         assert (x, y) == (0, 0)
+
+
+def test_any_floor_of_the_level_will_do_when_the_room_has_none():
+    level = Level.create_empty("f", "f", 1, 5, 5, origin_x=30, origin_y=20)
+    level.set_tile(33, 23, Tile(terrain=Terrain.FLOOR))
+    room = Room(id="r", rect=Rect(31, 21, 1, 1))
+    assert safe_floor_near(level, 31, 21, room) == (33, 23)

@@ -256,6 +256,24 @@ def test_resolve_mansion_lands_noble_inside_first_building() -> None:
     assert nobles[0].level_id == site.buildings[0].ground.id
 
 
+@pytest.mark.parametrize("kind, tier, who", [
+    ("mansion", SiteTier.MEDIUM, "noble"),
+    ("cottage", SiteTier.TINY, None)])
+def test_a_house_far_from_the_corner_has_its_people(kind, tier, who):
+    """A floor begins at its house, not at the corner of the map."""
+    from nhc.sites._site import assemble_site
+    for seed in range(40):
+        site = assemble_site(kind, "m1", random.Random(seed))
+        inside = [e for e in SITE_POPULATION[(kind, tier)]
+                  if e.placement == "in_building_0"]
+        least = sum(e.count_min for e in inside)
+        got = [p for p in resolve_site_population(
+                   site, kind, tier, random.Random(seed))
+               if p.level_id == site.buildings[0].ground.id]
+        assert len(got) >= least, seed
+        assert who is None or who in {p.entity_id for p in got}, seed
+
+
 def test_resolve_tower_lands_hermit_inside_tower() -> None:
     """The tower hermit lands on the tower's ground floor (= the
     first building's ground level for the single-building site)."""

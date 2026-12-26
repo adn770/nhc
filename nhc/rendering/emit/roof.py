@@ -81,7 +81,7 @@ def _pick_style(region: Any, building: Any | None = None) -> int:
     the texture overlay via :func:`_pick_sub_pattern`.
     """
     shape_tag = _decode_id(getattr(region, "shapeTag", "") or "")
-    if shape_tag.startswith("l_shape") or shape_tag == "polygon":
+    if shape_tag.startswith("l_shape") or shape_tag in ("polygon", "cross"):
         return RoofStyle.Gable
     if shape_tag == "rect":
         outline = getattr(region, "outline", None)

@@ -48,7 +48,8 @@ MANSION_SURFACE_HEIGHT = MANSION_DIMS_BY_TIER[SiteTier.MEDIUM][1]
 MANSION_BUILDING_COUNT_RANGE = (2, 4)
 MANSION_BUILDING_WIDTH_RANGE = (6, 8)
 MANSION_BUILDING_HEIGHT = 7
-MANSION_BUILDING_Y = 5
+# The house stands at the back of its garden, or at the front of it.
+MANSION_BUILDING_YS = (5, MANSION_SURFACE_HEIGHT - 5 - MANSION_BUILDING_HEIGHT)
 MANSION_BUILDING_X_START = 4
 MANSION_FLOOR_COUNT_RANGE = (1, 2)
 MANSION_DESCENT_PROBABILITY = 0.2
@@ -83,11 +84,18 @@ def assemble_mansion(
         )
     n_buildings = rng.randint(*MANSION_BUILDING_COUNT_RANGE)
     buildings: list[Building] = []
-    x_cursor = MANSION_BUILDING_X_START
+    widths = [rng.randint(*MANSION_BUILDING_WIDTH_RANGE)
+              for _ in range(n_buildings)]
+    y = rng.choice(MANSION_BUILDING_YS)
+    # At the west of it, in the middle, or at the east.
+    spare = max(0, MANSION_SURFACE_WIDTH - 2 * MANSION_BUILDING_X_START
+                - sum(widths))
+    x_cursor = MANSION_BUILDING_X_START + (
+        0 if mage_variant else rng.choice((0, spare // 2, spare)))
     for i in range(n_buildings):
-        w = rng.randint(*MANSION_BUILDING_WIDTH_RANGE)
+        w = widths[i]
         rect = Rect(
-            x_cursor, MANSION_BUILDING_Y,
+            x_cursor, y,
             w, MANSION_BUILDING_HEIGHT,
         )
         shape = _pick_shape(rng)
@@ -104,7 +112,7 @@ def assemble_mansion(
     mage_tower: Building | None = None
     if mage_variant:
         mage_tower = _build_mage_tower(
-            f"{site_id}_mage", x_cursor + MAGE_TOWER_GAP, rng,
+            f"{site_id}_mage", x_cursor + MAGE_TOWER_GAP, y, rng,
         )
         buildings.append(mage_tower)
 
@@ -171,7 +179,7 @@ def assemble_mansion(
 
 
 def _build_mage_tower(
-    building_id: str, x: int, rng: random.Random,
+    building_id: str, x: int, y: int, rng: random.Random,
 ) -> Building:
     """Build the small octagonal tower attached to a mage mansion.
 
@@ -180,7 +188,7 @@ def _build_mage_tower(
     upper-wood material convention inherited from the mansion.
     """
     size = MAGE_TOWER_SIZE
-    rect = Rect(x, MANSION_BUILDING_Y, size, size)
+    rect = Rect(x, y, size, size)
     base_shape = OctagonShape()
     n_floors = rng.randint(*MAGE_TOWER_FLOOR_COUNT_RANGE)
     floors, stair_links = build_floors_with_stairs(

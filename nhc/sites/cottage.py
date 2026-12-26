@@ -16,11 +16,12 @@ from nhc.dungeon.generators._stairs import (
 from nhc.dungeon.interior._floor import build_building_floor
 from nhc.dungeon.interior.registry import ARCHETYPE_CONFIG
 from nhc.dungeon.model import (
-    EntityPlacement, Level, Rect, RectShape, RoomShape,
+    CircleShape, EntityPlacement, Level, LShape, OctagonShape, Rect,
+    RectShape, RoomShape,
     SurfaceType, Terrain, Tile,
 )
 from nhc.sites._site import (
-    Site, outside_neighbour, paint_surface_doors,
+    Site, is_clipped_corner_tile, outside_neighbour, paint_surface_doors,
     stamp_building_door,
 )
 from nhc.sites._types import SiteTier
@@ -43,8 +44,13 @@ COTTAGE_DIMS_BY_TIER: dict[SiteTier, tuple[int, int]] = {
 
 COTTAGE_SURFACE_WIDTH = COTTAGE_DIMS_BY_TIER[SiteTier.TINY][0]
 COTTAGE_SURFACE_HEIGHT = COTTAGE_DIMS_BY_TIER[SiteTier.TINY][1]
-COTTAGE_BUILDING_POS = (9, 7)
-COTTAGE_BUILDING_SIZE = (5, 5)
+# How far the walls stand from the edge of the map, at the least.
+COTTAGE_YARD = 6
+# The shapes of a cottage and their sizes: the second is the depth.
+COTTAGE_PLANS: tuple[tuple[str, int, int], ...] = (
+    ("rect", 5, 5), ("rect", 7, 5), ("rect", 5, 7), ("rect", 8, 5),
+    ("l", 7, 7), ("l", 8, 6), ("circle", 7, 7), ("octagon", 7, 7),
+)
 COTTAGE_GARDEN_RING = 1
 
 # Phase 4b (M5) vegetation. Cottages are small, so densities are
@@ -88,11 +94,15 @@ def assemble_cottage(
             f"cottage only supports SiteTier.TINY; got {tier!r}",
         )
 
+    plan, w, h = rng.choice(COTTAGE_PLANS)
     base_rect = Rect(
-        COTTAGE_BUILDING_POS[0], COTTAGE_BUILDING_POS[1],
-        COTTAGE_BUILDING_SIZE[0], COTTAGE_BUILDING_SIZE[1],
-    )
-    shape: RoomShape = RectShape()
+        rng.randint(COTTAGE_YARD, COTTAGE_SURFACE_WIDTH - COTTAGE_YARD - w),
+        rng.randint(COTTAGE_YARD, COTTAGE_SURFACE_HEIGHT - COTTAGE_YARD - h),
+        w, h)
+    shape: RoomShape = {
+        "l": LShape(rng.choice(("nw", "ne", "sw", "se"))),
+        "circle": CircleShape(), "octagon": OctagonShape(),
+    }.get(plan, RectShape())
     building = _build_cottage_building(
         f"{site_id}_cottage", shape, base_rect, rng,
     )
@@ -328,7 +338,8 @@ def _place_entry_door(
     candidates: list[tuple[int, int]] = []
     for (px, py) in building.shared_perimeter():
         tile = ground.tile_at(px, py)
-        if tile.feature is not None:
+        if tile.feature is not None or is_clipped_corner_tile(
+                building, px, py):
             continue
         for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
             nx, ny = px + dx, py + dy

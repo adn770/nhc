@@ -13,7 +13,7 @@ import random
 
 import pytest
 
-from nhc.dungeon.model import OctagonShape, RectShape, SurfaceType, Terrain
+from nhc.dungeon.model import SurfaceType, Terrain
 from nhc.sites._site import assemble_site
 from nhc.sites.temple import assemble_temple
 from nhc.hexcrawl.model import Biome
@@ -25,24 +25,30 @@ from nhc.hexcrawl.model import Biome
 
 
 class TestTempleShape:
-    def test_assemble_temple_mountain_is_octagon_stone(self) -> None:
+    def test_temples_are_of_many_plans(self) -> None:
+        def plans(biome: Biome) -> set[str]:
+            return {assemble_temple(
+                f"t{n}", random.Random(n), biome=biome,
+            ).buildings[0].base_shape.type_name for n in range(40)}
+        assert plans(Biome.FOREST) == {"rect", "cross", "circle", "octagon"}
+        assert plans(Biome.MOUNTAIN) == {"cross", "circle", "octagon"}
+
+    def test_assemble_temple_mountain_is_stone(self) -> None:
         site = assemble_temple(
             "t_mtn", random.Random(1), biome=Biome.MOUNTAIN,
         )
         assert len(site.buildings) == 1
         b = site.buildings[0]
-        assert isinstance(b.base_shape, OctagonShape)
         assert b.wall_material == "stone"
         assert b.interior_floor == "stone"
 
-    def test_assemble_temple_forest_is_rect_stone_with_garden_ring(
+    def test_assemble_temple_forest_is_stone_with_garden_ring(
         self,
     ) -> None:
         site = assemble_temple(
             "t_for", random.Random(1), biome=Biome.FOREST,
         )
         b = site.buildings[0]
-        assert isinstance(b.base_shape, RectShape)
         assert b.wall_material == "stone"
         # Forest temples get a GARDEN ring on the surface.
         garden_count = sum(

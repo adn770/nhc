@@ -1098,6 +1098,117 @@ fn paint_dome_pattern(
     }
 }
 
+/// One gable of a roof of several: the box it covers with its ridge
+/// along the middle, and how much of it is not under another.
+struct Wing {
+    bbox: (f32, f32, f32, f32),
+    horizontal: bool,
+    shown: Vec<(f32, f32)>,
+}
+
+/// The gables over an L or a cross: the wider bar whole, and the arms
+/// of the other, which run into its slope as far as their own height.
+/// `None` for any other outline.
+fn wings(polygon: &[(f32, f32)]) -> Option<Vec<Wing>> {
+    let n = polygon.len();
+    let level = |a: f32, b: f32| (a - b).abs() < 1e-3;
+    if !(n == 6 || n == 12) || (0..n).any(|i| {
+        let (a, b) = (polygon[i], polygon[(i + 1) % n]);
+        !level(a.0, b.0) && !level(a.1, b.1)
+    }) {
+        return None;
+    }
+    let marks = |of: fn(&(f32, f32)) -> f32| {
+        let mut out: Vec<f32> = polygon.iter().map(of).collect();
+        out.sort_by(f32::total_cmp);
+        out.dedup_by(|a, b| level(*a, *b));
+        out
+    };
+    let (xs, ys) = (marks(|p| p.0), marks(|p| p.1));
+    // The part of each axis that a bar along the other one takes.
+    let (across, down) = match (n, xs.len(), ys.len()) {
+        (12, 4, 4) => ((xs[1], xs[2]), (ys[1], ys[2])),
+        (6, 3, 3) => {
+            let corner = |x: f32, y: f32| {
+                polygon.iter().any(|p| level(p.0, x) && level(p.1, y))
+            };
+            let west = corner(xs[0], ys[0]) && corner(xs[0], ys[2]);
+            let north = corner(xs[0], ys[0]) && corner(xs[2], ys[0]);
+            (if west { (xs[0], xs[1]) } else { (xs[1], xs[2]) },
+             if north { (ys[0], ys[1]) } else { (ys[1], ys[2]) })
+        }
+        _ => return None,
+    };
+    let (x0, x1) = (xs[0], xs[xs.len() - 1]);
+    let (y0, y1) = (ys[0], ys[ys.len() - 1]);
+    let lying = (x0, down.0, x1 - x0, down.1 - down.0);
+    let standing = (across.0, y0, across.1 - across.0, y1 - y0);
+    let wide_lies = lying.3 >= standing.2;
+    let (main, arm) = if wide_lies { (lying, standing) } else { (standing, lying) };
+    let (l, t, r, b) = (main.0, main.1, main.0 + main.2, main.1 + main.3);
+    let mut out = vec![Wing {
+        bbox: main,
+        horizontal: wide_lies,
+        shown: vec![(l, t), (r, t), (r, b), (l, b)],
+    }];
+    // Along the arm, from its end to the main bar and into it.
+    let half = if wide_lies { arm.2 } else { arm.3 } / 2.0;
+    let ends = if wide_lies {
+        [(y0, t, half), (y1, b, -half)]
+    } else {
+        [(x0, l, half), (x1, r, -half)]
+    };
+    for (end, eave, into) in ends {
+        if level(end, eave) {
+            continue;
+        }
+        let shown = if wide_lies {
+            vec![(arm.0, end), (arm.0, eave), (arm.0 + half, eave + into),
+                 (arm.0 + arm.2, eave), (arm.0 + arm.2, end)]
+        } else {
+            vec![(end, arm.1), (eave, arm.1), (eave + into, arm.1 + half),
+                 (eave, arm.1 + arm.3), (end, arm.1 + arm.3)]
+        };
+        out.push(Wing { bbox: arm, horizontal: !wide_lies, shown });
+    }
+    Some(out)
+}
+
+fn draw_wing(
+    wing: &Wing,
+    sub_pattern: RoofTilePattern,
+    sunlit: &[(u8, u8, u8); 3],
+    shadow: &[(u8, u8, u8); 3],
+    seed: u64,
+    painter: &mut dyn Painter,
+) {
+    let (x, y, w, h) = wing.bbox;
+    let mut shown = PathOps::new();
+    append_ring(&mut shown, &wing.shown);
+    painter.push_clip(&shown, FillRule::Winding);
+    let mut rng = RoofRng::new(seed);
+    draw_gable_sides(
+        x, y, w, h, wing.horizontal, sunlit, shadow, &mut rng, painter);
+    if is_textured(sub_pattern) {
+        paint_gable_pattern(
+            sub_pattern, x, y, w, h, wing.horizontal,
+            sunlit, shadow, seed, painter);
+        painter.stroke_path(
+            &ridge_path(x, y, w, h, wing.horizontal),
+            &rgb_paint((0, 0, 0), 1.0), &ridge_stroke());
+    }
+    painter.pop_clip();
+    // The valleys, where it meets the slope of the main one.
+    if let [_, a, tip, b, _] = wing.shown[..] {
+        let mut path = PathOps::new();
+        path.move_to(Vec2::new(a.0, a.1));
+        path.line_to(Vec2::new(tip.0, tip.1));
+        path.line_to(Vec2::new(b.0, b.1));
+        painter.stroke_path(
+            &path, &rgb_paint((0, 0, 0), 0.7), &ridge_stroke());
+    }
+}
+
 /// Polygon-driven inner roof painter — invoked by the canonical
 /// RoofOp dispatch (`super::roof_op::draw`). The caller looks the
 /// region up in `regions`, extracts the polygon + shape_tag +
@@ -1151,6 +1262,22 @@ pub(super) fn draw_roof_polygon(
     } else {
         false
     };
+    let parts = match mode {
+        Mode::Gable => wings(polygon),
+        _ => None,
+    };
+    if let Some(parts) = parts {
+        for wing in &parts {
+            draw_wing(wing, sub_pattern, &sunlit, &shadow, seed, painter);
+        }
+        if is_textured(sub_pattern) {
+            eaves(polygon, painter);
+        }
+        if pushed {
+            painter.pop_clip();
+        }
+        return;
+    }
     match mode {
         Mode::Simple => draw_simple_flat(polygon, &sunlit, painter),
         Mode::Pyramid => draw_pyramid_sides(
@@ -1310,6 +1437,27 @@ mod tests {
         let s = shingle_stroke();
         assert_eq!(s.width, SHINGLE_STROKE_WIDTH);
         assert_eq!(s.line_cap, LineCap::Butt);
+    }
+
+    #[test]
+    fn an_l_has_two_gables_and_a_cross_three() {
+        let l = [(30.0, 0.0), (90.0, 0.0), (90.0, 80.0), (0.0, 80.0),
+                 (0.0, 40.0), (30.0, 40.0)];
+        let parts = wings(&l).unwrap();
+        assert_eq!(parts.len(), 2);
+        // The wider bar stands at the east; the arm points west.
+        assert_eq!(parts[0].bbox, (30.0, 0.0, 60.0, 80.0));
+        assert!(!parts[0].horizontal && parts[1].horizontal);
+        assert_eq!(parts[1].shown[2], (50.0, 60.0));
+        let cross = [(4.0, 0.0), (8.0, 0.0), (8.0, 4.0), (12.0, 4.0),
+                     (12.0, 8.0), (8.0, 8.0), (8.0, 12.0), (4.0, 12.0),
+                     (4.0, 8.0), (0.0, 8.0), (0.0, 4.0), (4.0, 4.0)];
+        let parts = wings(&cross).unwrap();
+        assert_eq!(parts.len(), 3);
+        // Of one width, they meet in the middle.
+        assert!(parts[1..].iter().all(|w| w.shown[2] == (6.0, 6.0)));
+        assert!(wings(&[(0.0, 0.0), (9.0, 0.0), (9.0, 5.0), (0.0, 5.0)])
+            .is_none());
     }
 
     #[test]

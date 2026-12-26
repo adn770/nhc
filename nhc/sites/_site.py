@@ -150,14 +150,18 @@ def outside_neighbour(
 ) -> tuple[int, int] | None:
     """Return the 4-neighbour of ``(bx, by)`` that is outside the
     building's footprint, or ``None`` when every neighbour is
-    inside the footprint (shouldn't happen for perimeter tiles)."""
+    inside the footprint (shouldn't happen for perimeter tiles).
+
+    One that is clear of the whole building goes before one in a corner
+    that its shape leaves out: at the end of the flat side of a round
+    house the door is in that side."""
     footprint = building.base_shape.floor_tiles(building.base_rect)
-    for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
-        nx, ny = bx + dx, by + dy
-        if (nx, ny) in footprint:
-            continue
-        return (nx, ny)
-    return None
+    xs, ys = zip(*footprint)
+    out = [at for at in ((bx - 1, by), (bx + 1, by), (bx, by - 1),
+                         (bx, by + 1)) if at not in footprint]
+    clear = [(x, y) for x, y in out if not (
+        min(xs) <= x <= max(xs) and min(ys) <= y <= max(ys))]
+    return next(iter(clear or out), None)
 
 
 def combined_building_bboxes(

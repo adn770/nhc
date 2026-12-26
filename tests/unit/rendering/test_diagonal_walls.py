@@ -162,6 +162,33 @@ class TestDoorPlacementOnDiagonal:
                     f"seed={seed} {bid}: door at ({x},{y}) sits on a "
                     f"clipped corner")
 
+    def test_nor_do_those_of_cottages_and_temples(self):
+        from nhc.sites.cottage import assemble_cottage
+        from nhc.sites.temple import assemble_temple
+        for assemble in (assemble_cottage, assemble_temple):
+            for seed in range(40):
+                site = assemble("k", random.Random(seed))
+                (building,) = site.buildings
+                assert site.building_doors
+                for _, x, y in site.building_doors.values():
+                    assert not is_clipped_corner_tile(building, x, y), (
+                        assemble.__name__, seed)
+
+    def test_a_door_opens_clear_of_the_house(self):
+        from nhc.sites.temple import assemble_temple
+        from nhc.sites.tower import assemble_tower
+        for assemble in (assemble_temple, assemble_tower):
+            for seed in range(40):
+                site = assemble("k", random.Random(seed))
+                (b,) = site.buildings
+                xs, ys = zip(*b.base_shape.floor_tiles(b.base_rect))
+                for x, y in site.building_doors:
+                    if b.base_shape.type_name == "cross":
+                        continue    # it may be in the crook of an arm
+                    assert not (min(xs) <= x <= max(xs)
+                                and min(ys) <= y <= max(ys)), (
+                        assemble.__name__, seed)
+
     def test_mage_residence_doors_avoid_clipped_corner_tiles(self):
         """Mage residences ship circle / octagon footprints; the
         same constraint applies."""

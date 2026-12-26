@@ -216,3 +216,16 @@ class TestMansionGarden:
         for y in range(s.height):
             assert s.tile_at(0, y).terrain is Terrain.VOID
             assert s.tile_at(s.width - 1, y).terrain is Terrain.VOID
+
+
+def test_a_mansion_stands_on_any_side_of_its_garden():
+    places = set()
+    for seed in range(60):
+        site = assemble_mansion(f"m{seed}", random.Random(seed))
+        rects = [b.base_rect for b in site.buildings]
+        w, h = site.surface.width, site.surface.height
+        middle = (min(r.x for r in rects) + max(r.x2 for r in rects)) / 2
+        places.add((round((middle - w / 2) / 6), rects[0].y > h / 2))
+        assert max(r.x2 for r in rects) <= w - 4
+    assert {side for _, side in places} == {True, False}
+    assert {-1, 0, 1} <= {side for side, _ in places}

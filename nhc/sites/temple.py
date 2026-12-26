@@ -27,14 +27,14 @@ from nhc.dungeon.generators._stairs import (
 from nhc.dungeon.interior._floor import build_building_floor
 from nhc.dungeon.interior.registry import ARCHETYPE_CONFIG
 from nhc.dungeon.model import (
-    EntityPlacement, Level, OctagonShape, Rect, RectShape,
-    RoomShape, SurfaceType, Terrain, Tile,
+    CircleShape, CrossShape, EntityPlacement, Level, OctagonShape, Rect,
+    RectShape, RoomShape, SurfaceType, Terrain, Tile,
 )
 from nhc.dungeon.room_types import (
     TEMPLE_SERVICES_DEFAULT, TEMPLE_STOCK_DEFAULT,
 )
 from nhc.sites._site import (
-    Site, outside_neighbour, paint_surface_doors,
+    Site, is_clipped_corner_tile, outside_neighbour, paint_surface_doors,
     stamp_building_door,
 )
 from nhc.sites._types import SiteTier
@@ -51,13 +51,23 @@ TEMPLE_DIMS_BY_TIER: dict[SiteTier, tuple[int, int]] = {
     # ``design/level_surface_layout.md``); the building pos shifts
     # by (+1, +1) to keep the shrine centred inside the new
     # buildable area.
-    SiteTier.SMALL: (38, 32),
+    SiteTier.SMALL: (46, 36),
 }
 
 TEMPLE_SURFACE_WIDTH = TEMPLE_DIMS_BY_TIER[SiteTier.SMALL][0]
 TEMPLE_SURFACE_HEIGHT = TEMPLE_DIMS_BY_TIER[SiteTier.SMALL][1]
-TEMPLE_BUILDING_POS = (15, 11)
-TEMPLE_BUILDING_SIZE = (8, 8)
+TEMPLE_CENTRE = (23, 18)
+# The plans of a temple, with their sizes: where there are woods, and
+# where it stands on bare rock.
+TEMPLE_PLANS: tuple[tuple[RoomShape, int, int], ...] = (
+    (RectShape(), 8, 8), (RectShape(), 12, 7), (RectShape(), 7, 12),
+    (CrossShape(), 12, 12), (CircleShape(), 11, 11),
+    (OctagonShape(), 10, 10),
+)
+TEMPLE_ROCK_PLANS: tuple[tuple[RoomShape, int, int], ...] = (
+    (OctagonShape(), 8, 8), (OctagonShape(), 11, 11),
+    (CircleShape(), 9, 9), (CrossShape(), 12, 12),
+)
 TEMPLE_GARDEN_RING = 1
 TEMPLE_MYSTERIOUS_DROP_RANGE = (2, 4)
 # Tiles of flagstone courtyard hugging the shrine on every side
@@ -93,16 +103,10 @@ def assemble_temple(
     if biome is None:
         biome = Biome.FOREST
 
-    shape: RoomShape
-    if biome is Biome.FOREST:
-        shape = RectShape()
-    else:
-        shape = OctagonShape()
-
+    shape, w, h = rng.choice(
+        TEMPLE_PLANS if biome is Biome.FOREST else TEMPLE_ROCK_PLANS)
     base_rect = Rect(
-        TEMPLE_BUILDING_POS[0], TEMPLE_BUILDING_POS[1],
-        TEMPLE_BUILDING_SIZE[0], TEMPLE_BUILDING_SIZE[1],
-    )
+        TEMPLE_CENTRE[0] - w // 2, TEMPLE_CENTRE[1] - h // 2, w, h)
     building = _build_temple_building(
         f"{site_id}_shrine", shape, base_rect, rng,
     )
@@ -257,7 +261,8 @@ def _place_entry_door(
     candidates: list[tuple[int, int]] = []
     for (px, py) in building.shared_perimeter():
         tile = ground.tile_at(px, py)
-        if tile.feature is not None:
+        if tile.feature is not None or is_clipped_corner_tile(
+                building, px, py):
             continue
         for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
             nx, ny = px + dx, py + dy

@@ -675,6 +675,8 @@ def _building_footprint_polygon_px(
             _tp(r.x, r.y2 - clip),
             _tp(r.x, r.y + clip),
         ]
+    if isinstance(shape, CrossShape):
+        return _polygon_vertices(shape, r)
     if isinstance(shape, CircleShape):
         # Polygonise the inscribed circle at uniformly-spaced angles.
         # Centre is the rect centre in pixel coords; radius derives

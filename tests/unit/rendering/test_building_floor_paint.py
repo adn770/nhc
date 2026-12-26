@@ -20,7 +20,7 @@ def _image(level, **kw) -> Image.Image:
 
 
 def test_partitions_are_drawn():
-    for seed in range(8):
+    for seed in range(30):
         site = assemble_mansion("m", random.Random(seed))
         for building in site.buildings:
             level = building.ground
@@ -30,7 +30,7 @@ def test_partitions_are_drawn():
             level.interior_edges = set()
             assert drawn.tobytes() != _image(level, site=site).tobytes()
             return
-    raise AssertionError("no mansion with partitions in eight seeds")
+    raise AssertionError("no mansion with partitions in thirty seeds")
 
 
 def test_a_wooden_floor_is_not_white():
