@@ -16,7 +16,13 @@ def _city(seed=1, size="city"):
 
 
 def _kerbs(level):
-    return [r for r in level.runs if r.kind == "kerb"]
+    """Those of the gardens; the quays of a canal are not closed."""
+    return [r for r in level.runs
+            if r.kind == "kerb" and not (level.pools and _is_quay(r))]
+
+
+def _is_quay(run):
+    return run.points[0] != run.points[-1]
 
 
 def test_every_garden_lies_within_a_kerb():
@@ -59,7 +65,7 @@ def test_no_kerbs_in_a_village():
 
 def test_the_paving_goes_up_to_the_kerb():
     level = _city().surface
-    level.runs = _kerbs(level)[:1]
+    level.runs, level.pools = _kerbs(level)[:1], []
     plot = Polygon(level.runs[0].points)
     x0, y0, x1, y1 = (v * 32 for v in plot.bounds)
     yard = Polygon([(x0 - 64, y0 - 64), (x1 + 64, y0 - 64),

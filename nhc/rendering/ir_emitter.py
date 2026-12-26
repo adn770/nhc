@@ -1053,20 +1053,25 @@ def _is_broad(geom: Any) -> bool:
 
 
 def _up_to_the_kerbs(level: Any, paving: Any) -> Any:
-    """Paving whose gardens end at the kerbs about them."""
+    """Paving that ends at the kerbs about its gardens, and at the quays
+    of a canal."""
+    from shapely import affinity
     from shapely.geometry import Polygon
     from shapely.ops import unary_union
 
-    gardens = unary_union([
+    islands = unary_union([
         Polygon([(x * CELL, y * CELL) for x, y in run.points])
-        for run in getattr(level, "runs", None) or [] if run.kind == "kerb"])
-    if gardens.is_empty:
+        for run in getattr(level, "runs", None) or []
+        if run.kind == "kerb" and run.points[0] == run.points[-1]] + [
+        affinity.scale(pool.polygon, CELL, CELL, origin=(0, 0))
+        for pool in getattr(level, "pools", None) or []])
+    if islands.is_empty:
         return paving
     yard = unary_union([Polygon(p.exterior)
                         for p in getattr(paving, "geoms", (paving,))])
     filled = unary_union([
-        paving, gardens.buffer(CELL * 0.4).intersection(yard)])
-    return filled.difference(gardens)
+        paving, islands.buffer(CELL * 0.4).intersection(yard)])
+    return filled.difference(islands)
 
 
 def _is_yard(geom: Any) -> bool:

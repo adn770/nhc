@@ -48,6 +48,7 @@ from nhc.dungeon.placing import Square
 from nhc.dungeon.room_types import (
     SHOP_STOCK, TEMPLE_SERVICES_DEFAULT, TEMPLE_STOCK_DEFAULT,
 )
+from nhc.sites._canal import dig_canal
 from nhc.sites._site import (
     Enclosure, InteriorDoorLink, Site, outside_neighbour,
     paint_outer_grass_ring, paint_surface_doors,
@@ -662,6 +663,9 @@ def assemble_town(
     # pass routes a short connector through the buildable
     # interior to merge each door into the existing network.
     connect_doors_to_street_network(site, config.grass_ring_width)
+    if enclosure is not None:
+        dig_canal(site, size_class, biome, keep_off=_kept_dry(
+            site, [z.rect for z in plazas]))
     if config.paved_courtyard:
         # Cities pave their enclosure interior — every remaining
         # GARDEN / FIELD tile inside the palisade rect becomes
@@ -743,6 +747,18 @@ def assemble_town(
     if config.paved_courtyard:
         edge_gardens(surface, site_id)
     return site
+
+
+def _kept_dry(site: Site, plazas: list[Rect]) -> set[tuple[int, int]]:
+    """Where no canal goes: doors, plazas and the ways in."""
+    dry = beside_doors(site)
+    for r in plazas:
+        dry |= {(x, y) for x in range(r.x - 1, r.x2 + 1)
+                for y in range(r.y - 1, r.y2 + 1)}
+    for x, y, long in site.enclosure.gates if site.enclosure else ():
+        dry |= {(x + i, y + j) for i in range(-3, 4)
+                for j in range(-2, long + 2)}
+    return dry
 
 
 # Size of a settlement → share of its open land under crops, and the

@@ -24,15 +24,20 @@ import random
 
 import pytest
 
+from nhc.dungeon.bridges import BRIDGES
 from nhc.dungeon.model import SurfaceType
+from nhc.dungeon.placing import covered
 from nhc.sites.town import assemble_town
 
 
 def _walk_street_component(
     site, start: tuple[int, int],
 ) -> set[tuple[int, int]]:
-    """4-connected flood-fill on STREET tiles starting at ``start``."""
+    """4-connected flood-fill on STREET tiles starting at ``start``,
+    over the bridges of a canal too."""
     surface = site.surface
+    bridged = {s for d in surface.decor if d.thing in BRIDGES
+               for s in covered(d)}
     if not surface.in_bounds(*start):
         return set()
     if surface.tile_at(start[0], start[1]).surface_type is not SurfaceType.STREET:
@@ -47,7 +52,8 @@ def _walk_street_component(
                 continue
             if not surface.in_bounds(nx, ny):
                 continue
-            if surface.tile_at(nx, ny).surface_type is not SurfaceType.STREET:
+            if (surface.tile_at(nx, ny).surface_type is not SurfaceType.STREET
+                    and (nx, ny) not in bridged):
                 continue
             seen.add((nx, ny))
             stack.append((nx, ny))
