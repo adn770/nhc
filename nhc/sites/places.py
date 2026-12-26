@@ -28,7 +28,7 @@ from nhc.sites.wild import (
 Scene = Callable[[Country, Square, str], None]
 
 # One place in three has something else to be found.
-FIND_CHANCE = 0.35
+FINDS = (1, 1, 2)         # how many, besides the place itself
 ROUND = ((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0),
          (-1, -1))
 
@@ -73,14 +73,14 @@ def begin(site_id: str, rng: random.Random, biome: Biome, tier: SiteTier,
 
 
 def lie_of_the_land(land: Country, kept: set[Square], water: str) -> None:
-    """Landforms and perhaps a find, clear of the ``kept`` squares."""
+    """Landforms and a find or two, clear of the ``kept`` squares."""
     land.taken |= kept
     forms = LANDFORMS_OF.get(land.biome, LANDFORMS_OF[Biome.GREENLANDS])
     for form in land.rng.sample(forms, 1 if water else 2):
         form(land)
-    if land.rng.random() < FIND_CHANCE:
-        finds = FINDS_OF.get(land.biome, FINDS_OF[Biome.GREENLANDS])
-        land.rng.choice(finds)(land)
+    finds = FINDS_OF.get(land.biome, FINDS_OF[Biome.GREENLANDS])
+    for find in land.rng.sample(finds, land.rng.choice(FINDS)):
+        find(land)
     land.taken -= kept
 
 

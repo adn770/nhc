@@ -24,6 +24,10 @@ from nhc.dungeon.placing import covered
 from nhc.hexcrawl.encounter import DEFAULT_BIOME_POOLS
 from nhc.hexcrawl.encounter_pipeline import rate_for_biome
 from nhc.hexcrawl.model import Biome
+from nhc.sites._finds import (
+    ant_city, carcass, duel, fallen_giant, game_trail, ice_fishing, lookout,
+    old_homestead, old_wall, picnic, struck_tree, trail_of_goods,
+)
 from nhc.sites._lakes import wild_lake
 from nhc.sites._rivers import wild_river
 from nhc.sites._site import Site
@@ -1114,24 +1118,38 @@ LANDFORMS_OF: dict[Biome, tuple[Callable[[Country], None], ...]] = {
 FINDS_OF: dict[Biome, tuple[Callable[[Country], None], ...]] = {
     Biome.GREENLANDS: (brambles, cold_camp, wild_bees, herbs, lone_grave,
                        broken_cart, sheepfold, old_stones,
-                       great_figure("wheat", pressed=True)),
+                       great_figure("wheat", pressed=True),
+                       old_homestead, picnic, struck_tree, old_wall, ant_city,
+                       game_trail, trail_of_goods),
     Biome.FOREST: (brambles, cold_camp, wild_bees, mushrooms, herbs,
                    woodcutters, old_stones, pit_trap, lost_traveller,
-                   fallen_shrine, webbed_hollow),
+                   fallen_shrine, webbed_hollow,
+                   fallen_giant, struck_tree, game_trail, carcass,
+                   trail_of_goods, old_homestead),
     Biome.HILLS: (brambles, sheepfold, cold_camp, old_stones, lone_grave,
-                  herbs, lost_traveller, big_nest, great_figure("chalk")),
+                  herbs, lost_traveller, big_nest, great_figure("chalk"),
+                  lookout, old_wall, old_homestead, carcass, game_trail,
+                  picnic, duel),
     Biome.MOUNTAIN: (big_nest, lost_traveller, old_stones, cold_camp,
-                     fallen_shrine),
+                     fallen_shrine,
+                     lookout, carcass, old_wall, trail_of_goods, duel),
     Biome.MARSH: (stilt_hut, lost_traveller, herbs, mushrooms, fallen_shrine,
-                  broken_cart, lone_grave),
-    Biome.SWAMP: (stilt_hut, lost_traveller, mushrooms, lone_grave, fallen_shrine,
-                  pit_trap, webbed_hollow),
+                  broken_cart, lone_grave,
+                  fallen_giant, trail_of_goods, carcass, old_wall),
+    Biome.SWAMP: (stilt_hut, lost_traveller, mushrooms, lone_grave,
+                  fallen_shrine, pit_trap, webbed_hollow,
+                  fallen_giant, struck_tree, carcass, trail_of_goods),
     Biome.DRYLANDS: (broken_cart, cold_camp, lost_traveller, giant_ribs,
-                     old_stones, great_figure("sand", share=0.5)),
+                     old_stones, great_figure("sand", share=0.5),
+                     ant_city, carcass, duel, old_homestead, lookout,
+                     trail_of_goods),
     Biome.SANDLANDS: (giant_ribs, lost_traveller, fallen_shrine, broken_cart,
-                      lone_grave, great_figure("gravel", share=0.4)),
+                      lone_grave, great_figure("gravel", share=0.4),
+                      carcass, old_wall, trail_of_goods, duel),
     Biome.ICELANDS: (standing_ice, lost_traveller, cold_camp, giant_ribs,
-                     old_stones),
+                     old_stones,
+                     ice_fishing, carcass, trail_of_goods, lookout),
     Biome.DEADLANDS: (old_battle, lone_grave, giant_ribs, fallen_shrine,
-                      lost_traveller),
+                      lost_traveller,
+                      duel, struck_tree, old_wall, carcass, old_homestead),
 }

@@ -135,11 +135,13 @@ def outlaws(c: Country, at: Square, tag: str) -> None:
             ((-3, 0, "east"), (3, 0, "west"), (0, -3, "south")),
             c.rng.randint(2, 3)):
         c.put("tent", x + i, y + j, size=2.2, facing=facing)
-    c.put("chest", x + c.rng.choice((-2, 2)), y - 2, facing="south",
-          holds=(("gold", c.rng.choice(("4d6", "6d6"))),) + one_of(
-              c, ("potion_healing", ""), ("gem_garnet", ""),
-              ("ring_protection", ""), ("short_sword", ""),
-              ("scroll_sleep", "")))
+    loot = (("gold", c.rng.choice(("4d6", "6d6"))),) + one_of(
+        c, ("potion_healing", ""), ("gem_garnet", ""), ("ring_protection", ""),
+        ("short_sword", ""), ("scroll_sleep", ""))
+    side = c.rng.choice((-2, 2))
+    any(c.put("chest", x + i, y + j, facing="south", holds=loot)
+        for i, j in ((side, -2), (-side, -2), (side, 2), (-side, 2),
+                     (1, 1), (-1, 1), (0, 2)))
     some_of(c, at, 2, ("logs", 0.7, {}), ("cask", 0.6, {}),
             ("cage", 0.3, {}), ("sack-pile", 0.5, {}))
 
