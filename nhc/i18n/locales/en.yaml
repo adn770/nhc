@@ -3207,6 +3207,30 @@ content:
 
 # What special rooms are called, and what one sees on walking in
 special_room:
+  great-turtle:
+    name: "The Great Turtle"
+    text: "You are walking on the shell of something very old and very slow. Perhaps it breathes."
+  great-mask:
+    name: "The Face"
+    text: "Two burning eyes and a mouth with no bottom. It smiles, and you cannot tell at what."
+  great-scorpion:
+    name: "The Scorpion"
+    text: "Two open claws, eight passages, and a tail that curls round to the sting."
+  giants-kitchen:
+    name: "The Giant's Kitchen"
+    text: "The table comes up to your brow and the stools to your chin. The pot is still warm."
+  island-keep:
+    name: "The Tower in the Lake"
+    text: "A lake below ground, and a round tower in the middle. There is only one bridge."
+  sand-trap:
+    name: "The Sand Trap"
+    text: "The sand goes down in rings towards the middle. Whatever falls in ends there."
+  great-lute:
+    name: "The Great Lute"
+    text: "Strings as long as a nave, and a round dark mouth. As you go by, one of them hums."
+  snowflake:
+    name: "The Snowflake"
+    text: "Six white arms, all alike. Your breath freezes before your face."
   well-of-greed:
     name: "The Well of Greed"
     text: "A chest in the middle of nothing. Around it, the footprints of those who thought it over."

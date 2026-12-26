@@ -17,6 +17,7 @@ import random
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from nhc.dungeon import special_follies as follies
 from nhc.dungeon import special_halls as halls
 from nhc.dungeon import special_vaults as vaults
 from nhc.dungeon.shapes import compass, smooth
@@ -792,6 +793,16 @@ SPECIAL_ROOMS: dict[str, Sort] = {
     "smugglers-den": Sort(vaults.smugglers_den, ("dungeon", "castle",
                                                  "sewer", "cave")),
     "great-moth": Sort(vaults.great_moth),
+    "great-turtle": Sort(follies.great_turtle),
+    "great-mask": Sort(follies.great_mask, ("dungeon", "crypt", "abyss")),
+    "great-scorpion": Sort(follies.great_scorpion),
+    "giants-kitchen": Sort(follies.giants_kitchen, (
+        "dungeon", "castle", "cave")),
+    "island-keep": Sort(follies.island_keep, (
+        "dungeon", "castle", "crypt"), deep=2),
+    "sand-trap": Sort(follies.sand_trap, ("cave", "dungeon", "abyss")),
+    "great-lute": Sort(follies.great_lute, ("dungeon", "castle", "crypt")),
+    "snowflake": Sort(follies.snowflake),
     "stone-comb": Sort(vaults.stone_comb, ("dungeon", "cave", "abyss")),
 }
 

@@ -3293,6 +3293,30 @@ content:
 
 # What special rooms are called, and what one sees on walking in
 special_room:
+  great-turtle:
+    name: "La gran tortuga"
+    text: "Caminas por el caparazón de algo muy viejo y muy lento. Quizá respira."
+  great-mask:
+    name: "La cara"
+    text: "Dos ojos encendidos y una boca sin fondo. Sonríe, y no sabes de qué."
+  great-scorpion:
+    name: "El escorpión"
+    text: "Dos pinzas abiertas, ocho pasillos y una cola que se enrosca hasta el aguijón."
+  giants-kitchen:
+    name: "La cocina del gigante"
+    text: "La mesa te llega a la frente y los taburetes a la barbilla. La olla aún está tibia."
+  island-keep:
+    name: "La torre del lago"
+    text: "Un lago bajo tierra, y en medio una torre redonda. Solo hay un puente."
+  sand-trap:
+    name: "El hoyo de arena"
+    text: "La arena baja en círculos hacia el centro. Todo lo que cae termina allí."
+  great-lute:
+    name: "El gran laúd"
+    text: "Cuerdas largas como una nave, y una boca redonda y oscura. Al pasar, alguna vibra."
+  snowflake:
+    name: "El copo de nieve"
+    text: "Seis brazos blancos, todos iguales. El aliento se te hiela ante la cara."
   well-of-greed:
     name: "El pozo de la codicia"
     text: "Un cofre en medio de la nada. Alrededor, las huellas de quien se lo pensó."

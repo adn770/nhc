@@ -3576,6 +3576,30 @@ content:
 
 # What special rooms are called, and what one sees on walking in
 special_room:
+  great-turtle:
+    name: "La gran tortuga"
+    text: "Camines per la closca d'alguna cosa molt vella i molt lenta. Potser respira."
+  great-mask:
+    name: "La cara"
+    text: "Dos ulls encesos i una boca sense fons. Somriu, i no saps de què."
+  great-scorpion:
+    name: "L'escorpí"
+    text: "Dues pinces obertes, vuit passadissos i una cua que es cargola fins al fibló."
+  giants-kitchen:
+    name: "La cuina del gegant"
+    text: "La taula t'arriba al front i els tamborets a la barbeta. L'olla encara és tèbia."
+  island-keep:
+    name: "La torre del llac"
+    text: "Un llac sota terra, i al mig una torre rodona. Només hi ha un pont."
+  sand-trap:
+    name: "El forat de sorra"
+    text: "La sorra baixa en cercles cap al mig. Tot el que hi cau acaba allà."
+  great-lute:
+    name: "El gran llaüt"
+    text: "Cordes llargues com una nau, i una boca rodona i fosca. Quan passes, alguna vibra."
+  snowflake:
+    name: "El floc de neu"
+    text: "Sis braços blancs, tots iguals. L'alè se't glaça davant la cara."
   well-of-greed:
     name: "El pou de la cobejança"
     text: "Un cofre al mig del no-res. Al voltant, les empremtes de qui s'ho va rumiar."
