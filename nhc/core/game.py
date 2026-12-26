@@ -2180,6 +2180,7 @@ class Game:
             random.Random(seed),
             size_class=cell.dungeon.size_class,
             biome=cell.biome,
+            faction=cell.dungeon.faction,
         )
         # Settlements top up the overland rumor pool on entry;
         # keep / town assemblers cover every settlement now, so

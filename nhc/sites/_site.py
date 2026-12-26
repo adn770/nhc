@@ -392,6 +392,7 @@ def assemble_site(
     size_class: str | None = None,
     biome: "Biome | None" = None,  # noqa: UP037
     mage_variant: bool = False,
+    faction: str | None = None,
 ) -> Site:
     """Dispatch ``kind`` to the matching site assembler.
 
@@ -401,7 +402,8 @@ def assemble_site(
     ignored for every other kind. ``biome`` lets the town
     assembler apply per-biome overrides (see ``assemble_town``);
     other kinds ignore it for now. ``mage_variant`` toggles the
-    mage-residence flavour on tower and mansion kinds.
+    mage-residence flavour on tower and mansion kinds. ``faction`` is
+    who holds a ruin.
     """
     # Deferred imports keep this module cheap to import and avoid
     # circular references back to Building / Level helpers.
@@ -443,7 +445,7 @@ def assemble_site(
         site = assemble_cottage(site_id, rng, biome=biome)
     elif kind == "ruin":
         from nhc.sites.ruin import assemble_ruin
-        site = assemble_ruin(site_id, rng, biome=biome)
+        site = assemble_ruin(site_id, rng, biome=biome, faction=faction)
     elif kind == "mage_residence":
         from nhc.sites.mage_residence import (
             assemble_mage_residence,

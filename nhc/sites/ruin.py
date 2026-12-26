@@ -33,6 +33,7 @@ from nhc.dungeon.model import (
     OctagonShape, Rect, RectShape, RoomShape, SurfaceType, Terrain, Tile,
 )
 from nhc.dungeon.model import EntityPlacement
+from nhc.dungeon.placing import covered
 from nhc.dungeon.populator import (
     CREATURE_POOLS, ENCOUNTER_GROUPS, FACTION_POOLS,
 )
@@ -47,6 +48,7 @@ from nhc.sites._plots import (
     Plot, burials, corners, lay_plots, squares, strew,
 )
 from nhc.sites._scenery import breach, scatter_rubble
+from nhc.sites._tenants import signs_of
 from nhc.sites._types import SiteTier
 from nhc.hexcrawl.model import Biome, DungeonRef
 
@@ -102,14 +104,14 @@ def _overgrown(surface: Level, r: Rect, rng: random.Random) -> None:
 
 RUIN_PLANS: dict[str, RuinPlan] = {
     # A manor with its outbuildings, as many ruins are.
-    "hall": RuinPlan("rect", (7, 6), (25, 19)),
-    "tower": RuinPlan("circle", (9, 9), (23, 21), cut=2),
+    "hall": RuinPlan("rect", (7, 6), (28, 21)),
+    "tower": RuinPlan("circle", (9, 9), (27, 24), cut=2),
     "abbey": RuinPlan("cross", (12, 12), (27, 23), cut=1,
                       plots=((burials, (7, 5)),)),
     "villa": RuinPlan("l", (10, 9), (28, 19), plots=(
         (_dry_basin, (6, 4)), (_overgrown, (7, 7)))),
-    "fort": RuinPlan("octagon", (9, 9), (23, 23), cut=4),
-    "long-house": RuinPlan("rect", (12, 6), (28, 17), cut=1),
+    "fort": RuinPlan("octagon", (9, 9), (27, 26), cut=4),
+    "long-house": RuinPlan("rect", (12, 6), (30, 21), cut=1),
 }
 
 
@@ -123,9 +125,12 @@ def _shape_of(plan: RuinPlan, rng: random.Random) -> RoomShape:
 def assemble_ruin(
     site_id: str, rng: random.Random,
     biome: Biome | None = None,
-    *, tier: SiteTier = SiteTier.TINY,
+    *, tier: SiteTier = SiteTier.TINY, faction: str | None = None,
 ) -> Site:
     """Assemble a ruin site.
+
+    ``faction`` is who holds it: who is met in the yard, and what they
+    keep there.
 
     ``tier`` is accepted for the unified ``Game.enter_site``
     dispatcher API (M6b). Today only ``TINY`` is supported.
@@ -196,15 +201,21 @@ def assemble_ruin(
     # the standard populator (Caves-of-Chaos humanoid pool);
     # design/biome_features.md §8 plans v2 biome-specific faction
     # pools.
+    surface.metadata.faction = faction
+    # The camp of whoever holds it before all else, or there is no room.
+    gates = {(gx + i, gy + j) for gx, gy, _ in enclosure.gates
+             for i in range(-3, 4) for j in range(-3, 5)}
+    laid = lay_plots(
+        site, signs_of(faction), 1, random.Random(f"{site_id}:tenants"),
+        within=enclosure.polygon, keep_off=gates)
     _populate_ruin_surface(surface, rng, enclosure)
     building.roofless = True
     breach(enclosure, site_id)
     scatter_rubble(surface, site_id, building)
-    laid = lay_plots(
+    laid |= lay_plots(
         site, plan.plots, len(plan.plots),
         random.Random(f"{site_id}:plots"), within=enclosure.polygon,
-        keep_off={(gx + i, gy + j) for gx, gy, _ in enclosure.gates
-                  for i in range(-3, 4) for j in range(-3, 5)})
+        keep_off=gates | laid)
     leave_footings(site, keep_off=laid)
     surround(site, biome, moat=RUIN_MOAT_PROBABILITY)
     return site
@@ -472,6 +483,7 @@ def _populate_ruin_surface(
     occupied = {(x, y) for x, y, _ in surface.iter_world()
                 if enclosure is not None
                 and not within(enclosure.polygon, x + .5, y + .5)}
+    occupied |= {s for d in surface.decor for s in covered(d)}
     placed = 0
     max_attempts = encounter_count * 3
     while placed < encounter_count and max_attempts > 0:
