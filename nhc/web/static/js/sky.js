@@ -125,6 +125,20 @@ const Sky = {
       sky._banks(ctx, roll, 12, "216, 178, 120", 0.20);
       sky._gusts(ctx, roll, 60, "150, 108, 62");
     },
+    fireflies(sky, ctx, roll) {
+      for (let i = 0; i < 26; i++) {
+        const [x, y] = [roll() * sky.SIZE, roll() * sky.SIZE];
+        const far = 5 + roll() * 6;
+        sky._around(ctx, x, y, far, () => {
+          const shine = ctx.createRadialGradient(0, 0, 0, 0, 0, far);
+          shine.addColorStop(0, "rgba(246, 255, 170, 1)");
+          shine.addColorStop(0.3, "rgba(214, 240, 96, 0.6)");
+          shine.addColorStop(1, "rgba(190, 224, 80, 0)");
+          ctx.fillStyle = shine;
+          ctx.fillRect(-far, -far, far * 2, far * 2);
+        });
+      }
+    },
     ash(sky, ctx, roll) {
       sky._flakes(ctx, roll, 130, 1, 3.2, "rgba(96, 90, 90, 0.75)",
                   "rgba(50, 46, 48, 0.55)");
@@ -144,10 +158,10 @@ const Sky = {
 
   /** The dark of the night, open round the hero and round each lamp.
    * It is drawn small and stretched, which softens the edges. */
-  _night(lights, x, y) {
+  _night(lights, wisp, x, y) {
     const canvas = document.getElementById("sky-night");
     const [w, h] = [GameMap.mapW, GameMap.mapH].map(n => Math.ceil(n / 4));
-    const now = JSON.stringify([w, h, x, y, lights]);
+    const now = JSON.stringify([w, h, x, y, lights, wisp]);
     if (now === this._dark) return;
     this._dark = now;
     canvas.width = w;
@@ -180,14 +194,24 @@ const Sky = {
                          [0.5, "rgba(255, 170, 80, 0.16)"],
                          [1, "rgba(255, 170, 80, 0)"]]);
     }
+    if (wisp) {
+      // Cold, and smaller than any lamp.
+      const [cx, cy] = wisp.map(n => GameMap.padding + (n + 0.5) * cs);
+      glow(cx, cy, cs * 2.2, [[0, "rgba(170, 255, 226, 0.75)"],
+                              [0.3, "rgba(110, 236, 206, 0.35)"],
+                              [1, "rgba(90, 220, 200, 0)"]]);
+      glow(cx, cy, cs * 0.4, [[0, "rgba(255, 255, 255, 1)"],
+                              [1, "rgba(190, 255, 236, 0)"]]);
+    }
   },
 
   /** Show what the server tells of the sky; nothing of it, indoors. */
   show(sky, x, y) {
     const layer = document.getElementById("sky-layer");
     if (!layer) return;
-    if (sky && sky.lights) this._night(sky.lights, x, y);
-    const now = sky ? `${sky.weather} ${sky.hour}` : "";
+    if (sky && sky.lights) this._night(sky.lights, sky.wisp, x, y);
+    const weather = sky && sky.fireflies ? "fireflies" : sky && sky.weather;
+    const now = sky ? `${weather} ${sky.hour}` : "";
     if (now === this._now) return;
     this._now = now;
     layer.classList.toggle("hidden", !sky);
@@ -196,8 +220,8 @@ const Sky = {
     document.getElementById("sky-night").classList.toggle(
       "hidden", !sky.lights);
     const sheet = document.getElementById("sky-sheet");
-    const drawn = sky.weather in this._DRAW;
-    sheet.className = drawn ? `sky-${sky.weather}` : "";
-    sheet.style.backgroundImage = drawn ? this._tile(sky.weather) : "none";
+    const drawn = weather in this._DRAW;
+    sheet.className = drawn ? `sky-${weather}` : "";
+    sheet.style.backgroundImage = drawn ? this._tile(weather) : "none";
   },
 };

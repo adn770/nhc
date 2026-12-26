@@ -292,6 +292,21 @@ apariencias aleatorias cada partida. Para identificarlas:
   Cuevas            Disposiciones orgánicas sin puertas pero con
                     más pozos y trampas.
 
+## El Tiempo y la Noche
+
+Al aire libre hace el tiempo que toca al país y a la hora; lo verás
+en la barra de estado. Cada uno trae lo suyo:
+
+  Lluvia       Se ve menos, pero los peces pican más.
+  Tormenta     Los rayos buscan los árboles. Si se te eriza el
+               cabello, apártate del árbol que tienes al lado.
+  Niebla       Se ve a cuatro pasos, tú y todos.
+  Ventisca     El frío muerde a quien está lejos de un fuego.
+  Polvareda    Llena los ojos de arena si no llevas casco.
+  Noche        Se ve poco, pero lo que está cerca de una luz se
+               distingue de lejos. Cuidado con las lucecitas de
+               los pantanos: no todas llevan a buen sitio.
+
 ## Trampas
 
 Las trampas están ocultas hasta detectarse. Usa `s` (buscar)

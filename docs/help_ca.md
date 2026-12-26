@@ -287,6 +287,21 @@ aleatòries cada partida. Per identificar-les:
   Coves             Disposicions orgàniques sense portes però amb
                     més pous i trapes.
 
+## El Temps i la Nit
+
+A l'aire lliure fa el temps que toca al país i a l'hora; el veuràs
+a la barra d'estat. Cadascun porta el seu:
+
+  Pluja        S'hi veu menys, però els peixos piquen més.
+  Tempesta     Els llamps busquen els arbres. Si se t'ericen els
+               cabells, aparta't de l'arbre que tens al costat.
+  Boira        S'hi veu a quatre passes, tu i tothom.
+  Torb         El fred mossega qui és lluny d'un foc.
+  Polseguera   Omple els ulls de sorra si no portes casc.
+  Nit          S'hi veu poc, però el que és a prop d'un llum es
+               distingeix de lluny. Vigila amb les llumetes dels
+               aiguamolls: no totes porten a bon lloc.
+
 ## Trampes
 
 Les trampes estan ocultes fins que les detectes. Usa `s` (cerca)

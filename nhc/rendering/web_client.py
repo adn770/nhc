@@ -1620,6 +1620,10 @@ class WebClient(GameClient):
             if sky.dark:
                 state_msg["sky"]["lights"] = glows_of(
                     self._hex_game._active_site)
+                state_msg["sky"]["fireflies"] = sky.fireflies
+                wisp = getattr(self._hex_game, "wisp", None)
+                if wisp is not None:
+                    state_msg["sky"]["wisp"] = wisp.at
             dynamic["sky"] = _sky_label(sky, hour=True)
         clips = self._gather_clips(level)
         if clips:

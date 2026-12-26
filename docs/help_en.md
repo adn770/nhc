@@ -274,6 +274,21 @@ appearances each game. Identify them by:
   Caves             Organic layouts with no doors but more pits
                     and trapdoors.
 
+## Weather and Night
+
+Out of doors there is a weather, by the country and the hour; the
+status bar says which. Each brings its own:
+
+  Rain         One sees less, but the fish bite better.
+  Storm        Lightning looks for trees. If your hair stands on
+               end, step away from the tree beside you.
+  Fog          Nobody sees farther than a few steps.
+  Blizzard     The cold bites whoever is far from a fire.
+  Dust         It fills your eyes with sand without a helmet.
+  Night        One sees little, but what is near a light can be
+               made out from afar. Mind the small lights of the
+               marshes: not all of them mean well.
+
 ## Traps
 
 Traps are hidden until detected. Use `s` (search) adjacent to

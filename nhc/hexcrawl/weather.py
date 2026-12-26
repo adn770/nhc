@@ -52,6 +52,10 @@ _VEIL = {Weather.CLEAR: 0, Weather.RAIN: 2, Weather.STORM: 4,
          Weather.DUST: 6, Weather.ASH: 3}
 _DARK = 4
 
+#: Where the nights are warm and green.
+_FIREFLIES = frozenset({Biome.GREENLANDS, Biome.FOREST, Biome.HILLS,
+                        Biome.MARSH, Biome.SWAMP})
+
 #: However thick it gets, this much can always be seen.
 NEAREST = 4
 
@@ -62,6 +66,13 @@ class Sky:
 
     weather: Weather
     hour: TimeOfDay
+    biome: Biome | None = None
+
+    @property
+    def fireflies(self) -> bool:
+        """Whether there are any about, on a still night."""
+        return (self.dark and self.weather is Weather.CLEAR
+                and self.biome in _FIREFLIES)
 
     @property
     def dark(self) -> bool:
@@ -96,4 +107,4 @@ def sky_over(world: HexWorld, coord: object) -> Sky | None:
     if cell is None:
         return None
     return Sky(weather_at(world.seed, world.day, world.time, cell.biome),
-               world.time)
+               world.time, cell.biome)
