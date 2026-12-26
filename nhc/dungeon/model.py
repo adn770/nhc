@@ -1141,6 +1141,16 @@ class Level(FillsDefaults):
             origin_x=origin_x, origin_y=origin_y,
         )
 
+    @property
+    def xs(self) -> range:
+        """The columns there are, counted as the world does: the floors
+        of a building start where it stands and not at 0."""
+        return range(self.origin_x, self.origin_x + self.width)
+
+    @property
+    def ys(self) -> range:
+        return range(self.origin_y, self.origin_y + self.height)
+
     def in_bounds(self, x: int, y: int) -> bool:
         return (self.origin_x <= x < self.origin_x + self.width
                 and self.origin_y <= y < self.origin_y + self.height)

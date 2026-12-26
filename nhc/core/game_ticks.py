@@ -156,8 +156,8 @@ def tick_rings(game: Game) -> None:
 
         if ring.effect == "detection":
             # Auto-reveal traps and secret doors in FOV
-            for y in range(game.level.height):
-                for x in range(game.level.width):
+            for y in game.level.ys:
+                for x in game.level.xs:
                     tile = game.level.tile_at(x, y)
                     if not tile or not tile.visible:
                         continue
@@ -193,8 +193,8 @@ def tick_stairs_proximity(game: Game) -> None:
         return
 
     # Scan for downstairs within range
-    for y in range(game.level.height):
-        for x in range(game.level.width):
+    for y in game.level.ys:
+        for x in game.level.xs:
             tile = game.level.tile_at(x, y)
             if not tile or tile.feature != "stairs_down":
                 continue

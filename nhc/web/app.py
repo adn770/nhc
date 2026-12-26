@@ -1605,8 +1605,8 @@ def create_app(
         # Place player at stairs_up
         pos = game.world.get_component(game.player_id, "Position")
         if pos:
-            for y in range(game.level.height):
-                for x in range(game.level.width):
+            for y in game.level.ys:
+                for x in game.level.xs:
                     tile = game.level.tile_at(x, y)
                     if tile and tile.feature == "stairs_up":
                         pos.x = x
@@ -1717,8 +1717,8 @@ def create_app(
         client = game.renderer
         level = game.level
         explored = []
-        for y in range(level.height):
-            for x in range(level.width):
+        for y in level.ys:
+            for x in level.xs:
                 tile = level.tile_at(x, y)
                 if tile and tile.explored:
                     explored.append([x, y])

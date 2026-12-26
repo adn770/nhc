@@ -171,8 +171,8 @@ def _apply_trap_effect(
         pos = world.get_component(entity_id, "Position")
         if pos:
             floors = []
-            for ty in range(level.height):
-                for tx in range(level.width):
+            for ty in level.ys:
+                for tx in level.xs:
                     tile = level.tile_at(tx, ty)
                     if (tile and tile.terrain == Terrain.FLOOR
                             and not tile.feature):

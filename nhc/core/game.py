@@ -1602,8 +1602,8 @@ class Game:
         in ``tags``, or ``None``. Scan order is deterministic
         (row-major) so sub-hex sites with a single feature tile
         always resolve to the same coord."""
-        for y in range(level.height):
-            for x in range(level.width):
+        for y in level.ys:
+            for x in level.xs:
                 t = level.tile_at(x, y)
                 if t is not None and t.feature in tags:
                     return (x, y)
@@ -2272,8 +2272,8 @@ class Game:
             gate_xy = (gx, gy)
         px, py = 1, 1
         best_d2 = None
-        for y in range(self.level.height):
-            for x in range(self.level.width):
+        for y in self.level.ys:
+            for x in self.level.xs:
                 tile = self.level.tile_at(x, y)
                 if tile is None or tile.terrain != Terrain.FLOOR:
                     continue
@@ -2313,8 +2313,8 @@ class Game:
             return
         px, py = 1, 1
         door_found = False
-        for y in range(self.level.height):
-            for x in range(self.level.width):
+        for y in self.level.ys:
+            for x in self.level.xs:
                 tile = self.level.tile_at(x, y)
                 if tile and tile.feature == "door_closed":
                     px, py = x, y
@@ -2323,8 +2323,8 @@ class Game:
             if door_found:
                 break
         if not door_found:
-            for y in range(self.level.height):
-                for x in range(self.level.width):
+            for y in self.level.ys:
+                for x in self.level.xs:
                     tile = self.level.tile_at(x, y)
                     if tile and tile.terrain == Terrain.FLOOR:
                         px, py = x, y
@@ -2790,9 +2790,9 @@ class Game:
         if self.level is None:
             return
         px, py = 1, 1
-        for y in range(self.level.height):
+        for y in self.level.ys:
             row_found = False
-            for x in range(self.level.width):
+            for x in self.level.xs:
                 tile = self.level.tile_at(x, y)
                 if tile and tile.feature == "stairs_up":
                     px, py = x, y
@@ -2893,8 +2893,8 @@ class Game:
 
         # Remove the default stairs_up placed by the generator;
         # we'll place N of our own.
-        for y in range(self.level.height):
-            for x in range(self.level.width):
+        for y in self.level.ys:
+            for x in self.level.xs:
                 tile = self.level.tile_at(x, y)
                 if tile and tile.feature == "stairs_up":
                     tile.feature = ""
@@ -2903,8 +2903,8 @@ class Game:
         # the map. Collect floor tiles and partition into N sectors.
         kept = _kept_squares(self.level)
         floors: list[tuple[int, int]] = []
-        for y in range(self.level.height):
-            for x in range(self.level.width):
+        for y in self.level.ys:
+            for x in self.level.xs:
                 tile = self.level.tile_at(x, y)
                 if (tile and tile.terrain is Terrain.FLOOR
                         and not tile.feature and (x, y) not in kept):
@@ -2990,16 +2990,16 @@ class Game:
             return
         # Find stairs_up position.
         up_x = up_y = 0
-        for y in range(self.level.height):
-            for x in range(self.level.width):
+        for y in self.level.ys:
+            for x in self.level.xs:
                 tile = self.level.tile_at(x, y)
                 if tile and tile.feature == "stairs_up":
                     up_x, up_y = x, y
         # Collect floor candidates far from stairs_up.
         kept = _kept_squares(self.level)
         candidates: list[tuple[int, int, int]] = []
-        for y in range(self.level.height):
-            for x in range(self.level.width):
+        for y in self.level.ys:
+            for x in self.level.xs:
                 tile = self.level.tile_at(x, y)
                 if (tile and tile.terrain is Terrain.FLOOR
                         and not tile.feature and (x, y) not in kept):
@@ -3596,8 +3596,8 @@ class Game:
 
             # Player starts at stairs_up
             px, py = 1, 1
-            for y in range(self.level.height):
-                for x in range(self.level.width):
+            for y in self.level.ys:
+                for x in self.level.xs:
                     if (self.level.tile_at(x, y)
                             and self.level.tile_at(x, y).feature
                             == "stairs_up"):
@@ -4771,8 +4771,8 @@ class Game:
             return
         # Mark all tiles as explored and visible
         old_vis: list[tuple[int, int, bool]] = []
-        for y in range(self.level.height):
-            for x in range(self.level.width):
+        for y in self.level.ys:
+            for x in self.level.xs:
                 tile = self.level.tile_at(x, y)
                 if tile:
                     old_vis.append((x, y, tile.visible))
@@ -5215,8 +5215,8 @@ class Game:
                 placed = True
 
             if not placed:
-                for y in range(self.level.height):
-                    for x in range(self.level.width):
+                for y in self.level.ys:
+                    for x in self.level.xs:
                         tile = self.level.tile_at(x, y)
                         if tile and tile.feature == stair_feature:
                             pos = self.world.get_component(
@@ -5339,8 +5339,8 @@ class Game:
                 if {"vault", "chamber"} & set(room.tags)
                 for s in room.floor_tiles()}
         floors: list[tuple[int, int]] = []
-        for y in range(self.level.height):
-            for x in range(self.level.width):
+        for y in self.level.ys:
+            for x in self.level.xs:
                 tile = self.level.tile_at(x, y)
                 if (tile and tile.terrain == Terrain.FLOOR
                         and tile.walkable and not tile.feature

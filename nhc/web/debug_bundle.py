@@ -124,8 +124,8 @@ def build_debug_tar(session, *, log_path="", extra_entries=()) -> bytes:
         # 2. Layer state JSON (dungeon mode only)
         if level:
             explored = [[x, y]
-                        for y in range(level.height)
-                        for x in range(level.width)
+                        for y in level.ys
+                        for x in level.xs
                         if (t := level.tile_at(x, y))
                         and t.explored]
             layer = {
