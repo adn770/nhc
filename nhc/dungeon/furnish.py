@@ -23,6 +23,9 @@ from nhc.dungeon.placing import (
     OPPOSITE, SIDES, Floor, Phrase, PlacingError, Square, covered,
     parse_phrase, place, spread,
 )
+from nhc.dungeon.scenes import (
+    SCENE_SHARE, SCENES, SCENES_OF, dress_passages,
+)
 from nhc.rendering.surfaces import usual_wear
 from nhc.rendering.things import THINGS
 
@@ -415,7 +418,8 @@ def _goods(phrase: Phrase, floor: Floor, added: list[Decor],
 def _wishes(kind: str, large: bool) -> list[Phrase]:
     """What a room is to have, in the order it is put there: rugs, what
     has its place, and then what finds one about the rest."""
-    base = [parse_phrase(words) for words in FURNISHINGS[kind]]
+    base = [parse_phrase(words) for words in (
+        FURNISHINGS[kind] if kind in FURNISHINGS else SCENES[kind])]
     more = [parse_phrase(words) for words in MORE.get(kind, ()) if large]
 
     def place_of(p: Phrase) -> tuple[str, str, str]:
@@ -581,6 +585,7 @@ def furnish_level(level: Level, seed: object) -> None:
     common = COMMON_ROOMS.get(theme, COMMON_ROOMS["dungeon"])
     luck = random.Random(f"{seed}:common")
     bag: list[str] = []
+    empty: list[Room] = []
     _put_lever(level, random.Random(f"{seed}:lever"))
     for room in level.rooms:
         kind = next((t for t in room.tags if t in FURNISHINGS), None)
@@ -598,3 +603,18 @@ def furnish_level(level: Level, seed: object) -> None:
         if kind is not None:
             furnish_room(
                 level, room, kind, random.Random(f"{seed}:{room.id}"))
+        elif "standard" in room.tags:
+            empty.append(room)
+    _set_scenes(level, empty, SCENES_OF.get(theme, SCENES_OF["dungeon"]),
+                random.Random(f"{seed}:scenes"))
+    dress_passages(level, seed)
+
+
+def _set_scenes(level: Level, rooms: list[Room], scenes: tuple[str, ...],
+                rng: random.Random) -> None:
+    """Something was left behind in most of the rooms of no kind."""
+    bag: list[str] = []
+    for room in rooms:
+        if rng.random() < SCENE_SHARE:
+            bag = bag or rng.sample(scenes, len(scenes))
+            furnish_room(level, room, bag.pop(), rng)

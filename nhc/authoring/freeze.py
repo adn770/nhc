@@ -21,8 +21,9 @@ _DOORS = {"door_closed": "+", "door_locked": "+", "door_secret": "s",
           "door_open": "/"}
 _STAIRS = {"stairs_up": "<", "stairs_down": ">"}
 _GROUND = {Terrain.LAVA: "lava", Terrain.CHASM: "chasm"}
+# (with the Greek ones that are like no other, for a floor full of things)
 _LETTERS = [c for c in string.ascii_uppercase + string.ascii_lowercase
-            if c not in MARKS]
+            + "ΓΔΘΛΞΠΣΦΨΩαβγδεζηθλμξπρστφχψω" if c not in MARKS]
 
 
 def freeze(level: Level, place_id: str, seed: int = 0) -> str:
@@ -141,12 +142,18 @@ def _things(level: Level, notes: list[str],
     marks: dict[Square, str] = {}
     letters: dict[str, str] = {}
     moved = 0
+    # A plan has no way to say what lies in a passage.
+    away = [d for d in level.decor if _in_passage(level, d.x, d.y)]
+    notes += [f"a {thing} in a passage was left out"
+              + (f", {n} times" if n > 1 else "")
+              for thing, n in sorted(Counter(d.thing for d in away).items())]
+    decors = [d for d in level.decor if not _in_passage(level, d.x, d.y)]
     for x, y, tile in level.iter_world():
         if tile.terrain in _GROUND:
             what = _GROUND[tile.terrain]
             marks[x, y] = letters.setdefault(
                 what, _LETTERS[len(letters)])
-    for decor in level.decor:
+    for decor in decors:
         if decor.long == decor.deep == 1:
             continue
         # Drawn on the plan, square by square, as one joined thing.
@@ -167,7 +174,7 @@ def _things(level: Level, notes: list[str],
             continue
         letter = letters.setdefault(key, _LETTERS[len(letters) % len(_LETTERS)])
         marks.update(dict.fromkeys(cells, letter))
-    for decor in level.decor:
+    for decor in decors:
         if decor.long > 1 or decor.deep > 1:
             continue
         what = f"{{thing: {decor.thing}"
@@ -206,13 +213,17 @@ def _things(level: Level, notes: list[str],
                    for what, letter in letters.items()]
 
 
+def _in_passage(level: Level, x: int, y: int) -> bool:
+    tile = level.tile_at(x, y)
+    return tile is not None and tile.surface_type in (
+        SurfaceType.CORRIDOR, SurfaceType.TRACK)
+
+
 def _bare(level: Level, x: int, y: int) -> bool:
     """True for plain room floor, which a mark can stand on."""
     tile = level.tile_at(x, y)
     return (tile is not None and tile.terrain is Terrain.FLOOR
-            and not tile.feature
-            and tile.surface_type not in (
-                SurfaceType.CORRIDOR, SurfaceType.TRACK))
+            and not tile.feature and not _in_passage(level, x, y))
 
 
 def _room(level: Level, number: int, room: Room) -> list[str]:

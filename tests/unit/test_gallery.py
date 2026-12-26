@@ -12,6 +12,7 @@ import yaml
 from PIL import ImageChops
 
 from nhc.dungeon.furnish import FURNISHINGS, PATTERNS
+from nhc.dungeon.scenes import SCENES
 from nhc.dungeon.shapes import KINDS
 from nhc.dungeon.special_rooms import SPECIAL_ROOMS
 from nhc.dungeon.templates import TEMPLATES
@@ -58,6 +59,7 @@ def _names(section: str) -> set[str]:
     ("floors", [*TEMPLATES, *THEME_PARAMS, *FEELINGS[1:]]),
     ("special", SPECIAL_ROOMS),
     ("rooms", FURNISHINGS),
+    ("scenes", SCENES),
     ("outlines", KINDS),
     ("patterns", PATTERNS),
     ("paving", FLOORS),

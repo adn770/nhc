@@ -70,8 +70,10 @@ def test_who_lives_there_is_kept():
 
     assert count(again, "creature") == count(rolled, "creature") > 0
     assert count(again, "item") >= count(rolled, "item") * 0.9
+    # (a plan cannot say what is in a passage)
     assert {d.thing for d in again.decor} == {
-        d.thing for d in rolled.decor}
+        d.thing for d in rolled.decor if rolled.tile_at(
+            d.x, d.y).surface_type is not SurfaceType.CORRIDOR}
 
 
 def test_what_is_left_out_is_said():

@@ -47,6 +47,7 @@ from nhc.authoring.outdoors import ENCLOSURES, ROOF_STYLES, ROOF_TILES
 from nhc.authoring.place import load_place
 from nhc.dungeon.bridges import BRIDGES
 from nhc.dungeon.furnish import FURNISHINGS, PATTERNS, PAVED, furnish_room
+from nhc.dungeon.scenes import SCENES
 from nhc.dungeon.generator import GenerationParams
 from nhc.dungeon.inlays import parse_inlay, parse_runs
 from nhc.dungeon.model import (
@@ -647,6 +648,8 @@ def catalogue(places: Path | None = None) -> list[Item]:
           for k in SPECIAL_ROOMS),
         *(Item("rooms", k, tuple(Shot("room", (k, s)) for s in (0, 1)))
           for k in FURNISHINGS),
+        *(Item("scenes", k, tuple(Shot("room", (k, s)) for s in (0, 1)))
+          for k in SCENES),
         *(Item("terrains", k, (Shot("terrain", (k,)),))
           for k in ("water", "grass", "lava", "chasm")),
         *(Item("terrains", f"litter-{k}", (Shot("litter", (k,)),))
