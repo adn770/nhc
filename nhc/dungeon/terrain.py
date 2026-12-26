@@ -11,6 +11,7 @@ import random
 
 logger = logging.getLogger(__name__)
 
+from nhc.dungeon.depths import open_up
 from nhc.dungeon.model import Level, SurfaceType, Terrain
 
 # Theme → (water_seed, water_iters, grass_seed, grass_iters,
@@ -22,13 +23,18 @@ THEME_PARAMS: dict[str, tuple[float, int, float, int, float, int]] = {
     "castle":           (0.25, 3, 0.15, 2, 0.0, 0),
     "forest":           (0.30, 4, 0.55, 5, 0.0, 0),
     "dungeon":          (0.35, 4, 0.25, 3, 0.0, 0),
-    "abyss":            (0.55, 6, 0.05, 2, 0.0, 0),
+    "abyss":            (0.38, 5, 0.05, 2, 0.42, 5),
     "tower":            (0.20, 3, 0.10, 2, 0.0, 0),
     "mine":             (0.30, 4, 0.10, 2, 0.0, 0),
     "settlement":       (0.15, 2, 0.20, 3, 0.0, 0),
     "fungal_cavern":    (0.35, 5, 0.55, 6, 0.0, 0),
     "lava_chamber":     (0.15, 3, 0.05, 2, 0.45, 5),
     "underground_lake": (0.60, 7, 0.10, 3, 0.0, 0),
+}
+
+# Theme → (chasm_seed, chasm_iters)
+CHASMS: dict[str, tuple[float, int]] = {
+    "abyss": (0.52, 5), "mine": (0.42, 4), "lava_chamber": (0.40, 4),
 }
 
 # Level feelings override seed probabilities
@@ -104,15 +110,11 @@ def apply_terrain(level: Level, rng: random.Random) -> None:
         lava = _cellular_automata(
             level.width, level.height, lava_seed, lava_iters, rng,
         )
-        for y in range(1, level.height - 1):
-            for x in range(1, level.width - 1):
-                tile = level.tile_at(x, y)
-                if (tile.terrain == Terrain.FLOOR
-                        and not tile.feature
-                        and tile.surface_type != SurfaceType.CORRIDOR
-                        and lava[y][x]
-                        and (x, y) not in kept):
-                    tile.terrain = Terrain.LAVA
+        _open_rooms(level, lava, Terrain.LAVA)
+
+    if theme in CHASMS:
+        _open_rooms(level, _cellular_automata(
+            level.width, level.height, *CHASMS[theme], rng), Terrain.CHASM)
 
     water_count = sum(
         1 for t in level.iter_tiles()
@@ -132,6 +134,14 @@ def apply_terrain(level: Level, rng: random.Random) -> None:
         theme, feeling, water_seed, grass_seed, lava_seed,
         water_count, grass_count, lava_count,
     )
+
+
+def _open_rooms(level: Level, mask: list[list[bool]],
+                terrain: Terrain) -> None:
+    """Chasms or lava, where they cut nobody off."""
+    for room in level.rooms:
+        if "special" not in room.tags:
+            open_up(level, room, mask, terrain)
 
 
 def _cellular_automata(
