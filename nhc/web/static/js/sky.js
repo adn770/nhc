@@ -1,0 +1,163 @@
+/**
+ * The sky over a place out of doors: rain, snow, fog, dust and the dark
+ * of the night, on a layer between the map and whoever walks on it.
+ *
+ * Each weather is one tile, drawn once, on a sheet larger than the map
+ * by a tile; only the sheet moves, so the browser does not paint again.
+ */
+const Sky = {
+  SIZE: 512,
+  _tiles: {},
+  _now: "",
+
+  /** Strokes that lean, all the same way: rain. */
+  _strokes(ctx, roll, count, long, lean, tone) {
+    ctx.lineCap = "round";
+    for (let i = 0; i < count; i++) {
+      const [x, y] = [roll() * this.SIZE, roll() * this.SIZE];
+      const far = long * (0.6 + roll() * 0.8);
+      ctx.strokeStyle = `rgba(${tone}, ${0.35 + roll() * 0.35})`;
+      ctx.lineWidth = 1 + roll();
+      this._around(ctx, x, y, far, () => {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(far * lean, far);
+        ctx.stroke();
+      });
+    }
+  },
+
+  /** Specks with an edge of ink: snow, or ash. */
+  _flakes(ctx, roll, count, small, large, fill, edge) {
+    for (let i = 0; i < count; i++) {
+      const [x, y] = [roll() * this.SIZE, roll() * this.SIZE];
+      const r = small + (large - small) * roll() * roll();
+      this._around(ctx, x, y, r + 2, () => {
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.strokeStyle = edge;
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      });
+    }
+  },
+
+  /** Banks one over another: fog, or a wall of dust. */
+  _banks(ctx, roll, count, tone, thick) {
+    const between = (a, b) => a + (b - a) * roll();
+    ctx.fillStyle = `rgba(${tone}, ${thick})`;
+    ctx.fillRect(0, 0, this.SIZE, this.SIZE);
+    for (let i = 0; i < count; i++) {
+      const [x, y] = [roll() * this.SIZE, roll() * this.SIZE];
+      const large = between(50, 130);
+      const bank = FogTexture._blot(large, between);
+      this._around(ctx, x, y, large * 1.5, () => {
+        ctx.fillStyle = `rgba(${tone}, 0.16)`;
+        ctx.fill(bank);
+        ctx.strokeStyle = `rgba(${tone}, 0.30)`;
+        ctx.lineWidth = 1.2;
+        ctx.stroke(bank);
+      });
+    }
+  },
+
+  /** Long waving lines of what the wind carries. */
+  _gusts(ctx, roll, count, tone) {
+    ctx.lineCap = "round";
+    for (let i = 0; i < count; i++) {
+      const [x, y] = [roll() * this.SIZE, roll() * this.SIZE];
+      const far = 60 + roll() * 120;
+      const high = 4 + roll() * 9;
+      ctx.strokeStyle = `rgba(${tone}, ${0.25 + roll() * 0.3})`;
+      ctx.lineWidth = 1 + roll();
+      this._around(ctx, x, y, far, () => {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(far / 3, -high, far * 2 / 3, high, far, 0);
+        ctx.stroke();
+      });
+    }
+  },
+
+  /** Draw at each place where the tile meets itself. */
+  _around(ctx, x, y, reach, draw) {
+    const s = this.SIZE;
+    for (const dx of [-s, 0, s]) {
+      for (const dy of [-s, 0, s]) {
+        const [cx, cy] = [x + dx, y + dy];
+        if (cx < -reach || cy < -reach || cx > s + reach || cy > s + reach) {
+          continue;
+        }
+        ctx.save();
+        ctx.translate(cx, cy);
+        draw();
+        ctx.restore();
+      }
+    }
+  },
+
+  _DRAW: {
+    rain(sky, ctx, roll) {
+      sky._strokes(ctx, roll, 130, 20, -0.06, "70, 96, 132");
+    },
+    storm(sky, ctx, roll) {
+      ctx.fillStyle = "rgba(52, 62, 88, 0.22)";
+      ctx.fillRect(0, 0, sky.SIZE, sky.SIZE);
+      sky._strokes(ctx, roll, 260, 30, -0.92, "58, 80, 118");
+    },
+    fog(sky, ctx, roll) {
+      sky._banks(ctx, roll, 16, "236, 236, 232", 0.22);
+    },
+    snow(sky, ctx, roll) {
+      sky._flakes(ctx, roll, 110, 1.4, 4, "rgba(255, 255, 255, 0.95)",
+                  "rgba(110, 130, 160, 0.55)");
+    },
+    blizzard(sky, ctx, roll) {
+      sky._banks(ctx, roll, 10, "240, 244, 250", 0.24);
+      sky._gusts(ctx, roll, 40, "140, 158, 186");
+      sky._flakes(ctx, roll, 230, 1.4, 4.5, "rgba(255, 255, 255, 0.95)",
+                  "rgba(110, 130, 160, 0.55)");
+    },
+    dust(sky, ctx, roll) {
+      sky._banks(ctx, roll, 12, "216, 178, 120", 0.20);
+      sky._gusts(ctx, roll, 60, "150, 108, 62");
+    },
+    ash(sky, ctx, roll) {
+      sky._flakes(ctx, roll, 130, 1, 3.2, "rgba(96, 90, 90, 0.75)",
+                  "rgba(50, 46, 48, 0.55)");
+    },
+  },
+
+  /** The picture of a weather, drawn the first time it is wanted. */
+  _tile(weather) {
+    if (!this._tiles[weather]) {
+      const tile = document.createElement("canvas");
+      tile.width = tile.height = this.SIZE;
+      this._DRAW[weather](this, tile.getContext("2d"), FogTexture._dice(11));
+      this._tiles[weather] = `url(${tile.toDataURL()})`;
+    }
+    return this._tiles[weather];
+  },
+
+  /** Show what the server tells of the sky; nothing of it, indoors. */
+  show(sky, x, y) {
+    const layer = document.getElementById("sky-layer");
+    if (!layer) return;
+    const dark = document.getElementById("sky-dark");
+    // The dark opens round the hero, who has a light.
+    dark.style.setProperty("--hero-x", `${x}px`);
+    dark.style.setProperty("--hero-y", `${y}px`);
+    const now = sky ? `${sky.weather} ${sky.hour}` : "";
+    if (now === this._now) return;
+    this._now = now;
+    layer.classList.toggle("hidden", !sky);
+    if (!sky) return;
+    dark.className = `hour-${sky.hour}`;
+    const sheet = document.getElementById("sky-sheet");
+    const drawn = sky.weather in this._DRAW;
+    sheet.className = drawn ? `sky-${sky.weather}` : "";
+    sheet.style.backgroundImage = drawn ? this._tile(sky.weather) : "none";
+  },
+};

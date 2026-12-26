@@ -224,6 +224,12 @@ const GameMap = {
     el.style.transform = `scale(${scale})`;
   },
 
+  /** Where the middle of the hero's square is, on the canvas. */
+  heroMiddle() {
+    return [this.playerX, this.playerY].map(
+      n => this.padding + (n + 0.5) * this.cellSize);
+  },
+
   /**
    * Declare which view is now active.
    *

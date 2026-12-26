@@ -209,6 +209,7 @@ class TestWebClientStateDispatch:
         that method on its ``_hex_game`` attribute."""
         stub = MagicMock()
         stub.current_view = MagicMock(return_value=view)
+        stub.sky = MagicMock(return_value=None)
         return stub
 
     @pytest.mark.parametrize(

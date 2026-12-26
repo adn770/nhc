@@ -76,6 +76,7 @@ const NHC = {
         GameMap.updateFOV(msg);
       }
       GameMap.flush();
+      Sky.show(msg.sky, ...GameMap.heroMiddle());
       if (DebugPanel.enabled) DebugPanel.updateFovInfo();
       // Safety: a post-action state update with no preceding
       // floor message means the stair action was rejected (e.g.

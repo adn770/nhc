@@ -57,6 +57,16 @@ can branch on it. Crossing a segment boundary inside a town is an observable eve
 Persistence is **deterministic-by-time** (see below): the clock value is real and saved, but citizen
 positions are *re-derived* from it on entry rather than stored per-NPC.
 
+## The sky
+
+`nhc/hexcrawl/weather.py` gives each hex a weather for each part of the
+day, from the seed of the world and the biome. Nothing of it is saved.
+`Game.sky()` is that weather and the hour over the hero while they are on
+the surface of a site, and `None` under a roof or underground. It
+shortens the sight (`sight_radius`), is told when it changes, and goes to
+the browser in the state message, where `sky.js` draws it between the map
+and whoever walks on it.
+
 ## Schedules: the DailyRoutine model
 
 Citizens know where to be via a new `DailyRoutine` component. It generalizes today's single-anchor

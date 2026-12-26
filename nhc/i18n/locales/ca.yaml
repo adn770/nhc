@@ -4014,3 +4014,26 @@ traces:
   net: "La xarxa és buida, tret d'una olor que no se n'anirà."
   muck: "Remenes el femer fins al colze. No hi trobes res, i ara fas pudor."
   dye: "Hi enfonses les mans i les treus blaves. Tardaran dies a tornar al seu color."
+
+sky:
+  name:
+    clear: "☀️ Serè"
+    rain: "🌧️ Pluja"
+    storm: "⛈️ Tempesta"
+    fog: "🌫️ Boira"
+    snow: "🌨️ Neu"
+    blizzard: "❄️ Torb"
+    dust: "🌪️ Polseguera"
+    ash: "🌋 Cendra"
+  comes:
+    clear: "El cel s'aclareix."
+    rain: "Comença a ploure."
+    storm: "Esclata una tempesta; entre la pluja i la fosca es veu ben poc."
+    fog: "S'aixeca una boira espessa que s'ho empassa tot a quatre passes."
+    snow: "Comença a nevar."
+    blizzard: "El vent alça la neu i el torb no deixa veure res."
+    dust: "Una polseguera tapa el sol i omple els ulls de sorra."
+    ash: "Del cel cau una cendra fina i callada."
+  falls:
+    night: "Es fa de nit, i més enllà del teu llum tot són ombres."
+    morning: "Clareja: la nit s'ha acabat."

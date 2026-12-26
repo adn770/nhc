@@ -116,6 +116,7 @@ AUTHORED_SLEEP_TURNS = 500
 if TYPE_CHECKING:
     from concurrent.futures import Executor
     from nhc.core.actions import Action
+    from nhc.hexcrawl.weather import Sky
     from nhc.utils.llm import LLMBackend
 
 FOV_RADIUS = 5
@@ -158,13 +159,20 @@ def _build_macro_kind_tier() -> dict:
 
 _MACRO_KIND_TIER = _build_macro_kind_tier()
 
+#: The hours that change the light enough to tell of them.
+_LIGHT_CHANGES = ("sky.falls.night", "sky.falls.morning")
 
-def sight_radius(level, status) -> int:
-    """How far the hero sees, by the place and by what they suffer."""
+
+def sight_radius(level, status, sky: "Sky | None" = None) -> int:
+    """How far the hero sees, by the place, by what they suffer and,
+    out of doors, by the sky."""
     if status is not None and status.blinded > 0:
         return 1
     light = status is not None and status.infravision > 0
-    return _fov_radius_for_level(level) + (LIGHT_BONUS if light else 0)
+    radius = _fov_radius_for_level(level)
+    if sky is not None:
+        radius = sky.sight(radius)
+    return radius + (LIGHT_BONUS if light else 0)
 
 
 def _fov_radius_for_level(level) -> int:
@@ -612,6 +620,30 @@ class Game:
         self.world.time_of_day = after
         if after is not before:
             self._announce_hour(after)
+        self._tell_of_the_sky()
+
+    def sky(self) -> "Sky | None":
+        """The sky over the hero; None under a roof or underground."""
+        from nhc.hexcrawl.weather import sky_over
+        if self.hex_world is None or self.current_view() != "site":
+            return None
+        return sky_over(
+            self.hex_world, self.hex_world.exploring_hex
+            or getattr(self, "hex_player_position", None))
+
+    def _tell_of_the_sky(self) -> None:
+        """Say what the weather does, when it is not what it was."""
+        sky = self.sky()
+        if sky is None:
+            return
+        before = getattr(self, "_sky_told", None)
+        self._sky_told = sky.weather
+        if sky.weather is before:
+            return
+        if sky.weather.value != "clear":
+            self.renderer.add_message(t(f"sky.comes.{sky.weather.value}"))
+        elif before is not None:
+            self.renderer.add_message(t("sky.comes.clear"))
 
     def _run_town_events(self, cell) -> None:
         """Roll and stage this visit's town spectacle.
@@ -667,6 +699,10 @@ class Game:
         crosses into a new segment and a town crier is present on the
         level. See ``design/town_life.md``."""
         if not self.world.query("Crier"):
+            # Where nobody calls the hours, one sees the light go.
+            falls = f"sky.falls.{segment.name.lower()}"
+            if self.sky() is not None and falls in _LIGHT_CHANGES:
+                self.renderer.add_message(t(falls))
             return
         self.renderer.add_message(
             t(f"town.crier_hour.{segment.name.lower()}"),
@@ -3958,7 +3994,7 @@ class Game:
         # after so rooms behind a wall stay invisible instead of
         # partially revealed.
         radius = sight_radius(self.level, self.world.get_component(
-            self.player_id, "StatusEffect"))
+            self.player_id, "StatusEffect"), self.sky())
         edge_shadow: set[tuple[int, int]] = set()
         if self.level.interior_edges:
             from nhc.dungeon.edges import edge_shadow_tiles

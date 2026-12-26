@@ -87,6 +87,7 @@ const UI = {
         `${sep}⬇ ${s.depth}` +
         `${sep}⏳ ${s.turn}`;
     }
+    if (s.sky) locationPart += `${sep}${s.sky}`;
     this.statusLine1.innerHTML = locationPart +
       `${sep}${(NHC.labels && NHC.labels.lv) || "Lv"} ${s.plevel} (${s.xp}/${s.xp_next} ${(NHC.labels && NHC.labels.xp) || "XP"})` +
       `${sep}💰 <span style="color:#FFFF44">${s.gold}</span>` +

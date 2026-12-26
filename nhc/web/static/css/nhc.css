@@ -286,6 +286,49 @@ body {
   z-index: 2;
 }
 
+/* The sky lies on the map, inside its margin, and under whoever is on
+ * it. The sheet is a tile larger than the map and slides by one. */
+#sky-layer {
+  position: absolute;
+  inset: 32px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+#sky-dark { position: absolute; inset: 0; }
+
+#sky-dark.hour-morning { background: rgba(255, 226, 190, 0.10); }
+#sky-dark.hour-evening { background: rgba(214, 122, 74, 0.20); }
+#sky-dark.hour-night {
+  background: radial-gradient(
+    circle at calc(var(--hero-x) - 32px) calc(var(--hero-y) - 32px),
+    rgba(40, 44, 88, 0.08) 48px, rgba(26, 32, 72, 0.52) 300px);
+}
+
+#sky-sheet {
+  position: absolute;
+  inset: -512px;
+  background-repeat: repeat;
+}
+
+#sky-sheet.sky-rain { animation: sky-fall 1.1s linear infinite; }
+#sky-sheet.sky-storm { animation: sky-drive 0.7s linear infinite; }
+#sky-sheet.sky-fog { animation: sky-drift 90s linear infinite; }
+#sky-sheet.sky-snow { animation: sky-fall 14s linear infinite; }
+#sky-sheet.sky-blizzard { animation: sky-gust 3s linear infinite; }
+#sky-sheet.sky-dust { animation: sky-drift 5s linear infinite; }
+#sky-sheet.sky-ash { animation: sky-fall 26s linear infinite; }
+
+@keyframes sky-fall { to { transform: translate(0, 512px); } }
+@keyframes sky-drive { to { transform: translate(-512px, 512px); } }
+@keyframes sky-drift { to { transform: translate(512px, 0); } }
+@keyframes sky-gust { to { transform: translate(512px, 512px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  #sky-sheet { animation: none !important; }
+}
+
 #entity-canvas {
   z-index: 3;
 }

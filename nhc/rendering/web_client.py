@@ -38,6 +38,7 @@ from nhc.dungeon.model import (
 )
 from nhc.hexcrawl.coords import HexCoord
 from nhc.hexcrawl.model import FLOWER_COORDS, HexWorld
+from nhc.hexcrawl.weather import Sky, sky_over
 from nhc.i18n import t as tr
 from nhc.rendering.client import GameClient
 from nhc.rendering.hex_sheet import (
@@ -52,6 +53,16 @@ from nhc.rendering.message_throttle import MessageThrottle
 if TYPE_CHECKING:
     from nhc.core.ecs import World
     from nhc.dungeon.model import Level
+
+
+def _sky_label(sky: Sky | None, hour: bool = False) -> str:
+    """The weather for the status bar, with the hour if it is wanted."""
+    if sky is None:
+        return ""
+    label = tr(f"sky.name.{sky.weather.value}")
+    if hour:
+        label += f" · {tr(f'hex.time.{sky.hour.name.lower()}')}"
+    return label
 
 
 def build_hex_state_msg(
@@ -1494,6 +1505,7 @@ class WebClient(GameClient):
             dynamic["hex_time"] = tr(
                 f"hex.time.{hex_world.time.name.lower()}",
             )
+            dynamic["sky"] = _sky_label(sky_over(hex_world, player_coord))
             if static != self._last_static_stats:
                 self._send({"type": "stats_init", **static})
                 self._last_static_stats = static
@@ -1531,6 +1543,7 @@ class WebClient(GameClient):
             dynamic["hex_time"] = tr(
                 f"hex.time.{hex_world.time.name.lower()}",
             )
+            dynamic["sky"] = _sky_label(sky_over(hex_world, macro))
             dynamic["hex_hour"] = hex_world.hour
             dynamic["hex_minute"] = hex_world.minute
             if static != self._last_static_stats:
@@ -1588,8 +1601,10 @@ class WebClient(GameClient):
         # hard dependency on Game -- falls back to "state_dungeon"
         # as the safest combat-capable default.
         view_type = "state_dungeon"
+        sky = None
         if hasattr(self, "_hex_game") and self._hex_game is not None:
             view_type = f"state_{self._hex_game.current_view()}"
+            sky = self._hex_game.sky()
         state_msg: dict = {
             "type": view_type,
             "entities": entities,
@@ -1598,6 +1613,10 @@ class WebClient(GameClient):
         }
         if dug_tiles:
             state_msg["dug"] = dug_tiles
+        if sky is not None:
+            state_msg["sky"] = {"weather": sky.weather.value,
+                                "hour": sky.hour.name.lower()}
+            dynamic["sky"] = _sky_label(sky, hour=True)
         clips = self._gather_clips(level)
         if clips:
             state_msg["clips"] = clips

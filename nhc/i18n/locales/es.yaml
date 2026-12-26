@@ -3733,3 +3733,26 @@ traces:
   net: "La red está vacía, salvo por un olor que no se irá."
   muck: "Revuelves el estercolero hasta el codo. No hay nada, y ahora apestas."
   dye: "Metes las manos y las sacas azules. Tardarán días en volver a su color."
+
+sky:
+  name:
+    clear: "☀️ Despejado"
+    rain: "🌧️ Lluvia"
+    storm: "⛈️ Tormenta"
+    fog: "🌫️ Niebla"
+    snow: "🌨️ Nieve"
+    blizzard: "❄️ Ventisca"
+    dust: "🌪️ Polvareda"
+    ash: "🌋 Ceniza"
+  comes:
+    clear: "El cielo se despeja."
+    rain: "Empieza a llover."
+    storm: "Estalla una tormenta; entre la lluvia y la oscuridad se ve muy poco."
+    fog: "Se levanta una niebla espesa que se lo traga todo a cuatro pasos."
+    snow: "Empieza a nevar."
+    blizzard: "El viento levanta la nieve y la ventisca no deja ver nada."
+    dust: "Una polvareda tapa el sol y llena los ojos de arena."
+    ash: "Del cielo cae una ceniza fina y callada."
+  falls:
+    night: "Se hace de noche, y más allá de tu luz todo son sombras."
+    morning: "Clarea: la noche se ha acabado."

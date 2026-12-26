@@ -3647,3 +3647,26 @@ traces:
   net: "The net is empty, but for a smell that will not go away."
   muck: "You go through the dung heap up to the elbow. There is nothing in it, and now you stink."
   dye: "You put your hands in and take them out blue. It will be days before they are not."
+
+sky:
+  name:
+    clear: "☀️ Clear"
+    rain: "🌧️ Rain"
+    storm: "⛈️ Storm"
+    fog: "🌫️ Fog"
+    snow: "🌨️ Snow"
+    blizzard: "❄️ Blizzard"
+    dust: "🌪️ Dust"
+    ash: "🌋 Ash"
+  comes:
+    clear: "The sky clears."
+    rain: "It begins to rain."
+    storm: "A storm breaks; between the rain and the gloom there is little to be seen."
+    fog: "A thick fog rises and swallows everything a few steps away."
+    snow: "It begins to snow."
+    blizzard: "The wind lifts the snow, and the blizzard hides everything."
+    dust: "A cloud of dust covers the sun and fills the eyes with sand."
+    ash: "A fine, silent ash falls from the sky."
+  falls:
+    night: "Night falls, and past your light there is nothing but shadows."
+    morning: "It grows light: the night is over."
