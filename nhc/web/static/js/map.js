@@ -306,6 +306,12 @@ const GameMap = {
    */
   async setFloorURL(url) {
     if (!url) return;
+    this._floorTicket = (this._floorTicket || 0) + 1;
+    this._floorLoading = this._loadFloor(url);
+    await this._floorLoading;
+  },
+
+  async _loadFloor(url) {
     // NIR-only: the browser rasterises the .nir buffer via the
     // WASM dispatcher. The PNG path is kept solely as a
     // WASM-load-failure fallback so a broken / missing bundle
@@ -318,6 +324,33 @@ const GameMap = {
                    + "back to PNG:", err);
     }
     await this._loadFloorPNG(url + ".png");
+  },
+
+  /**
+   * Draw the floor in play again under the overlays, which stay as
+   * they are. Whatever comes later wins: another floor, or a newer
+   * drawing of this one. The old one stays if the new one fails.
+   */
+  async redrawFloor(url) {
+    const ticket = this._floorTicket = (this._floorTicket || 0) + 1;
+    try {
+      // (Not before the floor itself, if it is still on its way.)
+      await this._floorLoading;
+      const mod = await this._floorRenderer();
+      const { canvas } = await mod.fetchAndRender(url + ".nir");
+      if (ticket !== this._floorTicket) return;
+      document.getElementById("floor-svg").replaceChildren(canvas);
+    } catch (err) {
+      console.warn("[redrawFloor] failed:", err);
+    }
+  },
+
+  _floorRenderer() {
+    return import(
+      "/static/js/floor_ir_renderer.js?v="
+      + (document.querySelector('meta[name="static-version"]')
+         ?.getAttribute("content") || "0")
+    );
   },
 
   async _loadFloorPNG(url) {
@@ -363,11 +396,7 @@ const GameMap = {
     // fetched on the first floor change. Throws on fetch / init
     // / render failure — setFloorURL catches and falls back to
     // the PNG endpoint.
-    const mod = await import(
-      "/static/js/floor_ir_renderer.js?v="
-      + (document.querySelector('meta[name="static-version"]')
-         ?.getAttribute("content") || "0")
-    );
+    const mod = await this._floorRenderer();
     // Per-render profiling: route through the profiled WASM
     // entry so each floor render emits a `[nhc-render]` line
     // with shadow/hatch/paint/stroke/stamp/roof/path/fixture

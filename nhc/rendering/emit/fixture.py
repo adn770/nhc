@@ -15,6 +15,7 @@ probability gate from the Rust binding.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from nhc.rendering.emit.rooftops import on_the_roofs
@@ -234,12 +235,13 @@ def _thing_ops(
     """
     from nhc.dungeon.model import Decor
     from nhc.rendering.things import (
-        FEATURE_THINGS, THINGS,
+        FEATURE_THINGS, THINGS, seen_as,
     )
 
     placed: list[Decor] = list(stairs or [])
     trees = getattr(level.metadata, "trees", "") if getattr(
         level, "metadata", None) else ""
+    spent = getattr(level, "spent", ())
     for x, y, tile in level.iter_world():
         if trees and tile.feature == "tree":
             # No two alike, though a map draws them the same each time.
@@ -253,8 +255,12 @@ def _thing_ops(
             continue
         tagged = FEATURE_THINGS.get(tile.feature)
         if tagged is not None:
-            placed.append(Decor(tagged[0], x, y, size=tagged[1]))
+            placed.append(Decor(tagged[0], x, y, size=tagged[1],
+                                used=(x, y) in spent))
     placed.extend(getattr(level, "decor", None) or [])
+    # What somebody has opened, taken or broken is drawn so.
+    placed = [replace(d, thing=seen) if seen != d.thing else d
+              for d in placed if (seen := seen_as(d.thing, d.used))]
 
     flat = [d for d in placed if THINGS[d.thing].flat]
     rest = [d for d in placed if not THINGS[d.thing].flat]

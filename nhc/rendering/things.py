@@ -15,10 +15,14 @@ behind them. Two ways in:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import nhc_render
 
 from nhc.rendering.ir._fb.FixtureKind import FixtureKind
+
+if TYPE_CHECKING:
+    from nhc.dungeon.model import Level
 
 # ``Anchor.variant`` flag for the view from above (``props.rs``).
 PLAN = 0x80
@@ -750,7 +754,7 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
        use="mine"),
     _p("beacon", "foguera de senyals", "almenara", turns=False,
        use="beacon"),
-    _p("salt-pan", "bassa de sal", "balsa de sal", flat=True, use="salt"),
+    _p("salt-pan", "bassa de sal", "balsa de sal", flat=True, use="brine"),
     _p("salt-heap", "munt de sal", "montón de sal", turns=False,
        use="salt"),
     _p("igloo", "iglú", "iglú", use="hut"),
@@ -792,6 +796,39 @@ THINGS: dict[str, Thing] = {
     t.id: t for group in _ROWS.values() for t in group}
 GROUPS: dict[str, tuple[str, ...]] = {
     name: tuple(t.id for t in group) for name, group in _ROWS.items()}
+
+
+# What is seen of a thing once somebody has worked it: another thing, or
+# nothing at all if it was taken away. The rest look as before.
+AFTER_USE: dict[str, str] = {
+    "chest": "open-chest", "strongbox": "open-chest",
+    "coffin": "open-coffin", "sarcophagus": "open-sarcophagus",
+    "barrow-door": "open-barrow-door", "capsule": "open-pod",
+    "cryo-pod": "open-pod",
+    "cobweb": "", "orb-web": "torn-web", "funnel-web": "torn-web",
+    "sheet-web": "torn-web", "web-curtain": "torn-web",
+    "cocoon": "torn-web", "webbed-tree": "tree",
+    "torch": "", "rope": "", "bars": "", "coins": "", "eggs": "nest",
+    "mushroom": "", "flowers": "", "lotus-flower": "lotus-leaves",
+    "hanging-herbs": "", "hanging-meat": "", "berry-bush": "bush",
+    "spent-arrows": "", "fallen-arms": "", "stalagmite": "rubble",
+    "timber-prop": "rubble", "barricade": "rubble", "dead-tree": "stump",
+    "raft": "plank", "crystal": "", "ice-block": "puddle",
+    "force-cage": "metal-plate",
+}
+
+
+def seen_as(thing: str, used: bool) -> str:
+    """What to draw for a thing, or nothing."""
+    return AFTER_USE.get(thing, thing) if used else thing
+
+
+def worn(level: "Level") -> int:
+    """How many things of a level no longer look as they did."""
+    decor, spent = getattr(level, "decor", ()), getattr(level, "spent", ())
+    return sum(d.used and d.thing in AFTER_USE for d in decor) + sum(
+        FEATURE_THINGS.get(tile.feature or "", ("",))[0] in AFTER_USE
+        for at in spent if (tile := level.tile_at(*at)) is not None)
 
 
 # Centrepiece tags of the sub-hex sites → (thing, size in squares).

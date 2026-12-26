@@ -364,6 +364,17 @@ class TestIRArtefactsDiskCache:
             minor=SCHEMA_MINOR if minor is None else minor,
         )
 
+    def test_the_drawing_of_another_floor_is_not_taken(self, tmp_path):
+        from nhc.core.autosave import (
+            save_ir_artefacts, load_ir_artefacts,
+        )
+        entry = self._entry()
+        entry.floor = "d2"
+        save_ir_artefacts(entry, tmp_path)
+        assert load_ir_artefacts(tmp_path, "d2").floor == "d2"
+        assert load_ir_artefacts(tmp_path, "d2_w1") is None
+        assert load_ir_artefacts(tmp_path, "d1") is None
+
     def test_round_trip(self, tmp_path):
         from nhc.core.autosave import (
             save_ir_artefacts, load_ir_artefacts,

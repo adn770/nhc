@@ -1434,6 +1434,16 @@ class WebClient(GameClient):
             "prerevealed": bool(meta and meta.prerevealed),
         })
 
+    def send_redraw(self, location_id: str) -> None:
+        """Have the browser draw the floor in play again, and leave the
+        rest of what it knows as it is. Nothing if it is so drawn."""
+        if location_id == self.floor_svg_id:
+            return
+        self.floor_svg_id = location_id
+        self._send({
+            "type": "redraw",
+            "floor_url": f"{self._base_url}/floor/{location_id}"})
+
     # ── Display ──────────────────────────────────────────────────
 
     def send_effect(self, effect: str, x: int, y: int) -> None:

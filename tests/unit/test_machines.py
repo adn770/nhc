@@ -43,7 +43,8 @@ def test_no_table_of_works_hides_part_of_another():
         _devices, _fittings, _household, _leavings, _oddments, _outdoors,
         _traces, _wonders,
     )
-    seen: set[str] = set()
+    from nhc.core.actions._furniture import FINDS
+    seen: set[str] = set(FINDS)
     for module in (_devices, _fittings, _household, _leavings, _oddments,
                    _outdoors, _traces, _wonders, eng):
         assert not seen & set(module.WORKS), module.__name__

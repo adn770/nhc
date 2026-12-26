@@ -113,6 +113,9 @@ const NHC = {
       UI.updateStatus(msg);
     });
 
+    // The same floor, where something looks otherwise now.
+    WS.on("redraw", (msg) => GameMap.redrawFloor(msg.floor_url));
+
     WS.on("floor", async (msg) => {
       // Transition profiling — attribute a "slow floor change" to
       // server round-trip vs floor load (fetch/render, see

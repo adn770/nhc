@@ -897,7 +897,8 @@ def create_app(
         )
         logger.info("Resume: floor IR mode, server SVG skipped")
         if game.level:
-            ir_entry = load_ir_artefacts(save_dir)
+            ir_entry = load_ir_artefacts(
+                save_dir, client.floor_svg_id)
             if ir_entry is not None:
                 game._ir_cache[client.floor_svg_id] = ir_entry
                 logger.info(
@@ -1261,6 +1262,7 @@ def create_app(
         ))
         entry = IRArtefacts(
             nir=nir, major=SCHEMA_MAJOR, minor=SCHEMA_MINOR,
+            floor=svg_id,
         )
         if ir_cache is not None:
             ir_cache[svg_id] = entry

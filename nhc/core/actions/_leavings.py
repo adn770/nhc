@@ -142,7 +142,7 @@ def knock_prop(spot: Spot) -> Outcome:
 WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "take torch": take_torch, "drain lantern": drain_lantern,
     "bend bars": bend_bars, "untie": untie, "valve": turn_valve,
-    "part": part_ferns, "salt": scrape_salt, "reflection": look_in_puddle,
+    "part": part_ferns, "brine": scrape_salt, "reflection": look_in_puddle,
     "snap": snap_stone, "channel": drink_from_channel,
     "pads": look_under_pads, "speak": speak_from_dais,
     "knock": knock_prop,

@@ -542,6 +542,8 @@ class IRArtefacts:
     minor: int
     ir_json: str | None = None
     png: bytes | None = None
+    # The floor it is of (``Game.current_location_id``).
+    floor: str = ""
 
 
 def save_ir_artefacts(
@@ -571,7 +573,8 @@ def save_ir_artefacts(
             _unlink_if_exists(d / "floor.png")
         (d / "floor.meta.json").write_text(
             json.dumps(
-                {"major": entry.major, "minor": entry.minor},
+                {"major": entry.major, "minor": entry.minor,
+                 "floor": entry.floor},
             ),
             encoding="utf-8",
         )
@@ -587,7 +590,7 @@ def save_ir_artefacts(
 
 
 def load_ir_artefacts(
-    save_dir: Path | None = None,
+    save_dir: Path | None = None, floor: str | None = None,
 ) -> IRArtefacts | None:
     """Load IR artefacts persisted by :func:`save_ir_artefacts`.
 
@@ -597,6 +600,10 @@ def load_ir_artefacts(
     the cached buffer was emitted by a different version of the
     code and may carry ops or fields the running build doesn't
     handle, so a re-render is the only safe path.
+
+    With *floor*, what was saved must be of that floor: going back to
+    one already drawn, or opening a chest, leaves an older drawing on
+    disk than the floor in play.
     """
     d, _ = _resolve(save_dir)
     nir_path = d / "floor.nir"
@@ -609,6 +616,9 @@ def load_ir_artefacts(
         minor = int(meta["minor"])
     except Exception:
         logger.warning("IR cache meta corrupted at %s", meta_path)
+        return None
+    if floor is not None and meta.get("floor") != floor:
+        logger.info("IR cache is of another floor: %s", meta.get("floor"))
         return None
     # Imported here so the autosave module stays importable in
     # bootstrap contexts where the rendering subsystem isn't ready.
@@ -638,7 +648,7 @@ def load_ir_artefacts(
         )
         return IRArtefacts(
             nir=nir, major=major, minor=minor,
-            ir_json=ir_json, png=png,
+            ir_json=ir_json, png=png, floor=meta.get("floor", ""),
         )
     except Exception:
         logger.error("IR cache load failed", exc_info=True)

@@ -101,6 +101,7 @@ from nhc.narrative.gm import GameMaster
 from nhc.narrative.parser import action_plan_to_actions
 from nhc.rendering.client import GameClient
 from nhc.rendering.terminal.input import map_key_to_intent
+from nhc.rendering.things import worn
 from nhc.rules.advancement import award_xp_direct, check_level_up
 from nhc.rules.chargen import generate_character, trait_text
 from nhc.rules.identification import ALL_IDS, ItemKnowledge
@@ -778,8 +779,10 @@ class Game:
         - ``b<index>_f<floor>`` for building interiors, so a house
           floor never collides with the site surface even at the
           same depth.
-        - ``d<depth>`` always trails, so multi-floor descents that
+        - ``d<depth>`` always follows, so multi-floor descents that
           share a building index stay distinct.
+        - ``w<count>`` once that many things have been opened, taken
+          or broken, since those are drawn otherwise.
 
         Dynamic state (entities / FOV / dug / doors) is sent in the
         floor message and drawn as overlays, never baked into the
@@ -811,6 +814,8 @@ class Game:
             fi = lvl.floor_index if lvl.floor_index is not None else 0
             parts.append(f"f{fi}")
         parts.append(f"d{lvl.depth}")
+        if (changed := worn(lvl)):
+            parts.append(f"w{changed}")
         return "_".join(parts)
 
     async def enter_dungeon(self) -> bool:
@@ -3201,6 +3206,14 @@ class Game:
         elif self.level is not None:
             self._append_site_mutation(
                 "searched_indoors", [self.level.id, event.x, event.y])
+        self._redraw_if_worn()
+
+    def _redraw_if_worn(self) -> None:
+        """Have the floor drawn again if what was worked looks otherwise
+        now: a chest that was opened, a torch that was taken."""
+        redraw = getattr(self.renderer, "send_redraw", None)
+        if redraw is not None and self.level is not None and worn(self.level):
+            redraw(self.current_location_id())
 
     def _on_cached_floor(self) -> bool:
         """Whether one is on the floor that the site's record is about,
