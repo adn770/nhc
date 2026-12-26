@@ -91,3 +91,22 @@ def test_a_bridge_is_one_thing(monkeypatch):
     monkeypatch.setattr(co, "UNDER_BRIDGE", [])
     assert room.search() == [t("countryside.bridge")]
     assert t("countryside.bridge") not in room.search()
+
+
+def test_one_may_slip_and_hop_again(monkeypatch):
+    room = Room("stepping-stones")
+    monkeypatch.setattr(co, "d20", lambda: -9)
+    assert "slippery" in room.search()[0]
+    assert not room.level.decor[0].used
+    monkeypatch.setattr(co, "d20", lambda: 9)
+    room.search()
+    assert room.level.decor[0].used
+
+
+def test_whoever_leans_on_a_fence_hears_of_places(monkeypatch):
+    rolls(monkeypatch, 20)
+    monkeypatch.setattr(co, "point_out", lambda hw, reach: {
+        "place": "a mill", "direction": "north"})
+    assert "a mill" in Room("fence").search()[0]
+    monkeypatch.setattr(co, "point_out", lambda hw, reach: None)
+    assert Room("fence").search() == [t("countryside.fence")]

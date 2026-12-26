@@ -308,6 +308,7 @@ PAVED_SHARE = 0.75      # of the rooms of a kind that has a floor
 HOUSE_SHARE = 0.25      # of those of no kind
 COMMON_SHARE = 0.4      # of those rooms that are not bare
 LEVER_SHARE = 0.6       # of the floors with a secret door
+PLATE_SHARE = 0.4       # of them that are trodden on, not pulled
 
 
 def reserved_squares(level: Level, room: Room) -> set[Square]:
@@ -506,11 +507,14 @@ def furnish_room(
 
 
 def _put_lever(level: Level, rng: random.Random) -> None:
-    """Where there is a secret door, there may be a lever for it."""
+    """Where there is a secret door, there may be a lever for it, or a
+    plate in the floor."""
     if not any(tile.feature == "door_secret"
                for _, _, tile in level.iter_world()) or (
             rng.random() >= LEVER_SHARE):
         return
+    # (with luck of its own, that moves nothing else)
+    plate = random.Random(f"{level.id}:plate").random() < PLATE_SHARE
     for room in rng.sample(level.rooms, len(level.rooms)):
         squares = {s for s in room.floor_tiles()
                    if (tile := level.tile_at(*s)) is not None
@@ -520,8 +524,9 @@ def _put_lever(level: Level, rng: random.Random) -> None:
         floor = Floor(squares, reserved_squares(level, room))
         for side in rng.sample(list(SIDES), len(SIDES)):
             try:
-                level.decor.extend(place(
-                    parse_phrase(f"lever at {side} wall"), floor, rng))
+                level.decor.extend(place(parse_phrase(
+                    "pressure-plate" if plate else f"lever at {side} wall"),
+                    floor, rng))
                 return
             except PlacingError:
                 continue

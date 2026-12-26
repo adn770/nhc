@@ -3940,6 +3940,14 @@ tableware:
   book_5: "Llegeixes una pàgina. No entens la llengua, però el dibuix és prou clar. Tanques el llibre."
 
 countryside:
+  jetty: "Estires el cordill lligat a l'últim pal. A l'altre cap hi ha una nansa buida."
+  jetty_nips: "Estires el cordill, i el cranc que puja et pessiga el dit! (-{damage} PV)"
+  jetty_rest: "Seus al cap del moll amb els peus a l'aigua. No cal res més. (+{hp} PV)"
+  hop: "Saltes de pedra en pedra fins a l'altra banda, i tornes. Encara en saps."
+  hop_slips: "La tercera pedra rellisca. Mullat fins als genolls, i amb un blau. (-{damage} PV)"
+  hop_sees: "Al mig del riu t'atures i mires l'aigua. Només hi ha còdols."
+  fence: "T'arrepenges a la tanca. Passa un núvol, i després un altre."
+  fence_place: "T'arrepenges a la tanca, i qui passa s'hi arrepenja també. Et parla de {place}, {direction}."
   stone: "Gires la pedra. A sota hi ha terra, i un cuc molt enfadat."
   stone_bites: "Gires la pedra, i el que hi vivia et mossega! (-{damage} PV)"
   stone_crawls: "Gires la pedra. Tot un poble de porquets de Sant Antoni corre a amagar-se."
@@ -3989,6 +3997,16 @@ leavings:
   prop_hurts: "No t'apartes a temps. (-{damage} PV)"
 
 machines:
+  fan: "Empenys les pales. El ventilador gira tot sol una estona, i l'aire es mou."
+  fan_bites: "El ventilador arrenca de cop, amb la teva mà a dins! (-{damage} PV)"
+  fan_clears: "El ventilador arrenca, i l'aire fresc t'aclareix el cap i els ulls."
+  plate: "Aixeques la planxa. A sota només hi ha pols i cargols."
+  plate_stuck: "La planxa no es mou. Amb una palanca seria una altra cosa."
+  strip: "Piques la tira de llum. Parpelleja, s'encén, i s'encenen també les del voltant."
+  strip_spark: "Piques la tira de llum i t'enrampa. (-{damage} PV)"
+  tread: "Trepitges la placa. Fa clic. No passa res, i això gairebé és pitjor."
+  tread_dart: "Trepitges la placa, i de la paret surt un dard! (-{damage} PV)"
+  tread_door: "Trepitges la placa. Fa clic, i en algun lloc una paret deixa de ser-ho."
   bellows: "Manxes una estona. Les cendres s'encenen un moment i es tornen a apagar."
   bellows_spark: "Manxes, i una guspira et salta a la màniga! (-{damage} PV)"
   stone: "Fas rodolar la roca. Terra humida i quatre porquets de Sant Antoni."

@@ -25,6 +25,7 @@ from nhc.entities.components import (
 )
 from nhc.entities.registry import EntityRegistry
 from nhc.i18n import init as i18n_init
+from nhc.rendering.things import THINGS
 from nhc.sites._site import SITE_KINDS, assemble_site
 from nhc.utils.rng import set_seed
 
@@ -157,7 +158,7 @@ def test_no_dungeon_is_cut_in_two():
 
 def test_what_is_in_the_way_says_its_name():
     level = _room()
-    level.decor = [Decor("fence", 3, 3)]
+    level.decor = [Decor("fence", 3, 3, used=True)]
     world, hero = _play(level, 2, 3)
     _, said = _bump(world, level, hero, 1, 0)
     assert said == ["In the way: fence."]
@@ -263,3 +264,8 @@ def test_searched_furniture_stays_searched_in_a_site_built_again():
     level.decor = [Decor("bookshelf", 3, 3), Decor("bookshelf", 5, 3)]
     game._apply_site_mutations_to_level(level, {"searched": [[3, 3]]})
     assert [d.used for d in level.decor] == [True, False]
+
+
+def test_whatever_is_in_the_way_is_good_for_something():
+    assert not [k for k, thing in THINGS.items()
+                if thing.solid and not thing.use]

@@ -174,7 +174,8 @@ def gear_hall(rng: random.Random, depth: int) -> SpecialRoom:
               "track along circle 7.4 at 7.5:7.5"),
         things=("gears on 7.5:7.5 size 2.6", "gears on 5.7:6.6 size 1.4",
                 "gears on 9.4:8.6 size 1.4", "winch on 7.5:12.5",
-                "workbench on 3.5:9.5 facing east", "bellows on 11.5:9.5"),
+                "workbench on 3.5:9.5 facing east", "bellows on 11.5:9.5",
+                "fan on 9.5:12.5"),
         loot=("prize", "gold"), guards=2)
 
 

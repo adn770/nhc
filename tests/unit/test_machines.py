@@ -6,6 +6,7 @@ import pytest
 
 from nhc.core.actions import _machines as eng
 from nhc.core.actions._spot import Spot
+from nhc.entities.components import StatusEffect
 from nhc.entities.registry import EntityRegistry
 from nhc.hexcrawl.coords import HexCoord
 from nhc.hexcrawl.model import HexFeatureType
@@ -118,3 +119,21 @@ def test_each_has_its_words(lang, monkeypatch):
                 said, _ = work(Room(thing, items=items), thing)
                 assert said and not any("machines." in s for s in said)
     init("en")
+
+
+def test_a_plate_opens_what_was_hidden(monkeypatch):
+    room = Room("pressure-plate")
+    monkeypatch.setattr(eng, "d20", lambda: 20)
+    tile = room.level.tile_at(0, 0)
+    tile.feature = "door_secret"
+    assert room.search() == [t("machines.tread_door")]
+    assert tile.feature == "door_closed"
+
+
+def test_a_fan_clears_the_head(monkeypatch):
+    room = Room("fan")
+    monkeypatch.setattr(eng, "d20", lambda: 20)
+    status = StatusEffect(confused=5)
+    room.world.add_component(room.hero, "StatusEffect", status)
+    assert room.search() == [t("machines.fan_clears")]
+    assert status.confused == 0

@@ -27,6 +27,9 @@ IN_POD = [("healing_bandage", 0.4), ("gold", 0.2, "2d6"), ("lens", 0.15)]
 IN_SHUTTLE = [("healing_bandage", 0.5), ("rope", 0.3), ("rations", 0.4),
               ("lens", 0.25), ("gem_topaz", 0.1)]
 CAGED = [("gem_sapphire", 0.4), ("glass_piece_4", 0.3), ("lens", 0.5)]
+UNDER_PLATE = [("gold", 0.3, "2d6"), ("lens", 0.15), ("nails", 0.3),
+               ("healing_bandage", 0.1)]
+FAR_LIGHT = 12          # squares that a strip of light shows when it wakes
 IN_SEED = [("gem_emerald", 0.25), ("healing_herbs", 0.6)]
 
 
@@ -102,6 +105,47 @@ def start(spot: Spot) -> Outcome:
     return [t("machines.engine_doors" if opened else "machines.engine")], True
 
 
+def turn_fan(spot: Spot) -> Outcome:
+    """It blows away whatever was wrong with the air, or with one."""
+    if d20() <= 3:
+        return [t("machines.fan_bites", damage=_hurt(spot, "1d3"))], True
+    status = spot.status()
+    if status.confused > 0 or status.blinded > 0:
+        status.confused = status.blinded = 0
+        return [t("machines.fan_clears")], True
+    return [t("machines.fan")], True
+
+
+def lift_plate(spot: Spot) -> Outcome:
+    """What was put below the floor was put there by somebody."""
+    if d20() + spot.stat("strength") < 9 and not spot.carries(
+            "crowbar", "pole"):
+        return [t("machines.plate_stuck")], False
+    return _or_else(spot, UNDER_PLATE, "plate", "machines"), True
+
+
+def wake_strip(spot: Spot) -> Outcome:
+    if d20() <= 4:
+        return [t("machines.strip_spark", damage=_hurt(spot, "1d2"))], True
+    for x, y, tile in spot.level.iter_world():
+        if chebyshev(spot.x, spot.y, x, y) <= FAR_LIGHT:
+            tile.explored = True
+    return [t("machines.strip")], True
+
+
+def tread(spot: Spot) -> Outcome:
+    """It is there for a dart or for a door, and one learns which."""
+    if d20() + spot.stat("dexterity") < 9:
+        return [t("machines.tread_dart", damage=_hurt(spot, "1d4"))], True
+    hidden = min((
+        (chebyshev(spot.x, spot.y, x, y), x, y)
+        for x, y, tile in spot.level.iter_world()
+        if tile.feature == "door_secret"), default=None)
+    if hidden:
+        spot.level.tile_at(*hidden[1:]).feature = "door_closed"
+    return [t("machines.tread_door" if hidden else "machines.tread")], True
+
+
 def draw_water(spot: Spot) -> Outcome:
     if d20() <= 5:
         return [t("machines.pump_rust")], True
@@ -137,4 +181,6 @@ WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "notices": read_notices, "watch": watch, "step through": step_through,
     "open pod": search_pod, "start": start, "draw water": draw_water,
     "shuttle": search_shuttle, "put out": put_out, "seed": open_seed,
+    "fan": turn_fan, "lift plate": lift_plate, "light strip": wake_strip,
+    "tread": tread,
 }

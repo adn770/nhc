@@ -3571,6 +3571,14 @@ tableware:
   book_5: "You read a page. You do not know the language, but the drawing is quite clear. You shut the book."
 
 countryside:
+  jetty: "You pull up the line tied to the last post. There is an empty pot at the end."
+  jetty_nips: "You pull up the line, and the crab on it nips your finger! (-{damage} HP)"
+  jetty_rest: "You sit at the end of the jetty with your feet in the water. It is enough. (+{hp} HP)"
+  hop: "From stone to stone to the far side, and back again. You still can."
+  hop_slips: "The third stone is slippery. Wet to the knees, and a bruise. (-{damage} HP)"
+  hop_sees: "Half way over you stop and look at the water. There are only pebbles."
+  fence: "You lean on the fence. A cloud goes by, and then another."
+  fence_place: "You lean on the fence, and somebody going by leans on it too. They tell you of {place}, {direction}."
   stone: "You turn the stone over. Under it there is earth, and a very cross worm."
   stone_bites: "You turn the stone over, and what lived there bites you! (-{damage} HP)"
   stone_crawls: "You turn the stone over. A whole town of woodlice runs for cover."
@@ -3620,6 +3628,16 @@ leavings:
   prop_hurts: "You do not get out of the way in time. (-{damage} HP)"
 
 machines:
+  fan: "You push the blades. The fan goes on turning for a while, and the air moves."
+  fan_bites: "The fan starts all at once, with your hand in it! (-{damage} HP)"
+  fan_clears: "The fan starts, and the fresh air clears your head and your eyes."
+  plate: "You lift the plate. There is only dust below it, and screws."
+  plate_stuck: "The plate does not move. With a crowbar it would be another matter."
+  strip: "You tap the strip of light. It flickers and wakes, and so do those around it."
+  strip_spark: "You tap the strip of light, and it stings. (-{damage} HP)"
+  tread: "You step on the plate. It clicks. Nothing happens, which is almost worse."
+  tread_dart: "You step on the plate, and a dart comes out of the wall! (-{damage} HP)"
+  tread_door: "You step on the plate. It clicks, and somewhere a wall stops being one."
   bellows: "You work the bellows. The ashes glow for a moment and go dull again."
   bellows_spark: "You work the bellows, and a spark leaps into your sleeve! (-{damage} HP)"
   stone: "You roll the boulder over. Damp earth and a few woodlice."

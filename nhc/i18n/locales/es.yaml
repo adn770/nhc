@@ -3657,6 +3657,14 @@ tableware:
   book_5: "Lees una página. No entiendes la lengua, pero el dibujo está bastante claro. Cierras el libro."
 
 countryside:
+  jetty: "Tiras del cordel atado al último poste. En el otro extremo hay una nasa vacía."
+  jetty_nips: "Tiras del cordel, ¡y el cangrejo que sube te pellizca el dedo! (-{damage} PV)"
+  jetty_rest: "Te sientas al final del muelle con los pies en el agua. No hace falta más. (+{hp} PV)"
+  hop: "Saltas de piedra en piedra hasta el otro lado, y vuelves. Aún sabes."
+  hop_slips: "La tercera piedra resbala. Agua hasta las rodillas, y un moratón. (-{damage} PV)"
+  hop_sees: "En medio del río te paras y miras el agua. Solo hay guijarros."
+  fence: "Te apoyas en la valla. Pasa una nube, y luego otra."
+  fence_place: "Te apoyas en la valla, y quien pasa se apoya también. Te habla de {place}, {direction}."
   stone: "Le das la vuelta a la piedra. Debajo hay tierra, y una lombriz muy enfadada."
   stone_bites: "Le das la vuelta a la piedra, ¡y lo que vivía allí te muerde! (-{damage} PV)"
   stone_crawls: "Le das la vuelta a la piedra. Todo un pueblo de cochinillas corre a esconderse."
@@ -3706,6 +3714,16 @@ leavings:
   prop_hurts: "No te apartas a tiempo. (-{damage} PV)"
 
 machines:
+  fan: "Empujas las palas. El ventilador gira solo un rato, y el aire se mueve."
+  fan_bites: "¡El ventilador arranca de golpe, con tu mano dentro! (-{damage} PV)"
+  fan_clears: "El ventilador arranca, y el aire fresco te despeja la cabeza y los ojos."
+  plate: "Levantas la plancha. Debajo solo hay polvo y tornillos."
+  plate_stuck: "La plancha no se mueve. Con una palanca sería otra cosa."
+  strip: "Golpeas la tira de luz. Parpadea, se enciende, y se encienden también las de alrededor."
+  strip_spark: "Golpeas la tira de luz y te da un calambre. (-{damage} PV)"
+  tread: "Pisas la placa. Hace clic. No pasa nada, y eso es casi peor."
+  tread_dart: "Pisas la placa, ¡y de la pared sale un dardo! (-{damage} PV)"
+  tread_door: "Pisas la placa. Hace clic, y en algún lugar una pared deja de serlo."
   bellows: "Le das al fuelle. Las cenizas se avivan un momento y vuelven a apagarse."
   bellows_spark: "Le das al fuelle, ¡y una chispa te salta a la manga! (-{damage} PV)"
   stone: "Haces rodar la roca. Tierra húmeda y unas cochinillas."

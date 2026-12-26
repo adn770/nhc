@@ -220,3 +220,19 @@ def test_words(lang):
     i18n_init(lang)
     for key in _ranged.BEAST_WORDS + _fittings.WORDS:
         assert t(key) != key
+
+
+def test_a_secret_door_may_have_a_plate_and_not_a_lever():
+    from nhc.dungeon.furnish import _put_lever
+    from nhc.dungeon.model import Rect, RectShape, Room as Hall
+
+    put = set()
+    for n in range(40):
+        level = Room().level
+        level.id = f"floor{n}"
+        level.rooms = [Hall("hall", Rect(1, 1, 7, 7), RectShape())]
+        level.tile_at(0, 4).feature = "door_secret"
+        _put_lever(level, random.Random(n))
+        assert len(level.decor) <= 1
+        put |= {d.thing for d in level.decor}
+    assert put == {"lever", "pressure-plate"}
