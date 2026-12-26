@@ -18,6 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from nhc.dungeon import special_halls as halls
+from nhc.dungeon import special_vaults as vaults
 from nhc.dungeon.shapes import compass, smooth
 from nhc.dungeon.special_room import Chamber, SpecialRoom
 from nhc.dungeon.special_room import points as _points
@@ -781,6 +782,16 @@ SPECIAL_ROOMS: dict[str, Sort] = {
     "star-map": Sort(halls.star_map),
     "great-bell": Sort(halls.great_bell, ("dungeon", "crypt", "castle")),
     "retort": Sort(halls.retort, ("dungeon", "castle", "abyss")),
+    "well-of-greed": Sort(vaults.well_of_greed, deep=2),
+    "burning-islands": Sort(vaults.burning_islands, ("cave", "dungeon",
+                                                     "abyss", "mine"), deep=2),
+    "great-squid": Sort(vaults.great_squid, ("dungeon", "abyss", "crypt")),
+    "great-anchor": Sort(vaults.great_anchor),
+    "bat-cave": Sort(vaults.bat_cave, ("cave", "mine", "dungeon")),
+    "smugglers-den": Sort(vaults.smugglers_den, ("dungeon", "castle",
+                                                 "sewer", "cave")),
+    "great-moth": Sort(vaults.great_moth),
+    "stone-comb": Sort(vaults.stone_comb, ("dungeon", "cave", "abyss")),
 }
 
 

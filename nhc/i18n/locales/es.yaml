@@ -3292,6 +3292,30 @@ content:
 
 # What special rooms are called, and what one sees on walking in
 special_room:
+  well-of-greed:
+    name: "El pozo de la codicia"
+    text: "Un cofre en medio de la nada. Alrededor, las huellas de quien se lo pensó."
+  burning-islands:
+    name: "Las islas de fuego"
+    text: "Tres rocas en un lago de fuego, y en cada roca un cofre. Alguien llegó algún día."
+  great-squid:
+    name: "El gran calamar"
+    text: "Ocho brazos de piedra salen de una charca. Al fondo de cada uno podría haber cualquier cosa."
+  great-anchor:
+    name: "El ancla"
+    text: "Una sala con forma de ancla, y el mar a cien leguas."
+  bat-cave:
+    name: "La cueva de los murciélagos"
+    text: "El techo se mueve. No es el techo."
+  smugglers-den:
+    name: "La guarida de los contrabandistas"
+    text: "Cajas sin marca alguna, una partida a medias y una trampilla para salir corriendo."
+  great-moth:
+    name: "La polilla"
+    text: "Cuatro alas extendidas en el suelo, y en cada una un ojo que no parpadea."
+  stone-comb:
+    name: "El panal de piedra"
+    text: "Celdas de seis lados, cerradas con cuidado. Dentro de alguna, algo rasca."
   dragon-hoard:
     name: "El tesoro del dragón"
     text: "Un montón de oro, y tendidos encima los huesos de quien no quería repartirlo."

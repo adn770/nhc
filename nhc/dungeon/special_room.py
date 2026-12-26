@@ -35,6 +35,9 @@ class SpecialRoom:
     pools: tuple[tuple[str, tuple[str, ...]], ...] = ()
     # ...and the squares that go over them dry.
     bridges: tuple[str, ...] = ()
+    # Squares of lava or chasm with a rock on them, and a chest on it: no
+    # farther from the edge than a plank is long (``_brink.py``)
+    rocks: tuple[tuple[int, int], ...] = ()
     runs: tuple[str, ...] = ()
     chambers: tuple[Chamber, ...] = ()
     loot: Loot = ()

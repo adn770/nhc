@@ -3575,6 +3575,30 @@ content:
 
 # What special rooms are called, and what one sees on walking in
 special_room:
+  well-of-greed:
+    name: "El pou de la cobejança"
+    text: "Un cofre al mig del no-res. Al voltant, les empremtes de qui s'ho va rumiar."
+  burning-islands:
+    name: "Les illes de foc"
+    text: "Tres roques en un llac de foc, i a cada roca un cofre. Algú hi va arribar algun dia."
+  great-squid:
+    name: "El gran calamar"
+    text: "Vuit braços de pedra surten d'una bassa. Al fons de cada un hi podria haver qualsevol cosa."
+  great-anchor:
+    name: "L'àncora"
+    text: "Una sala amb forma d'àncora, i el mar a cent llegües."
+  bat-cave:
+    name: "La cova de les ratapinyades"
+    text: "El sostre es mou. No és el sostre."
+  smugglers-den:
+    name: "El cau dels contrabandistes"
+    text: "Caixes sense cap marca, una partida a mitges i una trapa per marxar corrent."
+  great-moth:
+    name: "L'arna"
+    text: "Quatre ales esteses a terra, i un ull a cada una que no parpelleja."
+  stone-comb:
+    name: "La bresca de pedra"
+    text: "Cel·les de sis costats, tancades amb cura. Dins d'alguna, alguna cosa grata."
   dragon-hoard:
     name: "El tresor del drac"
     text: "Una pila d'or, i ajaguts al damunt els ossos de qui no el volia repartir."

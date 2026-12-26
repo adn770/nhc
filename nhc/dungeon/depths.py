@@ -163,16 +163,19 @@ def _leave_a_chest(level: Level, room: Room, hole: set[Square],
                 for i, j in _sides((0, 0)))]
     if not rocks:
         return
-    x, y = rng.choice(rocks)
-    rock = level.tile_at(x, y)
-    rock.terrain, rock.blocked = Terrain.FLOOR, True
-    level.decor.append(Decor(
-        "chest", x, y, facing="south", holds=(
-            ("gold", f"{level.depth + 2}d10"),
-            (rng.choice(("gem_garnet", "gem_topaz", "potion_healing",
-                         "scroll_identify")), ""))))
+    chest_on_a_rock(level, rng.choice(rocks), rng)
     free = [(x, y) for x, y in sorted(dry - _ways_out(level, dry))
             if {(x - 1, y), (x + 1, y)} <= dry]
     if free and rng.random() < 0.7:
         level.decor.append(Decor(
             "plank", *rng.choice(free), long=2, turn=rng.uniform(-25, 25)))
+
+
+def chest_on_a_rock(level: Level, at: Square, rng: random.Random) -> None:
+    rock = level.tile_at(*at)
+    rock.terrain, rock.blocked = Terrain.FLOOR, True
+    level.decor.append(Decor(
+        "chest", *at, facing="south", holds=(
+            ("gold", f"{level.depth + 2}d10"),
+            (rng.choice(("gem_garnet", "gem_topaz", "potion_healing",
+                         "scroll_identify")), ""))))

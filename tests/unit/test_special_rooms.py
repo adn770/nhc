@@ -296,6 +296,34 @@ def test_a_ship_has_all_its_parts_each_with_its_own_hatch(monkeypatch):
     assert seen
 
 
+@pytest.mark.parametrize("kind, chests", [
+    ("well-of-greed", 1), ("burning-islands", 3)])
+def test_a_chest_in_a_hole_is_within_a_planks_reach(
+        monkeypatch, kind, chests):
+    from nhc.core.actions._brink import gap
+
+    seen = 0
+    for level in one(kind, monkeypatch):
+        room = next(r for r in level.rooms if kind in r.tags)
+        own = room.floor_tiles()
+        on_rocks = [d for d in level.decor if d.thing == "chest"
+                    and (d.x, d.y) in own and d.holds]
+        assert len(on_rocks) >= chests - 1
+        for chest in on_rocks:
+            assert not level.tile_at(chest.x, chest.y).walkable
+            assert any(
+                gap(level, start, (-dx, -dy)) for dx, dy in SIDES
+                for n in (2, 3)
+                if (start := (chest.x + dx * n, chest.y + dy * n)) in own
+                and level.tile_at(*start).walkable), (level.id, chest)
+        assert any(d.thing == "plank" and (d.x, d.y) in own
+                   for d in level.decor)
+        seen += len(on_rocks) == chests
+        if seen == 6:
+            break
+    assert seen
+
+
 # ── Drawn ──────────────────────────────────────────────────────
 
 

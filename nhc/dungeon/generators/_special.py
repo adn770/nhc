@@ -22,6 +22,7 @@ from shapely.prepared import prep
 
 from nhc.dungeon.generator import GenerationParams
 from nhc.dungeon.bridges import LONGEST, over_pool
+from nhc.dungeon.depths import chest_on_a_rock
 from nhc.dungeon.generators._bsp_tree import PADDING, _Node
 from nhc.dungeon.inlays import parse_inlay, parse_runs
 from nhc.dungeon.model import (
@@ -40,6 +41,7 @@ from nhc.dungeon.special_rooms import (
 )
 from nhc.rendering.things import THINGS
 
+ROCK = 0.62             # squares from the middle of a rock to its edge
 LEAST_ROOMS = 4         # others, that a floor keeps
 TERRAINS = {"water": Terrain.WATER, "lava": Terrain.LAVA,
             "chasm": Terrain.CHASM}
@@ -436,6 +438,7 @@ def _finish(level: Level, room: Room, laid: Laid,
         for floor, shapes in plan.inlays]
 
     _fill(level, room, plan, laid, keep, rng)
+    _rocks(level, plan, turn, rng)
     for chamber, within in inner:
         door = {s for s in within.floor_tiles() if _feature(level, s)}
         near = {(x + dx, y + dy) for x, y in door
@@ -579,6 +582,21 @@ def _flood(level: Level, room: Room, plan: SpecialRoom, turn: Turn,
             Pool(kind, orient(p)) for p in getattr(shore, "geoms", (shore,))
             if p.geom_type == "Polygon" and p.area > 0.2]
         _span(level, over, kind, room.id)
+
+
+def _rocks(level: Level, plan: SpecialRoom, turn: Turn,
+           rng: random.Random) -> None:
+    """A chest on each rock that a hole has in it."""
+    for spot in plan.rocks:
+        at = turn.square(spot)
+        if not level.tile_at(*at).is_hole:
+            continue            # (a way to a door went over it)
+        chest_on_a_rock(level, at, rng)
+        middle = Point(at[0] + 0.5, at[1] + 0.5)
+        for pool in level.pools:
+            if pool.polygon.contains(middle):
+                pool.polygon = orient(
+                    pool.polygon.difference(middle.buffer(ROCK)))
 
 
 def _crossings(level: Level, own: set[Square],

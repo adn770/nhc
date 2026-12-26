@@ -3206,6 +3206,30 @@ content:
 
 # What special rooms are called, and what one sees on walking in
 special_room:
+  well-of-greed:
+    name: "The Well of Greed"
+    text: "A chest in the middle of nothing. Around it, the footprints of those who thought it over."
+  burning-islands:
+    name: "The Burning Islands"
+    text: "Three rocks in a lake of fire, and a chest on each. Somebody got there once."
+  great-squid:
+    name: "The Great Squid"
+    text: "Eight arms of stone reach out of a pool. There could be anything at the end of each."
+  great-anchor:
+    name: "The Anchor"
+    text: "A hall in the shape of an anchor, a hundred leagues from the sea."
+  bat-cave:
+    name: "The Bat Cave"
+    text: "The ceiling is moving. It is not the ceiling."
+  smugglers-den:
+    name: "The Smugglers' Den"
+    text: "Crates with no mark on them, a game half played, and a trapdoor to leave by in a hurry."
+  great-moth:
+    name: "The Moth"
+    text: "Four wings spread over the floor, and on each an eye that does not blink."
+  stone-comb:
+    name: "The Stone Comb"
+    text: "Cells of six sides, closed with care. Inside one of them, something scratches."
   dragon-hoard:
     name: "The hoard"
     text: "A heap of gold, and across it the bones of the one that would not share it."
