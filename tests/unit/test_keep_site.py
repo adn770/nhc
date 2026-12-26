@@ -157,6 +157,46 @@ class TestKeepSurface:
             )
 
 
+class TestKeepPlans:
+    def _sites(self):
+        return [assemble_keep(f"k{n}", random.Random(n)) for n in range(80)]
+
+    def test_no_building_stands_in_another_or_in_the_wall(self):
+        for site in self._sites():
+            taken: set = set()
+            for b in site.buildings:
+                own = b.base_shape.floor_tiles(b.base_rect)
+                assert not own & taken, site.id
+                taken |= own
+                assert all(within(site.enclosure.polygon, x + .5, y + .5)
+                           for x, y in own), site.id
+
+    def test_the_gates_are_not_built_up(self):
+        for site in self._sites():
+            assert site.enclosure.gates
+            for x, y, _ in site.enclosure.gates:
+                for b in site.buildings:
+                    r = b.base_rect
+                    assert (r.x >= x + 3 or r.x2 <= x - 2
+                            or r.y >= y + 3 or r.y2 <= y - 2), site.id
+
+    def test_every_building_has_a_door(self):
+        for site in self._sites():
+            assert {d[0] for d in site.building_doors.values()} == {
+                b.id for b in site.buildings}, site.id
+
+    def test_they_are_of_several_plans(self):
+        shapes, sides, walls = set(), set(), set()
+        for site in self._sites():
+            main = [b for b in site.buildings if "keep_main" in b.id]
+            shapes |= {b.base_shape.type_name for b in main}
+            first = main[0].base_rect
+            sides.add((first.x < 26, first.y < 21))
+            walls.add(len(site.enclosure.polygon))
+        assert {"rect", "octagon", "circle"} <= shapes
+        assert len(sides) == 4 and len(walls) > 2
+
+
 class TestKeepDescent:
     def test_descent_probability_roughly_matches_spec(self):
         count = 0

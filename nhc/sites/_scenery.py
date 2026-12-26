@@ -13,6 +13,7 @@ from nhc.dungeon.building import Building
 from nhc.dungeon.model import Decor, GroundPatch, Level, SurfaceType, Terrain
 from nhc.dungeon.placing import Floor, PlacingError, parse_phrase, place
 from nhc.sites._site import Enclosure, Site
+from nhc.sites._wards import open_ground
 
 
 def breach(enclosure: Enclosure, site_id: str) -> None:
@@ -70,8 +71,13 @@ def furnish_yard(site: Site) -> None:
     open_yard = {
         (x, y) for x, y, tile in surface.iter_world()
         if tile.terrain is Terrain.FLOOR and not tile.feature}
-    edge = max(b.base_rect.x2 for b in site.buildings) + 2
-    drill = {s for s in open_yard if s[0] >= edge}
+    # The largest open ground is for the drill.
+    roofs = {s for b in site.buildings
+             for s in b.base_shape.floor_tiles(b.base_rect)}
+    drill = open_ground({
+        (x, y) for x, y in open_yard
+        if not any((x + i, y + j) in roofs
+                   for i in range(-1, 2) for j in range(-1, 2))})
     stores = open_yard - drill
     # Trodden ground to drill on, off the walls.
     trodden = {s for s in drill if {

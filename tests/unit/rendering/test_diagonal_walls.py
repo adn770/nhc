@@ -153,27 +153,14 @@ class TestDoorPlacementOnDiagonal:
         must not stamp on the diagonal step tiles where two
         perpendicular sides face exterior walls."""
         from nhc.sites.keep import assemble_keep
-        for seed in range(10):
+        for seed in range(40):
             site = assemble_keep("k", random.Random(seed))
-            for building in site.buildings:
-                if not isinstance(
-                    building.base_shape, OctagonShape,
-                ):
-                    continue
-                ground = building.ground
-                for x, y, tile in ground.iter_world():
-                    if tile.feature not in (
-                        "door_closed", "door_open", "door_locked",
-                    ):
-                        continue
-                    # Found a stamped door; assert it isn't
-                    # on a clipped corner tile.
-                    assert not is_clipped_corner_tile(
-                            building, x, y,
-                        ), (
-                            f"seed={seed} {building.id}: door at "
-                            f"({x},{y}) sits on a clipped corner"
-                        )
+            by_id = {b.id: b for b in site.buildings}
+            # Doors between rooms may be anywhere.
+            for bid, x, y in site.building_doors.values():
+                assert not is_clipped_corner_tile(by_id[bid], x, y), (
+                    f"seed={seed} {bid}: door at ({x},{y}) sits on a "
+                    f"clipped corner")
 
     def test_mage_residence_doors_avoid_clipped_corner_tiles(self):
         """Mage residences ship circle / octagon footprints; the

@@ -24,8 +24,7 @@ from nhc.dungeon.generators._stairs import (
 from nhc.dungeon.interior._floor import build_building_floor
 from nhc.dungeon.interior.registry import ARCHETYPE_CONFIG
 from nhc.dungeon.model import (
-    EntityPlacement, Level, OctagonShape, Rect, RectShape,
-    RoomShape, SurfaceType, Terrain, Tile,
+    EntityPlacement, Level, Rect, RoomShape, SurfaceType, Terrain, Tile,
 )
 from nhc.sites._site import (
     Enclosure, Site, combined_building_bboxes,
@@ -35,27 +34,24 @@ from nhc.sites._site import (
 from nhc.sites._moat import surround, within
 from nhc.sites._scenery import furnish_yard
 from nhc.sites._types import SiteTier
+from nhc.sites._wards import (
+    corner_of, gates_of, plan_ward, wall_round,
+)
 from nhc.hexcrawl.model import Biome, DungeonRef
 
 
 # ── Keep tunable constants ───────────────────────────────────
 
 # Fortification outer dims (the rectangle whose four corners are
-# the enclosure polygon vertices). Surface = outer + 2 so the
-# 1-tile VOID margin contract holds — see
-# ``design/level_surface_layout.md``. The outer dims are sized
-# to fit the worst-case RNG draw (3 mains × max width 9 + 4
-# sparse × (max width 5 + spacing 2) - trailing) plus
-# ``KEEP_FORTIFICATION_PADDING`` of courtyard space on each side.
+# the enclosure polygon vertices): the most that a plan of ``_wards.py``
+# may take. Surface = outer + 2 so the 1-tile VOID margin contract holds
+# (``design/level_surface_layout.md``).
 KEEP_FORTIFICATION_OUTER_WIDTH = 36
 KEEP_FORTIFICATION_OUTER_HEIGHT = 26
 # Squares of country beyond the wall, on every side: room for a moat
 # and for the way in. The wall starts after them and the margin.
 KEEP_COUNTRY = 7
 KEEP_WALL_ORIGIN = 1 + KEEP_COUNTRY
-# Some castles lack a corner, on the side where there are no buildings.
-KEEP_NOTCH_PROBABILITY = 0.45
-KEEP_NOTCH_MIN = 3
 KEEP_CORNERS = ("merlon", "diamond", "round", "crow")
 
 # Per-kind tier table. M6b only supports the default tier
@@ -80,29 +76,14 @@ KEEP_QUARTERMASTER_GATE_PROXIMITY = 3
 KEEP_COMMANDER_MAIN_PROXIMITY = 5
 
 KEEP_MAIN_BUILDING_COUNT_RANGE = (2, 3)
-KEEP_MAIN_BUILDING_WIDTH_RANGE = (7, 9)
-KEEP_MAIN_BUILDING_HEIGHT = 9
-KEEP_MAIN_FLOOR_COUNT_RANGE = (1, 2)
 
 KEEP_SPARSE_BUILDING_COUNT_RANGE = (2, 4)
-KEEP_SPARSE_SIZE_RANGE = (3, 5)
 
 KEEP_DESCENT_PROBABILITY = 0.4
 KEEP_DESCENT_TEMPLATE = "procedural:crypt"
 
-KEEP_FORTIFICATION_PADDING = 4       # tiles between the wall and
-                                     # the courtyard buildings
-
-# Building placement origin. Buildings live inside the
-# fortification interior with ``KEEP_FORTIFICATION_PADDING``
-# tiles between the wall and the nearest building.
-KEEP_MAIN_BUILDING_X_START = KEEP_WALL_ORIGIN + KEEP_FORTIFICATION_PADDING
-KEEP_MAIN_BUILDING_Y = KEEP_WALL_ORIGIN + KEEP_FORTIFICATION_PADDING
 KEEP_GATE_COUNT_RANGE = (1, 2)
 KEEP_GATE_LENGTH_TILES = 3
-
-KEEP_MAIN_SHAPE_POOL = ("rect", "octagon")
-KEEP_SPARSE_SHAPE = "rect"           # sparse = always small rect
 
 
 def assemble_keep(
@@ -118,45 +99,25 @@ def assemble_keep(
         raise ValueError(
             f"keep only supports SiteTier.MEDIUM; got {tier!r}",
         )
-    main_count = rng.randint(*KEEP_MAIN_BUILDING_COUNT_RANGE)
     sparse_count = rng.randint(*KEEP_SPARSE_BUILDING_COUNT_RANGE)
+    origin = (KEEP_WALL_ORIGIN, KEEP_WALL_ORIGIN)
+    room = (KEEP_FORTIFICATION_OUTER_WIDTH, KEEP_FORTIFICATION_OUTER_HEIGHT)
+    ward = plan_ward(rng, sparse_count, origin, room)
 
     main_buildings: list[Building] = []
-    x_cursor = KEEP_MAIN_BUILDING_X_START
-    for i in range(main_count):
-        w = rng.randint(*KEEP_MAIN_BUILDING_WIDTH_RANGE)
-        rect = Rect(
-            x_cursor, KEEP_MAIN_BUILDING_Y,
-            w, KEEP_MAIN_BUILDING_HEIGHT,
-        )
-        shape = _pick_main_shape(rng)
-        n_floors = rng.randint(*KEEP_MAIN_FLOOR_COUNT_RANGE)
+    for i, hall in enumerate(ward.main):
         descent: DungeonRef | None = None
         if rng.random() < KEEP_DESCENT_PROBABILITY:
             descent = DungeonRef(template=KEEP_DESCENT_TEMPLATE)
-        building = _build_keep_building(
-            f"{site_id}_keep_main_b{i}", shape, rect,
-            n_floors, descent, rng,
-        )
-        main_buildings.append(building)
-        x_cursor += w
-
-    # Place sparse buildings in a row below the main compound.
-    sparse_buildings: list[Building] = []
-    sparse_y = (
-        KEEP_MAIN_BUILDING_Y + KEEP_MAIN_BUILDING_HEIGHT + 4
-    )
-    sx_cursor = KEEP_MAIN_BUILDING_X_START
-    for i in range(sparse_count):
-        sw = rng.randint(*KEEP_SPARSE_SIZE_RANGE)
-        sh = rng.randint(*KEEP_SPARSE_SIZE_RANGE)
-        rect = Rect(sx_cursor, sparse_y, sw, sh)
-        building = _build_keep_building(
-            f"{site_id}_keep_sparse_b{i}", RectShape(), rect,
+        main_buildings.append(_build_keep_building(
+            f"{site_id}_keep_main_b{i}", hall.shape, hall.rect,
+            rng.randint(*hall.floors), descent, rng,
+        ))
+    sparse_buildings = [
+        _build_keep_building(
+            f"{site_id}_keep_sparse_b{i}", hall.shape, hall.rect,
             1, None, rng,
-        )
-        sparse_buildings.append(building)
-        sx_cursor += sw + 2
+        ) for i, hall in enumerate(ward.sheds)]
 
     buildings = main_buildings + sparse_buildings
     door_map: dict[tuple[int, int], tuple[str, int, int]] = {}
@@ -173,8 +134,15 @@ def assemble_keep(
                 )
         b.validate()
 
-    enclosure = _build_fortification(
-        rng, max(b.base_rect.x2 for b in buildings))
+    polygon = wall_round(rng, ward, corner_of(ward, origin, room))
+    enclosure = Enclosure(
+        kind="fortification",
+        polygon=polygon,
+        gates=gates_of(rng, ward, polygon,
+                       rng.randint(*KEEP_GATE_COUNT_RANGE),
+                       KEEP_GATE_LENGTH_TILES),
+        corners=rng.choice(KEEP_CORNERS),
+    )
     surface = _build_keep_surface(
         f"{site_id}_surface", buildings, enclosure,
     )
@@ -300,13 +268,6 @@ def _nearest_walkable(
     return best
 
 
-def _pick_main_shape(rng: random.Random) -> RoomShape:
-    key = rng.choice(KEEP_MAIN_SHAPE_POOL)
-    if key == "rect":
-        return RectShape()
-    return OctagonShape()
-
-
 def _build_keep_building(
     building_id: str, base_shape: RoomShape, base_rect: Rect,
     n_floors: int, descent: DungeonRef | None,
@@ -423,50 +384,6 @@ def _place_entry_door(
     dx, dy = rng.choice(sorted(candidates))
     stamp_building_door(building, dx, dy)
     return (dx, dy)
-
-
-def _build_fortification(rng: random.Random, built_to: int) -> Enclosure:
-    """Axis-aligned fortification of fixed outer dimensions, that may
-    lack a corner or two east of ``built_to``.
-
-    The polygon stands ``KEEP_COUNTRY`` tiles inside the 1-tile VOID
-    margin of the ``Level`` — see ``design/level_surface_layout.md``.
-    Buildings are placed inside the courtyard at offsets that
-    keep them ``KEEP_FORTIFICATION_PADDING`` tiles away from the
-    wall regardless of the RNG draw, mirroring the town
-    palisade pattern.
-    """
-    min_x = min_y = KEEP_WALL_ORIGIN
-    max_x = min_x + KEEP_FORTIFICATION_OUTER_WIDTH
-    max_y = min_y + KEEP_FORTIFICATION_OUTER_HEIGHT
-    room = max_x - built_to - KEEP_NOTCH_MIN
-
-    def corner(y: int, down: int) -> list[tuple[int, int]]:
-        """An eastern corner, whole or cut out, from north to south."""
-        if (room < KEEP_NOTCH_MIN
-                or rng.random() >= KEEP_NOTCH_PROBABILITY):
-            return [(max_x, y)]
-        x = max_x - rng.randint(KEEP_NOTCH_MIN, min(room, 9))
-        inner = y + down * rng.randint(4, 7)
-        return [(x, y), (x, inner), (max_x, inner)][::down]
-
-    polygon = [(min_x, min_y), *corner(min_y, 1), *corner(max_y, -1),
-               (min_x, max_y)]
-
-    gate_count = rng.randint(*KEEP_GATE_COUNT_RANGE)
-    # In the middle of one or two of the long sides, at random.
-    sides = [(a, b) for a, b in zip(polygon, polygon[1:] + polygon[:1])
-             if abs(a[0] - b[0]) + abs(a[1] - b[1]) >= 12]
-    rng.shuffle(sides)
-    gates = [((a[0] + b[0]) // 2, (a[1] + b[1]) // 2,
-              KEEP_GATE_LENGTH_TILES) for a, b in sides[:gate_count]]
-
-    return Enclosure(
-        kind="fortification",
-        polygon=polygon,
-        gates=gates,
-        corners=rng.choice(KEEP_CORNERS),
-    )
 
 
 def _build_keep_surface(
