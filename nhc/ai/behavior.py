@@ -321,7 +321,7 @@ def _decide_errand_action(
         return _errand_walkable(world, level, x, y, entity_id)
 
     edge_blocks = None
-    if level.interior_edges:
+    if level.interior_edges or level.walls:
         from nhc.dungeon.edges import edge_blocks_movement
 
         def edge_blocks(a, b):
@@ -378,7 +378,7 @@ def _decide_flee_to_edge(
         return _errand_walkable(world, level, x, y, entity_id)
 
     edge_blocks = None
-    if level.interior_edges:
+    if level.interior_edges or level.walls:
         from nhc.dungeon.edges import edge_blocks_movement
 
         def edge_blocks(a, b):
@@ -513,7 +513,7 @@ def _patrol_step_toward(
         return _errand_walkable(world, level, x, y, entity_id)
 
     edge_blocks = None
-    if level.interior_edges:
+    if level.interior_edges or level.walls:
         from nhc.dungeon.edges import edge_blocks_movement
 
         def edge_blocks(a, b):
@@ -802,7 +802,7 @@ def decide_action(
             return True
 
         edge_blocks = None
-        if level.interior_edges:
+        if level.interior_edges or level.walls:
             from nhc.dungeon.edges import edge_blocks_movement
 
             def edge_blocks(a, b):

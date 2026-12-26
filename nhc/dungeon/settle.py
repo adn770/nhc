@@ -24,7 +24,7 @@ def _steps(level: Level, at: Square) -> list[Square]:
         tile = level.tile_at(*near)
         if tile is None or not tile.walkable:
             continue
-        if level.interior_edges and edge_blocks_movement(level, at, near):
+        if edge_blocks_movement(level, at, near):
             # A door is an edge that opens.
             here = level.tile_at(*at)
             if not any("door" in (t.feature or "") for t in (here, tile)):

@@ -30,6 +30,7 @@ from nhc.rendering._ir_helpers import CELL
 from nhc.rendering.surfaces import FLOORS
 from nhc.rendering.surfaces import GROUNDS as EARTHS
 from nhc.sites._site import Enclosure, Site
+from nhc.sites._walls import close_walls
 
 ROOF = "="
 OPEN_GROUND = "."
@@ -203,9 +204,11 @@ def build_outdoors(
         buildings.append(building)
     walls = [_around(e, plan, margin) if e.around
              else _enclosure(e, plan, inner, margin) for e in said.enclosures]
-    return Site(
+    site = Site(
         id=level.id, kind="authored", buildings=buildings, surface=level,
         enclosure=walls[0] if walls else None, inner_walls=walls[1:])
+    close_walls(site)
+    return site
 
 
 def beyond_the_rim(

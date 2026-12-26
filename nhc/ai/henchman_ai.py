@@ -407,7 +407,7 @@ def _edge_blocks_for(level):
     """Return an edge-blocker callable bound to ``level``, or
     ``None`` when the level has no interior edges (so A*'s
     interior-edge branch short-circuits to its fast path)."""
-    if not level.interior_edges:
+    if not (level.interior_edges or level.walls):
         return None
     from nhc.dungeon.edges import edge_blocks_movement
     return lambda a, b: edge_blocks_movement(level, a, b)

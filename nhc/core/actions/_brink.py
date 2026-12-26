@@ -72,8 +72,7 @@ def at_the_brink(
     here, ahead = (pos.x, pos.y), (pos.x + action.dx, pos.y + action.dy)
     tile = level.tile_at(*ahead)
     if (tile is None or tile.terrain not in (Terrain.CHASM, Terrain.LAVA)
-            or level.interior_edges
-            and edge_blocks_movement(level, here, ahead)
+            or edge_blocks_movement(level, here, ahead)
             or not isinstance(action.resolve(world, level), MoveAction)):
         return action
     if tile.terrain is Terrain.LAVA:

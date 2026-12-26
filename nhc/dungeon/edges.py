@@ -106,6 +106,8 @@ def edge_blocks_movement(
     dx, dy = bx - ax, by - ay
     if abs(dx) + abs(dy) == 1:
         edge = edge_between(a, b)
+        if edge in level.walls:
+            return True
         if edge not in level.interior_edges:
             return False
         return not edge_has_open_door(level, *edge)
@@ -113,6 +115,10 @@ def edge_blocks_movement(
         # Diagonal: block if either orthogonal leg is walled.
         horiz = (ax + dx, ay)
         vert = (ax, ay + dy)
+        # Nor does anybody slip round the corner of a town's wall.
+        if level.walls and (edge_between(horiz, b) in level.walls
+                            or edge_between(vert, b) in level.walls):
+            return True
         return (
             edge_blocks_movement(level, a, horiz)
             or edge_blocks_movement(level, a, vert)

@@ -97,7 +97,7 @@ class MoveAction(Action):
 
         # Interior edge walls block the step even when the
         # destination tile is otherwise walkable.
-        if level.interior_edges:
+        if level.interior_edges or level.walls:
             from nhc.dungeon.edges import edge_blocks_movement
             if edge_blocks_movement(level, (pos.x, pos.y), (nx, ny)):
                 return False
@@ -562,8 +562,8 @@ class BumpAction(Action):
         if (not door_blocks and getattr(ahead, "blocked", False)
                 and world.has_component(self.actor, "Player")):
             from nhc.dungeon.edges import edge_blocks_movement
-            if not (level.interior_edges and edge_blocks_movement(
-                    level, (pos.x, pos.y), (nx, ny))):
+            if not edge_blocks_movement(
+                    level, (pos.x, pos.y), (nx, ny)):
                 from nhc.core.actions._furniture import FurnitureAction
                 return FurnitureAction(actor=self.actor, x=nx, y=ny,
                                        hex_world=self.hex_world)

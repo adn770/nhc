@@ -207,7 +207,7 @@ def within_reach(world: "World", level: Level, actor: int,
         key=lambda d: (abs(d[0]) + abs(d[1]), d))
     for dx, dy in squares:
         at = (pos.x + dx, pos.y + dy)
-        if level.interior_edges and 0 in (dx, dy) and (dx or dy) and (
+        if 0 in (dx, dy) and (dx or dy) and (
                 edge_blocks_movement(level, (pos.x, pos.y), at)):
             continue
         spot = spot_at(world, level, actor, *at, hex_world)

@@ -398,6 +398,7 @@ def assemble_site(
     # circular references back to Building / Level helpers.
     from nhc.sites._ground import lay_biome_ground, path_to_edge
     from nhc.sites._interiors import furnish_building, use_of
+    from nhc.sites._walls import close_walls
     if kind == "tower":
         from nhc.sites.tower import assemble_tower
         site = assemble_tower(
@@ -453,6 +454,7 @@ def assemble_site(
         for building in site.buildings:
             furnish_building(building, use_of(kind, building))
     lay_biome_ground(site.surface, biome)
+    close_walls(site)
     return site
 
 

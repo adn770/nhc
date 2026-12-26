@@ -1064,6 +1064,9 @@ class Level(FillsDefaults):
     interior_edges: set[tuple[int, int, str]] = field(
         default_factory=set,
     )
+    # Edges with a wall about a site on them (``sites/_walls.py``): they
+    # stop whoever walks, and are drawn from the site.
+    walls: set[tuple[int, int, str]] = field(default_factory=set)
     # Teleporter pad pairs keyed by tile coord. Symmetric by
     # convention — if (a, b) maps to (c, d) then (c, d) maps back
     # to (a, b). Stamped by the mage-residence assemblers; empty

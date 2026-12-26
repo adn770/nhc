@@ -78,7 +78,7 @@ def _catch_up(world: "World", level: Level, hero: Position) -> None:
             tile = level.tile_at(*spot)
             if (tile is None or not tile.walkable or tile.feature
                     or tile.terrain is Terrain.WATER or spot in busy
-                    or level.interior_edges and edge_blocks_movement(
+                    or edge_blocks_movement(
                         level, (hero.x, hero.y), spot)):
                 continue
             at.x, at.y, at.level_id = *spot, level.id
@@ -187,8 +187,7 @@ class _Turn:
         if not far and chebyshev(*to, *home) > max(
                 self.habit.roam, self.away(home) - 1):
             return False
-        return not (level.interior_edges and edge_blocks_movement(
-            level, self.at, to))
+        return not edge_blocks_movement(level, self.at, to)
 
     def steps(self, far: bool = False) -> list[Square]:
         x, y = self.at

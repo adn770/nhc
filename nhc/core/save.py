@@ -284,6 +284,7 @@ def _serialize_level(level: Level) -> dict[str, Any]:
         "rooms": rooms_data,
         "corridors": corridors_data,
         "metadata": asdict(level.metadata),
+        "walls": sorted([list(e) for e in level.walls]),
         "interior_edges": sorted(
             [list(e) for e in level.interior_edges]
         ),
@@ -379,6 +380,8 @@ def _deserialize_level(data: dict[str, Any]) -> Level:
         corridors=corridors,
         metadata=metadata,
         interior_edges=interior_edges,
+        walls={(int(x), int(y), str(side))
+               for x, y, side in data.get("walls") or ()},
     )
 
 
