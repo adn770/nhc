@@ -111,6 +111,13 @@ solo clusters and place them individually"."""
 # Inner garden patch dim used by L-block / courtyard layouts.
 _PATCH_MIN = 3
 
+# How the houses of a town are brought together: how many times each may
+# move, the spots it looks at, and how far from the best, in squares,
+# it may do with one.
+GATHERINGS = 2
+GATHER_TRIES = 120
+UNEVEN = 7.0
+
 
 @dataclass
 class _ClusterMember:
@@ -1077,7 +1084,47 @@ def fill_partition(
     _spill_remainder(
         all_plans, occupied, roles, sizes, n, interior_bounds, rng,
     )
+    # A city is full as it is.
+    if size_class != "city":
+        _gather(all_plans, partition, rng)
     return all_plans
+
+
+def _gather(
+    plans: list[_ClusterPlan], partition: Partition, rng: random.Random,
+) -> None:
+    """Bring the houses in from the corner they were packed into, about
+    the square and the middle of the town, and never onto a street."""
+    interior = partition.interior
+    squares = [p.plaza for p in partition.plots if p.plaza is not None]
+    keep_out = [s.rect for s in squares] + list(partition.gutters)
+    cx = interior.x + interior.width / 2
+    cy = interior.y + interior.height / 2
+    big = next((s.rect for s in squares if s.tier == "big"), None)
+    if big is not None:
+        cx = (2 * cx + big.x + big.width / 2) / 3
+        cy = (2 * cy + big.y + big.height / 2) / 3
+
+    def far(ox: int, oy: int, w: int, h: int) -> float:
+        return math.hypot(ox + w / 2 - cx, oy + h / 2 - cy)
+
+    for plan in rng.sample(plans, len(plans)) * GATHERINGS:
+        dx, dy = plan.bbox.x + 1, plan.bbox.y + 1
+        w, h = plan.bbox.width - 2, plan.bbox.height - 2
+        others = keep_out + [p.bbox for p in plans if p is not plan]
+        best, at = far(dx, dy, w, h) + UNEVEN / 2, (dx, dy)
+        for _ in range(GATHER_TRIES):
+            ox = rng.randint(interior.x + 1, interior.x2 - w - 1)
+            oy = rng.randint(interior.y + 1, interior.y2 - h - 1)
+            away = far(ox, oy, w, h) + rng.uniform(0, UNEVEN)
+            if away < best and not any(_bboxes_overlap_with_gap(
+                    _bbox_for((ox, oy), (w, h)), other, CLUSTER_BBOX_GAP)
+                    for other in others):
+                best, at = away, (ox, oy)
+        for m in plan.members:
+            m.rect = Rect(m.rect.x + at[0] - dx, m.rect.y + at[1] - dy,
+                          m.rect.width, m.rect.height)
+        plan.bbox = _bbox_for(at, (w, h))
 
 
 def _spill_remainder(

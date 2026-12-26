@@ -1,12 +1,12 @@
 {
   "op_counts": {
-    "FixtureOp": 68,
-    "PaintOp": 22,
+    "FixtureOp": 69,
+    "PaintOp": 21,
     "RoofOp": 6,
     "ShadowOp": 7,
     "StrokeOp": 1
   },
-  "region_count": 31,
+  "region_count": 30,
   "region_polygon_rings": 0,
-  "region_polygon_vertices": 6606
+  "region_polygon_vertices": 6817
 }

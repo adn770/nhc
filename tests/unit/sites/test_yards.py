@@ -6,7 +6,8 @@ import random
 
 import pytest
 
-from nhc.dungeon.placing import covered
+from nhc.dungeon.model import LShape, Rect
+from nhc.dungeon.placing import SIDES, covered
 from nhc.dungeon.settle import settle
 from nhc.hexcrawl.model import Biome
 from nhc.rendering.things import THINGS
@@ -46,6 +47,19 @@ def test_yards_lie_against_houses_and_off_the_ways(size, monkeypatch):
         fences = [d for d in level.decor if d.thing == "fence"]
         assert not any(covered(d) & doors for d in fences)
     assert sum(map(len, made)) >= 5
+
+
+@pytest.mark.parametrize("corner", ["nw", "ne", "sw", "se"])
+def test_a_yard_does_not_stand_in_the_nook_of_a_house(corner):
+    house, shape = Rect(10, 10, 8, 8), LShape(corner=corner)
+    floor = shape.floor_tiles(house)
+    notch = yards._squares(house) - floor
+    for x, y in notch:
+        for side, (dx, dy) in SIDES.items():
+            if (x + dx, y + dy) in yards._squares(house):
+                continue
+            beyond = Rect(x + dx, y + dy, 1, 1)
+            assert not yards._against(beyond, side, floor)
 
 
 def test_no_greens_grow_in_a_poor_land():

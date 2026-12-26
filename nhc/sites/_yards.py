@@ -54,10 +54,19 @@ def _free(surface: Level, off: set[Square]) -> set[Square]:
         and 1 < x < surface.width - 2 and 1 < y < surface.height - 2}
 
 
+def _against(yard: Rect, side: str, floor: set[Square]) -> bool:
+    """Whether the house closes the whole of its side: one in an L does
+    not reach every edge of its rectangle."""
+    dx, dy = SIDES[OPPOSITE[side]]
+    own = _squares(yard)
+    return {(x + dx, y + dy) for x, y in own} - own <= set(floor)
+
+
 def _choose(building: Building, free: set[Square],
             rng: random.Random) -> tuple[Rect, str] | None:
     """The largest yard there is room for, and the side it is on."""
     house = building.base_rect
+    floor = building.base_shape.floor_tiles(house)
     sides = list(SIDES)
     rng.shuffle(sides)
     for deep in range(DEEPEST, SHALLOWEST - 1, -1):
@@ -66,7 +75,7 @@ def _choose(building: Building, free: set[Square],
                      else house.height)
             for width in range(min(along, WIDEST), NARROWEST - 1, -1):
                 fit = [r for r in _rects(house, side, width, deep)
-                       if _squares(r) <= free]
+                       if _squares(r) <= free and _against(r, side, floor)]
                 if fit:
                     return rng.choice(fit), side
     return None

@@ -482,3 +482,24 @@ class TestAssembleTownIntegratesCluster:
             assert seen_kinds[kind] > 0, (
                 f"city archetype mix missing {kind!r}: {seen_kinds}"
             )
+
+
+@pytest.mark.parametrize("size_class, most", [
+    ("hamlet", .16), ("village", .16), ("town", .16)])
+def test_the_houses_are_not_all_in_one_corner(size_class, most):
+    """On the whole they are about the middle, as wide as the town is."""
+    off = []
+    for seed in range(16):
+        site = assemble_town(
+            f"t{seed}", random.Random(seed), size_class=size_class)
+        w, h = site.surface.width, site.surface.height
+        rects = [b.base_rect for b in site.buildings]
+        area = sum(r.width * r.height for r in rects)
+        off.append((
+            sum((r.x + r.width / 2) * r.width * r.height for r in rects)
+            / area / w - .5,
+            sum((r.y + r.height / 2) * r.width * r.height for r in rects)
+            / area / h - .5))
+    for axis in zip(*off):
+        assert abs(sum(axis) / len(axis)) < .06
+        assert sum(map(abs, axis)) / len(axis) < most

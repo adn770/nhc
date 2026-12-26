@@ -1,7 +1,7 @@
 {
   "op_counts": {
     "FixtureOp": 26,
-    "PaintOp": 3,
+    "PaintOp": 4,
     "StampOp": 3,
     "StrokeOp": 8
   },
