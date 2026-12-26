@@ -446,6 +446,20 @@ _PAVEMENT_MATERIAL_BY_SIZE: dict[str, tuple[int, int, int]] = {
 }
 
 
+# What the quarters of a city may be paved with besides.
+_QUARTER_PAVINGS = ("setts", "cobblestone", "opus-romano", "crazy-paving",
+                    "hopscotch", "pinwheel")
+
+
+def _quarters(surface_id: str) -> tuple[str, ...]:
+    """Three pavings and the usual one, in no order. The streets part
+    the quarters, so no two of them meet but under a street."""
+    luck = random.Random(f"{surface_id}:quarters")
+    own = ["", *luck.sample(_QUARTER_PAVINGS, 3)]
+    luck.shuffle(own)
+    return tuple(own)
+
+
 def _palisade_outer_rect(config: _TownSizeConfig) -> Rect:
     """Return the palisade outer rect in surface coords.
 
@@ -1463,6 +1477,8 @@ def _build_town_surface(
     surface.metadata.street_material = _STREET_MATERIAL_BY_SIZE.get(
         size_class,
     )
+    if size_class == "city":
+        surface.metadata.quarters = _quarters(surface_id)
     surface.metadata.pavement_material = (
         _PAVEMENT_MATERIAL_BY_SIZE.get(size_class)
     )

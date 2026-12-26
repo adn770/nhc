@@ -72,17 +72,14 @@ class TestCityPavementMaterial:
         d = _ir_dict("city", 7)
         ops = _paint_ops_with_prefix(d, "pavement")
         assert ops, "city seed7: expected at least one pavement.* PaintOp"
+        # Yards and corners have it always; a quarter may have its own.
+        usual = 0
         for op in ops:
             mat = op.get("material") or {}
             assert mat.get("family") == _STONE
-            assert mat.get("style") == _STONE_ASHLAR, (
-                f"city pavement style={mat.get('style')} "
-                f"(expected Ashlar={_STONE_ASHLAR})"
-            )
-            assert mat.get("subPattern") == _STONE_ASHLAR_STAGGERED, (
-                f"city pavement sub_pattern={mat.get('subPattern')} "
-                f"(expected StaggeredJoint={_STONE_ASHLAR_STAGGERED})"
-            )
+            usual += (mat.get("style"), mat.get("subPattern")) == (
+                _STONE_ASHLAR, _STONE_ASHLAR_STAGGERED)
+        assert usual
 
     def test_city_streets_remain_flagstone(self) -> None:
         """The pavement split must not steal from the street
@@ -110,3 +107,24 @@ class TestNonCityHasNoPavement:
                 f"{size_class}_seed7: unexpected pavement.* regions; "
                 f"only the city tier should ship the Ashlar plaza"
             )
+
+
+def test_the_quarters_of_a_city_are_not_all_paved_alike() -> None:
+    several = 0
+    for seed in range(4):
+        d = _ir_dict("city", seed)
+        paved = {
+            (op["material"]["style"], op["material"].get("subPattern", 0))
+            for op in _paint_ops_with_prefix(d, "pavement")}
+        assert all(op["material"]["family"] == _STONE
+                   for op in _paint_ops_with_prefix(d, "pavement"))
+        several += len(paved) >= 3
+    assert several >= 3
+
+
+def test_the_paving_of_a_city_stays_as_it_was() -> None:
+    from nhc.sites.town import _quarters
+
+    assert _quarters("a") == _quarters("a")
+    assert "" in _quarters("a") and len(set(_quarters("a"))) == 4
+    assert len({_quarters(f"c{n}") for n in range(12)}) > 6

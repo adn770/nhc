@@ -74,6 +74,30 @@ def _make_paint_op(
     return op
 
 
+# Squares that make a quarter of a city, and not a yard or a corner.
+BROAD = 60
+
+
+def _broad_regions(builder: Any, prefix: str) -> set[str]:
+    """The regions of a kind with room for a floor of their own."""
+    from nhc.rendering._ir_helpers import CELL
+
+    broad = set()
+    for region in builder.regions:
+        if not region.id.startswith(f"{prefix}."):
+            continue
+        outline = region.outline
+        ring = outline.vertices
+        if outline.rings:
+            first = outline.rings[0]
+            ring = ring[first.start:first.start + first.count]
+        twice = sum(a.x * b.y - b.x * a.y
+                    for a, b in zip(ring, [*ring[1:], ring[0]]))
+        if abs(twice) / 2 >= BROAD * CELL * CELL:
+            broad.add(region.id)
+    return broad
+
+
 def _roofless(builder: Any) -> list[tuple[int, Any]]:
     """The roofless buildings of a site seen from above."""
     site = getattr(builder, "site", None)
@@ -292,6 +316,7 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
         pavement_override = getattr(
             level.metadata, "pavement_material", None,
         )
+        broad = _broad_regions(builder, "pavement")
         for region_prefix, style, sub_pattern in (
             # The squares about the streets lie under them; the order is
             # that of ``over`` in ``emit_regions``.
@@ -302,8 +327,15 @@ def emit_paints(builder: Any) -> list[OpEntryT]:
             ("opus_romano", STONE_OPUS_ROMANO, 0),
             ("fieldstone", STONE_FIELDSTONE, 0),
         ):
-            for rid in terrain_region_ids[region_prefix]:
+            for n, rid in enumerate(terrain_region_ids[region_prefix]):
                 override = None
+                quarters = getattr(level.metadata, "quarters", ())
+                if region_prefix == "pavement" and quarters and (
+                        own := quarters[n % len(quarters)]) and (
+                        rid in broad):
+                    result.append(_wrap(_make_paint_op(
+                        region_ref=rid, material=FLOORS[own](deco_seed))))
+                    continue
                 if region_prefix == "paved":
                     override = street_override
                 elif region_prefix == "pavement":

@@ -985,6 +985,9 @@ class LevelMetadata(FillsDefaults):
     # the global default (Stone Ashlar Staggered) for any other
     # caller that taps ``SurfaceType.PAVEMENT``.
     pavement_material: tuple[int, int, int] | None = None
+    # What the quarters of a city are paved with, one after another:
+    # floors of ``surfaces.py``, or "" for the usual pavement.
+    quarters: tuple[str, ...] = ()
     # What lies about the floor: "" leaves it to the theme; "stones"
     # keeps the pebbles but no bones or webs; "none" is swept clean.
     litter: str = ""
