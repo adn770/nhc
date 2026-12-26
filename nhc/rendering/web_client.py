@@ -39,7 +39,7 @@ from nhc.dungeon.model import (
 from nhc.hexcrawl.coords import HexCoord
 from nhc.hexcrawl.model import FLOWER_COORDS, HexWorld
 from nhc.hexcrawl.weather import Sky, sky_over
-from nhc.sites._lights import glows_of
+from nhc.sites._lights import sky_msg
 from nhc.i18n import t as tr
 from nhc.rendering.client import GameClient
 from nhc.rendering.hex_sheet import (
@@ -1615,15 +1615,9 @@ class WebClient(GameClient):
         if dug_tiles:
             state_msg["dug"] = dug_tiles
         if sky is not None:
-            state_msg["sky"] = {"weather": sky.weather.value,
-                                "hour": sky.hour.name.lower()}
-            if sky.dark:
-                state_msg["sky"]["lights"] = glows_of(
-                    self._hex_game._active_site)
-                state_msg["sky"]["fireflies"] = sky.fireflies
-                wisp = getattr(self._hex_game, "wisp", None)
-                if wisp is not None:
-                    state_msg["sky"]["wisp"] = wisp.at
+            state_msg["sky"] = sky_msg(
+                sky, self._hex_game._active_site,
+                getattr(self._hex_game, "wisp", None))
             dynamic["sky"] = _sky_label(sky, hour=True)
         clips = self._gather_clips(level)
         if clips:

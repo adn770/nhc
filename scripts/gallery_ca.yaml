@@ -46,6 +46,11 @@ sections:
     group: "A l'aire lliure"
     title: "Pobles i ciutats"
     size: large
+  sky:
+    group: "A l'aire lliure"
+    title: "El cel"
+    size: large
+    text: "El temps que fa i la llum de cada hora. Es mou com en el joc, i de nit cremen els fanals, les portes i els focs."
   houses:
     group: "A l'aire lliure"
     title: "Cases, torres i castells"
@@ -199,6 +204,16 @@ sections:
     title: "Senyals per a mapes"
     size: small
 words:
+  "rain midday": "Pluja en una vila"
+  "storm evening": "Tempesta al bosc, al vespre"
+  "fog morning": "Boira als aiguamolls, de bon matí"
+  "snow midday": "Neu"
+  "blizzard midday": "Torb a la muntanya"
+  "dust midday": "Polseguera"
+  "ash evening": "Cendra a les terres mortes"
+  "clear night": "Una vila de nit"
+  "clear night fireflies": "Cuques de llum prop d'un mas"
+  "clear night wisp": "Una llumeta al pantà"
   "fog": "Boira del que no s'ha explorat"
   "river": "amb riu"
   "lake": "amb llac"

@@ -8,8 +8,6 @@
 const Sky = {
   SIZE: 512,
   _tiles: {},
-  _now: "",
-  _dark: "",
 
   /** Strokes that lean, all the same way: rain. */
   _strokes(ctx, roll, count, long, lean, tone) {
@@ -158,16 +156,15 @@ const Sky = {
 
   /** The dark of the night, open round the hero and round each lamp.
    * It is drawn small and stretched, which softens the edges. */
-  _night(lights, wisp, x, y) {
-    const canvas = document.getElementById("sky-night");
-    const [w, h] = [GameMap.mapW, GameMap.mapH].map(n => Math.ceil(n / 4));
+  _night(canvas, map, lights, wisp, x, y) {
+    const [w, h] = [map.mapW, map.mapH].map(n => Math.ceil(n / 4));
     const now = JSON.stringify([w, h, x, y, lights, wisp]);
-    if (now === this._dark) return;
-    this._dark = now;
+    if (now === canvas._now) return;
+    canvas._now = now;
     canvas.width = w;
     canvas.height = h;
-    canvas.style.width = `${GameMap.mapW}px`;
-    canvas.style.height = `${GameMap.mapH}px`;
+    canvas.style.width = `${map.mapW}px`;
+    canvas.style.height = `${map.mapH}px`;
     const ctx = canvas.getContext("2d");
     ctx.scale(0.25, 0.25);
     const glow = (cx, cy, far, stops) => {
@@ -177,13 +174,14 @@ const Sky = {
       ctx.fillRect(cx - far, cy - far, far * 2, far * 2);
     };
     ctx.fillStyle = "rgba(24, 30, 70, 0.56)";
-    ctx.fillRect(0, 0, GameMap.mapW, GameMap.mapH);
-    const cs = GameMap.cellSize;
+    ctx.fillRect(0, 0, map.mapW, map.mapH);
+    const cs = map.cellSize;
     const spots = lights.map(([lx, ly, reach]) => [
-      GameMap.padding + (lx + 0.5) * cs, GameMap.padding + (ly + 0.5) * cs,
+      map.padding + (lx + 0.5) * cs, map.padding + (ly + 0.5) * cs,
       (reach + 1) * cs]);
     ctx.globalCompositeOperation = "destination-out";
-    for (const [cx, cy, far] of [[x, y, cs * 8], ...spots]) {
+    const hero = x === undefined ? [] : [[x, y, cs * 8]];
+    for (const [cx, cy, far] of [...hero, ...spots]) {
       glow(cx, cy, far, [[0, "rgba(0, 0, 0, 0.9)"],
                          [0.35, "rgba(0, 0, 0, 0.7)"],
                          [1, "rgba(0, 0, 0, 0)"]]);
@@ -196,7 +194,7 @@ const Sky = {
     }
     if (wisp) {
       // Cold, and smaller than any lamp.
-      const [cx, cy] = wisp.map(n => GameMap.padding + (n + 0.5) * cs);
+      const [cx, cy] = wisp.map(n => map.padding + (n + 0.5) * cs);
       glow(cx, cy, cs * 2.2, [[0, "rgba(170, 255, 226, 0.75)"],
                               [0.3, "rgba(110, 236, 206, 0.35)"],
                               [1, "rgba(90, 220, 200, 0)"]]);
@@ -205,23 +203,34 @@ const Sky = {
     }
   },
 
+  /** What goes on a layer, from the bottom up. */
+  PARTS: '<div class="sky-dark"></div><canvas class="sky-night"></canvas>'
+    + '<div class="sky-falls"><div class="sky-sheet"></div></div>',
+
+  /** Lay a sky over a map that is so large; the hero may not be there. */
+  lay(layer, sky, map, x, y) {
+    if (!layer.firstElementChild) layer.innerHTML = this.PARTS;
+    const [dark, night, falls] = layer.children;
+    if (sky && sky.lights) {
+      this._night(night, map, sky.lights, sky.wisp, x, y);
+    }
+    const weather = sky && sky.fireflies ? "fireflies" : sky && sky.weather;
+    const now = sky ? `${weather} ${sky.hour}` : "";
+    if (now === layer._now) return;
+    layer._now = now;
+    layer.classList.toggle("hidden", !sky);
+    if (!sky) return;
+    dark.className = `sky-dark hour-${sky.hour}`;
+    night.classList.toggle("hidden", !sky.lights);
+    const sheet = falls.firstElementChild;
+    const drawn = weather in this._DRAW;
+    sheet.className = drawn ? `sky-sheet sky-${weather}` : "sky-sheet";
+    sheet.style.backgroundImage = drawn ? this._tile(weather) : "none";
+  },
+
   /** Show what the server tells of the sky; nothing of it, indoors. */
   show(sky, x, y) {
     const layer = document.getElementById("sky-layer");
-    if (!layer) return;
-    if (sky && sky.lights) this._night(sky.lights, sky.wisp, x, y);
-    const weather = sky && sky.fireflies ? "fireflies" : sky && sky.weather;
-    const now = sky ? `${weather} ${sky.hour}` : "";
-    if (now === this._now) return;
-    this._now = now;
-    layer.classList.toggle("hidden", !sky);
-    if (!sky) return;
-    document.getElementById("sky-dark").className = `hour-${sky.hour}`;
-    document.getElementById("sky-night").classList.toggle(
-      "hidden", !sky.lights);
-    const sheet = document.getElementById("sky-sheet");
-    const drawn = weather in this._DRAW;
-    sheet.className = drawn ? `sky-${weather}` : "";
-    sheet.style.backgroundImage = drawn ? this._tile(weather) : "none";
+    if (layer) this.lay(layer, sky, GameMap, x, y);
   },
 };

@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import html
 import importlib.util
+import json
+import re
 import sys
 from pathlib import Path
 
 import nhc_render
 import pytest
 import yaml
-from PIL import ImageChops
+from PIL import Image, ImageChops
 
 from nhc.dungeon.furnish import FURNISHINGS, PATTERNS
 from nhc.dungeon.scenes import SCENES
@@ -18,6 +21,7 @@ from nhc.dungeon.special_rooms import SPECIAL_ROOMS
 from nhc.dungeon.templates import TEMPLATES
 from nhc.dungeon.terrain import FEELINGS, THEME_PARAMS
 from nhc.hexcrawl.model import Biome, HexFeatureType, MinorFeatureType
+from nhc.hexcrawl.weather import Weather
 from nhc.rendering._outline_helpers import DOOR_STYLES
 from nhc.rendering.emit.fixture import STAIR_STYLES
 from nhc.rendering.surfaces import FLOORS, GROUNDS, RUNS, WALLS, WEAR
@@ -172,3 +176,23 @@ def test_the_two_pictures_of_a_broad_thing_stand_apart(name):
     assert right < left2
     assert min(left, top, top2) > 0
     assert right2 < bare.width and max(low, low2) < bare.height
+
+
+def test_every_weather_and_the_night_are_laid_over_a_place(tmp_path):
+    skies = {name.split()[0] for name in gallery.SKIES}
+    assert skies == {w.value for w in Weather}
+    some = [i for i in ITEMS if i.section == "sky"
+            and i.name in ("fog morning", "clear night wisp")]
+    assert not gallery.make(some, tmp_path, jobs=1)
+    page = (tmp_path / "index.html").read_text()
+    assert "const Sky = {" in page and ".sky-sheet" in page
+    assert "{{" not in page.replace("{{direction}}", "")
+    told = [json.loads(html.unescape(d))
+            for d in re.findall(r'data-sky="([^"]+)"', page)]
+    assert [d["sky"]["weather"] for d in told] == ["fog", "clear"]
+    assert "lights" not in told[0]["sky"] and told[1]["sky"]["wisp"]
+    for item, laid in zip(some, told):
+        # Whole, since the lights go by its squares.
+        with Image.open(tmp_path / item.file(0)) as picture:
+            assert picture.size == (laid["map"]["mapW"],
+                                    laid["map"]["mapH"])

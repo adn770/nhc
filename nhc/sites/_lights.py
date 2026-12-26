@@ -8,6 +8,8 @@ from nhc.rendering.emit.rooftops import on_the_roofs
 from nhc.rendering.things import FEATURE_THINGS
 
 if TYPE_CHECKING:
+    from nhc.core.night_ticks import Wisp
+    from nhc.hexcrawl.weather import Sky
     from nhc.sites._site import Site
 
 Square = tuple[int, int]
@@ -58,6 +60,17 @@ def glows_of(site: "Site") -> list[tuple[float, float, float]]:
             for d in on_the_roofs(site)
             if d.thing in ("dormer", "skylight") and (d.x * 5 + d.y * 3) % 3]
     return [*lights_of(site), *windows]
+
+
+def sky_msg(sky: "Sky", site: "Site", wisp: "Wisp | None" = None) -> dict:
+    """What the browser needs to draw the sky over a place."""
+    out: dict = {"weather": sky.weather.value, "hour": sky.hour.name.lower()}
+    if sky.dark:
+        out["lights"] = glows_of(site)
+        out["fireflies"] = sky.fireflies and site.kind != "town"
+        if wisp is not None:
+            out["wisp"] = wisp.at
+    return out
 
 
 def lit(lights: list[Light]) -> set[Square]:

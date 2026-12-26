@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import html
 import io
+import json
 import os
 import random
 import math
@@ -61,8 +62,11 @@ from nhc.dungeon.templates import TEMPLATES
 from nhc.dungeon.terrain import FEELINGS, THEME_PARAMS
 from nhc.hexcrawl._flowers import _MINOR_POOLS, _RIVERSIDE, _ROADSIDE
 from nhc.hexcrawl._generator import generate_continental_world
-from nhc.hexcrawl.model import Biome, HexFeatureType, MinorFeatureType
+from nhc.hexcrawl.model import (
+    Biome, HexFeatureType, MinorFeatureType, TimeOfDay,
+)
 from nhc.hexcrawl.pack import load_pack
+from nhc.hexcrawl.weather import Sky, Weather
 from nhc.i18n import init, t
 from nhc.rendering._outline_helpers import DOOR_STYLES
 from nhc.rendering.emit.fixture import STAIR_STYLES
@@ -72,6 +76,7 @@ from nhc.rendering.surfaces import FLOORS, GROUNDS, RUNS, WALLS, WEAR
 from nhc.rendering.things import GROUPS, THINGS
 from nhc.sites import figures, landmarks
 from nhc.sites._interiors import INTERIORS
+from nhc.sites._lights import sky_msg
 from nhc.sites._site import SITE_KINDS, assemble_site
 from nhc.sites.landmarks import LANDMARKS
 from nhc.sites.town import _SIZE_CLASSES
@@ -92,6 +97,7 @@ class Shot:
     draw: str
     args: tuple = ()
     note: str = ""
+    sky: str = ""       # what the page lays over it: "rain midday"
 
 
 @dataclass(frozen=True)
@@ -224,6 +230,53 @@ def site(kind: str, seed: int, biome: str, size: str = "",
 _HOUSED = {"barn": "farm", "keep-yard": "keep", "mage": "mage_residence",
            **dict.fromkeys(("inn", "shop", "stable", "training",
                             "residential"), "town")}
+
+
+# What the sky does, and a place to see it over.
+SKIES = {
+    "rain midday": ("town", 3, "greenlands", "village"),
+    "storm evening": ("wild", 2, "forest"),
+    "fog morning": ("wild", 13, "marsh"),
+    "snow midday": ("town", 5, "icelands", "village"),
+    "blizzard midday": ("wild", 11, "mountain"),
+    "dust midday": ("town", 7, "drylands", "village"),
+    "ash evening": ("wild", 14, "deadlands"),
+    "clear night": ("town", 19, "mountain", "town"),
+    "clear night fireflies": ("farm", 4, "greenlands"),
+    "clear night wisp": ("wild", 13, "swamp"),
+}
+
+
+def _under(sky: str):
+    kind, seed, biome, *size = SKIES[sky]
+    if kind == "wild":
+        return site_sheet.build(kind, seed, Biome(biome), "")
+    return assemble_site(kind, f"sky_{seed}", random.Random(seed),
+                         biome=Biome(biome),
+                         size_class=size[0] if size else None)
+
+
+def under(sky: str) -> Image.Image:
+    """The place alone: the sky is laid on it by the page, with what the
+    game itself draws it with, since it moves."""
+    out = _under(sky)
+    return _render(out.surface, 1.0, out)
+
+
+def _sky_data(sky: str) -> str:
+    """What the page has to know to lay it, as the browser is told."""
+    out = _under(sky)
+    weather, hour, *more = sky.split()
+    told = sky_msg(Sky(Weather(weather), TimeOfDay[hour.upper()],
+                       Biome(SKIES[sky][2])), out)
+    if hour == "night":
+        told["fireflies"] = "fireflies" in more
+    if "wisp" in more:
+        told["wisp"] = [out.surface.width // 2, out.surface.height // 2]
+    return json.dumps({"sky": told, "map": {
+        "mapW": out.surface.width * 32 + 64,
+        "mapH": out.surface.height * 32 + 64, "cellSize": 32,
+        "padding": 32}})
 
 
 def interior(use: str, floor: int) -> Image.Image:
@@ -617,6 +670,8 @@ def catalogue(places: Path | None = None) -> list[Item]:
         Item("towns", "village-lands", tuple(
             Shot("site", ("town", 5, b.value, "village", False, 0.6),
                  f"land:{b.value}") for b in LANDS)),
+        *(Item("sky", sky, (Shot("under", (sky,), sky=sky),))
+          for sky in SKIES),
         *(Item("houses", k, tuple(
             Shot("site", (k, seed, b), f"land:{b}")
             for seed, b in ((4, "greenlands"), (5, "forest"),
@@ -779,6 +834,9 @@ def _page(items: list[Item]) -> str:
     words = {**texts["page"], "count": texts["page"]["count"].format(
         things=len(items), pictures=pictures)}
     out = (ROOT / "scripts" / "gallery.html").read_text()
+    web = ROOT / "nhc" / "web" / "static"
+    for name in ("css/sky.css", "js/fog_texture.js", "js/sky.js"):
+        out = out.replace("{{" + name + "}}", (web / name).read_text())
     for key, said in words.items():
         out = out.replace("{{" + key + "}}", html.escape(said))
     return out.replace("{{lang}}", LANG).replace(
@@ -792,8 +850,10 @@ def _card(item: Item) -> str:
         note = _note(shot.note)
         full = f"{title} · {note}" if note else title
         file = item.file(n)
+        sky = (f' data-sky="{html.escape(_sky_data(shot.sky))}"'
+               if shot.sky else "")
         shots.append(
-            f'<a href="{file}" data-title="{html.escape(full)}">'
+            f'<a href="{file}" data-title="{html.escape(full)}"{sky}>'
             f'<img loading="lazy" src="{_thumb(file)}" '
             f'alt="{html.escape(full)}">'
             + (f"<small>{html.escape(note)}</small>" if note else "")
@@ -812,7 +872,9 @@ def _thumb(file: str) -> str:
 
 def shoot(shot: Shot) -> Image.Image:
     picture = globals()[shot.draw](*shot.args)
-    return picture if shot.draw in HEX_MAPS else _trim(picture)
+    # The sky is laid by the squares of the whole picture.
+    whole = shot.draw in HEX_MAPS or shot.sky
+    return picture if whole else _trim(picture)
 
 
 def _save(task: tuple[Shot, Path, str]) -> str:

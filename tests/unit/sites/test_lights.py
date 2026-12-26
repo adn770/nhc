@@ -9,10 +9,10 @@ from nhc.core.ecs import World
 from nhc.core.game import FOV_RADIUS_SURFACE, Game
 from nhc.dungeon.model import Decor, Level, Terrain, Tile
 from nhc.entities.components import Position, StatusEffect
-from nhc.hexcrawl.model import TimeOfDay
+from nhc.hexcrawl.model import Biome, TimeOfDay
 from nhc.hexcrawl.weather import Sky, Weather
 from nhc.rendering.things import THINGS
-from nhc.sites._lights import LAMPS, glows_of, lights_of, lit
+from nhc.sites._lights import LAMPS, glows_of, lights_of, lit, sky_msg
 from nhc.sites._site import assemble_site
 
 
@@ -120,3 +120,14 @@ def test_a_town_has_lamps_in_its_streets_and_a_hamlet_has_none():
         for i, (x, y) in enumerate(town):
             assert all(max(abs(x - a), abs(y - b)) >= 9
                        for a, b in town[:i])
+
+
+def test_the_browser_is_told_of_the_lights_only_at_night():
+    site = _place(Decor("campfire", 5, 5))
+    assert "lights" not in sky_msg(Sky(Weather.RAIN, TimeOfDay.MIDDAY), site)
+    wisp = SimpleNamespace(at=(3, 3))
+    night = sky_msg(Sky(Weather.CLEAR, TimeOfDay.NIGHT, Biome.SWAMP), site,
+                    wisp)
+    assert night == {"weather": "clear", "hour": "night", "wisp": (3, 3),
+                     "lights": [(5, 5, LAMPS["campfire"])],
+                     "fireflies": True}

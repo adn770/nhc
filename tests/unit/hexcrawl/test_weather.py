@@ -17,7 +17,7 @@ from nhc.i18n import t
 
 WEB = Path(__file__).resolve().parents[3] / "nhc" / "web"
 JS = (WEB / "static/js/sky.js").read_text(encoding="utf-8")
-CSS = (WEB / "static/css/nhc.css").read_text(encoding="utf-8")
+CSS = (WEB / "static/css/sky.css").read_text(encoding="utf-8")
 HERE = HexCoord(0, 0)
 
 
@@ -131,14 +131,14 @@ def test_the_page_draws_every_weather_and_hour():
     html = (WEB / "templates/index.html").read_text(encoding="utf-8")
     assert html.index("fog_texture.js") < html.index("js/sky.js") \
         < html.index("js/nhc.js")
-    assert 'id="sky-layer"' in html and 'id="sky-night"' in html
+    assert 'id="sky-layer"' in html and "css/sky.css" in html
     for weather in Weather:
         if weather is not Weather.CLEAR:
             assert re.search(rf"\n    {weather.value}\(sky, ctx", JS), weather
-            assert f"#sky-sheet.sky-{weather.value} " in CSS, weather
+            assert f".sky-sheet.sky-{weather.value} " in CSS, weather
     for hour in TimeOfDay:
         if hour in (TimeOfDay.MORNING, TimeOfDay.EVENING):
-            assert f"#sky-dark.hour-{hour.name.lower()} " in CSS, hour
+            assert f".sky-dark.hour-{hour.name.lower()} " in CSS, hour
 
 
 def test_the_sky_can_be_still():
