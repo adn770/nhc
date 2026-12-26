@@ -59,6 +59,8 @@ _MACRO_KIND: dict[HexFeatureType, str] = {
     HexFeatureType.STONES: "sacred",
     HexFeatureType.WONDER: "sacred",
     HexFeatureType.PORTAL: "sacred",
+    HexFeatureType.VOLCANO: "landmark",
+    HexFeatureType.CRATER: "landmark",
 }
 
 _MACRO_TIER: dict[HexFeatureType, SiteTier] = {
@@ -74,6 +76,8 @@ _MACRO_TIER: dict[HexFeatureType, SiteTier] = {
     HexFeatureType.STONES: SiteTier.SMALL,
     HexFeatureType.WONDER: SiteTier.SMALL,
     HexFeatureType.PORTAL: SiteTier.SMALL,
+    HexFeatureType.VOLCANO: SiteTier.MEDIUM,
+    HexFeatureType.CRATER: SiteTier.MEDIUM,
 }
 
 # Town size_class -> tier. The middle "town" size_class collapses
@@ -110,7 +114,7 @@ _MINOR_KIND: dict[MinorFeatureType, str] = {
     MinorFeatureType.NEST: "den",
     MinorFeatureType.BURROW: "den",
     # All the rest have a row of their own there
-    **dict.fromkeys(LANDMARKS, "landmark"),
+    **{m: "landmark" for m in LANDMARKS if isinstance(m, MinorFeatureType)},
 }
 
 _MINOR_TIER: dict[MinorFeatureType, SiteTier] = {
@@ -130,8 +134,11 @@ _MINOR_TIER: dict[MinorFeatureType, SiteTier] = {
     MinorFeatureType.LAIR: SiteTier.SMALL,
     MinorFeatureType.NEST: SiteTier.SMALL,
     MinorFeatureType.BURROW: SiteTier.SMALL,
-    **dict.fromkeys(LANDMARKS, SiteTier.SMALL),
+    **{m: SiteTier.SMALL for m in LANDMARKS
+       if isinstance(m, MinorFeatureType)},
     MinorFeatureType.BARROW_FIELD: SiteTier.MEDIUM,
+    MinorFeatureType.LAVA_FIELD: SiteTier.MEDIUM,
+    MinorFeatureType.CRATER_LAKE: SiteTier.MEDIUM,
 }
 
 

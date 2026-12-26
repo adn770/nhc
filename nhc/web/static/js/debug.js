@@ -1263,7 +1263,7 @@ const DebugPanel = {
     [
       "village", "city", "tower", "keep", "cave", "ruin",
       "hole", "graveyard", "crystals", "stones", "wonder",
-      "portal", "lake", "river",
+      "portal", "volcano", "crater", "lake", "river",
     ].forEach((f) => {
       const opt = document.createElement("option");
       opt.value = f; opt.textContent = f;

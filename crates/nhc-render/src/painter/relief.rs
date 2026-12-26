@@ -11,6 +11,8 @@ use crate::painter::{Color, FillRule, Paint, Painter, PathOps, Vec2};
 pub const KNOLL: u8 = 3;
 pub const CRAG: u8 = 4;
 pub const HOLLOW: u8 = 5;
+/// A bowl with walls of rock, seen over its southern rim.
+pub const CRATER: u8 = 6;
 
 /// How far apart the strokes are, and how wide a slope is.
 const STEP: f32 = 7.0;
@@ -81,7 +83,11 @@ pub fn paint<P: Painter + ?Sized>(
         let mut dice = Dice::new(seed, &[95, n as i32]);
         let feet = feet(rim, &rings);
         match kind {
-            CRAG => crag(painter, &feet, wide, ink, &mut dice),
+            CRAG => crag(painter, &feet, wide, false, ink, &mut dice),
+            CRATER => {
+                slope(painter, &feet, wide * 2.2, tone, true, ink, &mut dice);
+                crag(painter, &feet, wide * 1.25, true, ink, &mut dice);
+            }
             _ => slope(painter, &feet, wide, tone, kind == HOLLOW, ink, &mut dice),
         }
     }
@@ -133,14 +139,16 @@ fn slope<P: Painter + ?Sized>(
 }
 
 fn crag<P: Painter + ?Sized>(
-    painter: &mut P, feet: &[Foot], wide: f32, ink: bool, dice: &mut Dice,
+    painter: &mut P, feet: &[Foot], wide: f32, sinks: bool, ink: bool, dice: &mut Dice,
 ) {
     if feet.is_empty() {
         return;
     }
-    // The face shows most where it looks at the reader.
+    // The face shows most where it looks at the reader: that is to the
+    // north, if it goes down.
+    let to_us = |f: &Foot| if sinks { f.up.y } else { -f.up.y };
     let mut tops: Vec<f32> = feet.iter().map(|f| {
-        wide * (0.35 + 1.0 * (-f.up.y).max(0.0)) * dice.between(0.85, 1.15)
+        wide * (0.35 + 1.0 * to_us(f).max(0.0)) * dice.between(0.85, 1.15)
     }).collect();
     let whole = feet[0].at == feet[feet.len() - 1].at;
     if whole {
@@ -157,7 +165,7 @@ fn crag<P: Painter + ?Sized>(
     for i in 1..feet.len() {
         let (a, b) = (&feet[i - 1], &feet[i]);
         let face = quad(a.at, b.at, b.along(tops[i]), a.along(tops[i - 1]));
-        let k = a.shade * dice.between(0.8, 1.1);
+        let k = (if sinks { 1.0 - a.shade } else { a.shade }) * dice.between(0.8, 1.1);
         let of = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * k.min(1.0)) as u8;
         let rock = if ink { Color::rgb(0xFF, 0xFF, 0xFF) } else {
             Color::rgb(of(LIT.r, DARK.r), of(LIT.g, DARK.g), of(LIT.b, DARK.b))
@@ -181,7 +189,9 @@ fn crag<P: Painter + ?Sized>(
         }
     }
     let line = Paint::solid(INK.with_alpha(0.8));
-    for (path, width) in [(&clefts, 1.0), (&ledges, 0.8), (&edge(0.0), 1.0), (&edge(1.0), 2.0)] {
+    // The edge above is the heavy one.
+    let (foot, top) = if sinks { (2.0, 1.0) } else { (1.0, 2.0) };
+    for (path, width) in [(&clefts, 1.0), (&ledges, 0.8), (&edge(0.0), foot), (&edge(1.0), top)] {
         if !path.is_empty() {
             painter.stroke_path(path, &line, &round(width));
         }
@@ -242,6 +252,20 @@ mod tests {
                 let (_, y0, _, y1) = bounds(&path).unwrap();
                 if y1 > 315.0 { tall.0 = tall.0.max(y1 - y0) }
                 if y0 < 85.0 { tall.1 = tall.1.max(y1 - y0) }
+            }
+        }
+        assert!(tall.0 > 2.0 * tall.1, "{tall:?}");
+    }
+
+    #[test]
+    fn a_crater_shows_most_of_its_northern_wall() {
+        let mut tall = (0.0f32, 0.0f32);
+        for call in drawn(CRATER, false) {
+            if let PainterCall::FillPath(path, paint, _) = call {
+                let (_, y0, _, y1) = bounds(&path).unwrap();
+                if paint.color.a < 1.0 { continue }
+                if y0 < 85.0 { tall.0 = tall.0.max(y1 - y0) }
+                if y1 > 315.0 { tall.1 = tall.1.max(y1 - y0) }
             }
         }
         assert!(tall.0 > 2.0 * tall.1, "{tall:?}");

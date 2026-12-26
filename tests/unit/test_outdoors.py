@@ -249,6 +249,48 @@ def test_a_geyser_scalds_the_slow_and_warms_the_quick(monkeypatch):
     assert work(room, "geyser")[1] and room.of("Health").current > 1
 
 
+def test_black_glass_cuts_bare_hands(monkeypatch):
+    rolls(monkeypatch, 1)
+    room = Room("obsidian", hp=5)
+    assert not work(room, "obsidian")[1] and room.of("Health").current < 5
+    said, spent = work(Room("obsidian", items=("pickaxe",)), "obsidian")
+    assert spent and said[0] == t("outdoors.glass_breaks")
+
+
+def test_one_cooks_over_lava(monkeypatch):
+    rolls(monkeypatch, 1)
+    assert not work(Room("spatter-cone", hp=9), "spatter-cone")[1]
+    rolls(monkeypatch, 20)
+    said, _ = work(Room("spatter-cone", items=("fish",)), "spatter-cone")
+    assert said[0].startswith(t("house.cook_meal", item="@", hp=1).split("@")[0])
+    assert work(Room("spatter-cone", hp=1), "spatter-cone")[1]
+
+
+def test_the_fumes_choke_or_clear_or_show(monkeypatch):
+    rolls(monkeypatch, 1)
+    assert not work(Room("fumarole", hp=9), "fumarole")[1]
+    rolls(monkeypatch, 10)
+    room = Room("fumarole", hp=1)
+    assert work(room, "fumarole")[1] and room.of("Health").current > 1
+    hw = _world()
+    hw.cells[HexCoord(3, 0)].feature = HexFeatureType.VOLCANO
+    rolls(monkeypatch, 20)
+    assert work(Room("fumarole"), "fumarole", hw)[1]
+    assert HexCoord(3, 0) in hw.revealed
+
+
+def test_columns_are_steps_with_a_view(monkeypatch):
+    hw = _world()
+    hw.cells[HexCoord(2, 0)].feature = HexFeatureType.TOWER
+    rolls(monkeypatch, 1)
+    assert not work(Room("basalt-columns", hp=9), "basalt-columns", hw)[1]
+    rolls(monkeypatch, 20)
+    work(Room("basalt-columns"), "basalt-columns", hw)
+    assert HexCoord(2, 0) in hw.revealed
+    assert work(Room("basalt-columns"), "basalt-columns", hw)[0] == [
+        t("outdoors.columns_top")]
+
+
 def test_a_pitcher_and_a_tray_may_be_tried_again(monkeypatch):
     rolls(monkeypatch, 1)
     assert not work(Room("pitcher-plant", hp=9), "pitcher-plant")[1]

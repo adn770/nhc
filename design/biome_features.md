@@ -131,6 +131,10 @@ here so the matrix stays self-contained):
 - **GRAVEYARD** — `deadlands`, `icelands`, `swamp`, `marsh`.
 - **WONDER / CRYSTALS / STONES / PORTAL** — `icelands`,
   `deadlands` (random wonder-type pool).
+- **VOLCANO** — `mountain` if there is room, else `deadlands` or
+  `icelands`; one or two in a world.
+- **CRATER** — `drylands`, `sandlands`, `deadlands`, `hills`; one or
+  two in a world. Both are placed last, with luck of their own.
 
 TEMPLE on sandlands and icelands is a **mysterious out-of-place
 site** — the tile art hints at ruins or the unknown, and the

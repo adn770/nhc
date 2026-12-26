@@ -119,7 +119,10 @@ def test_the_new_places_can_be_walked(game):  # noqa: F811
             if sc.major_feature is HexFeatureType.NONE]
     for i, kind in enumerate(LANDMARKS):
         sub = free[i % len(free)]
-        cells[sub].minor_feature = kind
+        great = isinstance(kind, HexFeatureType)
+        cells[sub].minor_feature = Minor.NONE if great else kind
+        cells[sub].major_feature = (
+            kind if great else HexFeatureType.NONE)
         game._site_cache_manager = None
         game._site_cache.clear()
         game._floor_cache.clear()

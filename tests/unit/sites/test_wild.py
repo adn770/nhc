@@ -278,9 +278,9 @@ def test_high_ground_is_drawn_with_a_pattern_of_its_own():
     from nhc.sites.wild import Country
     land = Country("r", random.Random(1), Biome.HILLS)
     for i, relief in enumerate(RELIEFS):
-        land.raise_ground(relief, (5 + i * (land.w - 10) // 2, 6), 4)
+        land.raise_ground(relief, (5 + i * (land.w - 10) // 3, 6), 4)
     assert {p.relief for p in land.surface.patches} == set(RELIEFS)
-    assert len(set(RELIEFS.values())) == 3
+    assert len(set(RELIEFS.values())) == 4
 
 
 def test_high_ground_stands_apart_or_on_other_high_ground():

@@ -846,6 +846,13 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
        use="drying fish"),
     _p("clothesline", "roba estesa", "ropa tendida", use="clothes"),
     _p("camel", "camell", "camello", use="pat"),
+    _p("obsidian", "obsidiana", "obsidiana", turns=False, use="obsidian"),
+    _p("fumarole", "fumarola", "fumarola", turns=False, use="fumarole"),
+    _p("spatter-cone", "boca de lava", "boca de lava", turns=False,
+       use="spatter cone"),
+    _p("basalt-columns", "columnes de basalt", "columnas de basalto",
+       turns=False, use="columns"),
+    _p("meteorite", "meteorit", "meteorito", turns=False, use="star"),
   ),
   "Marks on the map": (
     _p("arrow", "fletxa", "flecha"),
@@ -980,6 +987,11 @@ FEATURE_THINGS: dict[str, tuple[str, float]] = {
     "pond_toad": ("stone-toad", 2.2),
     "naveta": ("naveta", 4.4),
     "black_cube": ("black-cube", 2.6),
+    "black_glass": ("obsidian", 2.0),
+    "lava_mouth": ("spatter-cone", 2.6),
+    "steam_vent": ("fumarole", 2.4),
+    "sky_iron": ("meteorite", 2.6),
+    "lake_figure": ("stone-figure", 1.8),
 }
 
 

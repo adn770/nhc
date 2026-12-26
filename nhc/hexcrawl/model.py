@@ -60,6 +60,8 @@ class HexFeatureType(Enum):
     STONES = "stones"
     WONDER = "wonder"
     PORTAL = "portal"
+    VOLCANO = "volcano"
+    CRATER = "crater"
     LAKE = "lake"
     RIVER = "river"
 
@@ -137,6 +139,10 @@ class MinorFeatureType(Enum):
     CARNIVOROUS_GARDEN = "carnivorous_garden"
     STONE_ARCH = "stone_arch"
     FROZEN_BEAST = "frozen_beast"
+    CINDER_CONE = "cinder_cone"
+    LAVA_FIELD = "lava_field"
+    CRATER_LAKE = "crater_lake"
+    FUMAROLES = "fumaroles"
     # On a river
     WATERMILL = "watermill"
     BEAVER_DAM = "beaver_dam"

@@ -392,7 +392,7 @@ def test_a_battle_leaves_arms_on_the_ground():
 def test_a_star_leaves_a_hole():
     for seed in range(12):
         site = _site(Minor.FALLEN_STAR, seed)
-        assert any(p.relief == "hollow" and site.heart in p.squares
+        assert any(p.relief == "crater" and site.heart in p.squares
                    for p in site.surface.patches), seed
 
 

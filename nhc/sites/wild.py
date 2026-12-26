@@ -343,7 +343,7 @@ class Country:
             if relief == "crag":
                 # Nothing stands on the face of a cliff.
                 self.taken |= slopes
-            if relief == "hollow" or self.rng.random() < 0.3:
+            if relief in ("hollow", "crater") or self.rng.random() < 0.3:
                 return
             below = squares
             at = (at[0] + self.rng.choice((-1, 0, 0)),

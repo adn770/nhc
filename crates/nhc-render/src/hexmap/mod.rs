@@ -27,6 +27,8 @@ use crate::painter::{
 use land::{by_id, stroke, Dice, Land, Pen, Sign, FAINT, INK};
 use sheet::{Kind, Sheet};
 
+/// The marks of what is as large as its hex.
+const GREAT: &[&str] = &["volcano", "crater"];
 const ROOT3: f32 = 1.732_050_8;
 const PAPER: Color = Color::rgb(0xf1, 0xe8, 0xd3);
 const FOG: Color = Color::rgb(0xd9, 0xcf, 0xb9);
@@ -669,7 +671,7 @@ impl<'a> Map<'a> {
             marks::MARKS.iter().find(|(id, _)| *id == name).map(|(id, _)| *id)
         };
         named(&hex.feature)
-            .map(|m| (m, self.marks))
+            .map(|m| (m, self.marks * if GREAT.contains(&m) { 1.4 } else { 1.0 }))
             .or_else(|| named(&hex.minor).map(|m| (m, self.marks * 0.8)))
     }
 
@@ -677,6 +679,10 @@ impl<'a> Map<'a> {
     fn signs_of(&self, at: At) -> &'static [(Sign, usize)] {
         match self.mark(at) {
             Some(("barrow_field", _)) => &[(Sign::Mound, 5), (Sign::Tuft, 4)],
+            // Little grows near the fire, and nothing where a star fell.
+            Some(("volcano", _)) => &[(Sign::Mountain, 2), (Sign::Crack, 4), (Sign::Dots, 2)],
+            Some(("crater", _)) => &[(Sign::Crack, 4), (Sign::Dots, 4)],
+            Some(("lava_field", _)) => &[(Sign::Crack, 6), (Sign::DeadTree, 1)],
             _ => self.land(at).unwrap().signs,
         }
     }
@@ -784,6 +790,8 @@ impl<'a> Map<'a> {
             let Some((name, k)) = self.mark(at) else { continue };
             let c = self.centre(at);
             let flip = self.mirrored(at);
+            let look = Dice::new(self.sheet.seed, &[10, at.0, at.1]).unit();
+            let look = (look * marks::looks(name) as f32) as usize;
             let land = self.land(at).unwrap();
             let ground = land.wash;
             // On paler ground, unless a way would fade with it.
@@ -793,7 +801,7 @@ impl<'a> Map<'a> {
             for &(r, alpha) in pale {
                 p.fill_circle(c.x, c.y - k, r * k, &Paint::solid(ground.with_alpha(alpha)));
             }
-            for (tone, d) in marks::mark(name).unwrap_or(&[]) {
+            for (tone, d) in marks::mark(name, look).unwrap_or(&[]) {
                 let path = marks::path(d, c.x, c.y, k, flip);
                 if let Some(color) = tone.on(land) {
                     p.fill_path(&path, &Paint::solid(color), FillRule::Winding);

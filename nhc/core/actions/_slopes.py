@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from nhc.core.ecs import World
     from nhc.dungeon.model import Level
 
-STEPS = {"knoll": 1, "crag": 1, "hollow": -1}
+STEPS = {"knoll": 1, "crag": 1, "hollow": -1, "crater": -1}
 HOLD = 7                # to be reached with a die and one's dexterity
 TUMBLE = "1d4"
 PUSHED = "1d6"

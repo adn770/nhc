@@ -43,6 +43,7 @@ def test_hexfeature_enum_complete() -> None:
         "cottage", "temple",
         "cave", "ruin", "hole", "graveyard",
         "crystals", "stones", "wonder", "portal",
+        "volcano", "crater",
         "lake", "river",
     }
     assert {f.value for f in HexFeatureType} == expected

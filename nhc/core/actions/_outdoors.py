@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from nhc.core.actions import _household as household
 from nhc.core.actions._devices import _hurt
 from nhc.core.actions._spot import Outcome, Spot, found, point_out
 from nhc.i18n import t
@@ -36,6 +37,8 @@ SWALLOWED = [("gold", 0.6, "2d6"), ("healing_herbs", 0.5),
              ("dagger", 0.2), ("gem_garnet", 0.25)]
 IN_ICE = [("gem_opal", 0.35), ("spear", 0.4), ("gold", 0.4, "2d6"),
           ("gem_diamond", 0.08), ("ring_elements", 0.05)]
+BLACK_GLASS = [("dagger", 0.6), ("arrows", 0.35), ("gem_garnet", 0.3),
+               ("gem_ruby", 0.08), ("mirror", 0.1)]
 FAR_FIRE = 9    # hexes that a beacon is seen from
 LEFT_BEHIND = [("gold", 0.4, "1d6"), ("torch", 0.4), ("dagger", 0.25),
                ("candles", 0.3)]
@@ -245,6 +248,46 @@ def crawl_in(spot: Spot) -> Outcome:
     return _tomb(spot, 5)
 
 
+def break_glass(spot: Spot) -> Outcome:
+    """Black glass: it cuts whoever takes it with bare hands."""
+    if not spot.carries(*TOOLS) and d20() + spot.stat("dexterity") < 10:
+        return [t("outdoors.glass_cuts", damage=_hurt(spot, "1d4"))], False
+    return [t("outdoors.glass_breaks")] + found(
+        spot, spot.drop(BLACK_GLASS)), True
+
+
+def lean_over_lava(spot: Spot) -> Outcome:
+    """A fire that nobody has to feed."""
+    if d20() + spot.stat("dexterity") < 8:
+        return [t("outdoors.cone_spits", damage=_hurt(spot, "1d6"))], False
+    if household.raw_food(spot) is not None:
+        return household.cook(spot)
+    return [t("outdoors.cone_warm", hp=spot.heal(roll_dice("1d4")))], True
+
+
+def breathe_in(spot: Spot) -> Outcome:
+    """It chokes one, clears the chest, or shows things."""
+    roll = d20()
+    if roll + spot.stat("constitution") < 7:
+        return [t("outdoors.fumes_choke", damage=_hurt(spot, "1d4"))], False
+    place = point_out(spot.hex_world, 2 * FAR) if roll > 14 else None
+    if place is not None:
+        return [t("outdoors.fumes_show", **place)], True
+    if spot.world.has_component(spot.actor, "Poison"):
+        spot.world.remove_component(spot.actor, "Poison")
+    return [t("outdoors.fumes_clear", hp=spot.heal(roll_dice("1d6")))], True
+
+
+def climb_columns(spot: Spot) -> Outcome:
+    """Steps for a giant, with a view from the last one."""
+    if d20() + spot.stat("dexterity") < 6:
+        return [t("outdoors.columns_slip", damage=_hurt(spot, "1d4"))], False
+    place = point_out(spot.hex_world, FAR)
+    if place is None:
+        return [t("outdoors.columns_top")], True
+    return [t("outdoors.columns_view", **place)], True
+
+
 def catch_frog(spot: Spot) -> Outcome:
     return [t("outdoors.frog")], True
 
@@ -268,7 +311,9 @@ WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "pitcher": reach_in_pitcher, "ice block": break_ice,
     "gold": wash_gold, "stone toad": rub_toad, "cube": touch_cube,
     "naveta": crawl_in, "frog": catch_frog, "toad": pick_up_toad,
-    "lizard": catch_lizard,
+    "lizard": catch_lizard, "obsidian": break_glass,
+    "spatter cone": lean_over_lava, "fumarole": breathe_in,
+    "columns": climb_columns,
 }
 WORDS = tuple(f"outdoors.{k}" for k in (
     "tower_view", "tower_known", "tree_fall", "tree_leaves", "tree_view",
@@ -279,4 +324,6 @@ WORDS = tuple(f"outdoors.{k}" for k in (
     "bier_wakes", "amber_hard", "geyser_scalds", "geyser_warm",
     "pitcher_shuts", "block_hard", "block_wakes", "gold_none",
     "toad_croak", "toad_coins", "toad_luck", "cube_dizzy", "cube_eyes",
-    "cube_shows", "frog", "toad", "lizard"))
+    "cube_shows", "frog", "toad", "lizard", "glass_cuts", "glass_breaks",
+    "cone_spits", "cone_warm", "fumes_choke", "fumes_show", "fumes_clear",
+    "columns_slip", "columns_top", "columns_view"))

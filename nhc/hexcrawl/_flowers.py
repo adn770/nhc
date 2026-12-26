@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import heapq
 import random
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 
 from nhc.hexcrawl.coords import (
     HexCoord,
@@ -478,20 +478,21 @@ _MINOR_POOLS: dict[Biome, list[MinorFeatureType]] = _kinds({
         "CAIRN BONE_PILE STANDING_STONE QUARRY HOT_SPRING "
         "WATCHPOST STONE_GARDEN FALLEN_STAR GIANT_BONES "
         "MINE MINE BEACON GEYSERS STONE_ARCH SKY_BURIAL "
-        "STRANGE_BLOCKS"),
+        "STRANGE_BLOCKS CINDER_CONE LAVA_FIELD CRATER_LAKE FUMAROLES"),
     Biome.HILLS: (
         "CAIRN CAMPSITE STANDING_STONE HERB_PATCH BARROW "
         "BARROW_FIELD "
         "HILL_FIGURE SHEEPFOLD QUARRY WATCHPOST VINEYARD "
         "HOT_SPRING OUTLAW_CAMP WINDMILL CHARCOAL_KILN "
         "MINE BEACON STONE_SHIP AQUEDUCT TOTEMS GIANT_HIVE "
-        "NAVETA NAVETA STRANGE_BLOCKS"),
+        "NAVETA NAVETA STRANGE_BLOCKS CRATER_LAKE CINDER_CONE"),
     Biome.DRYLANDS: (
         "WELL CAIRN CAMPSITE SIGNPOST BROKEN_WAGON "
         "FALLEN_COLOSSUS STONE_GARDEN GIANT_BONES "
         "FALLEN_STAR OUTLAW_CAMP TAR_PIT VINEYARD "
         "CARAVAN PETRIFIED_WOOD STONE_ARCH AQUEDUCT "
-        "SALT_PANS SKY_BURIAL NAVETA STRANGE_BLOCKS"),
+        "SALT_PANS SKY_BURIAL NAVETA STRANGE_BLOCKS CINDER_CONE "
+        "FUMAROLES"),
     Biome.SANDLANDS: (
         "CAIRN BONE_PILE WELL OASIS OASIS FALLEN_COLOSSUS "
         "GIANT_BONES FALLEN_STAR BROKEN_WAGON STONE_GARDEN "
@@ -502,13 +503,13 @@ _MINOR_POOLS: dict[Biome, list[MinorFeatureType]] = _kinds({
         "BARROW_FIELD "
         "GIANT_BONES FALLEN_STAR CAMPSITE SNOW_HUTS "
         "FROZEN_BEAST STRANDED_SHIP GEYSERS TOTEMS "
-        "SKY_BURIAL STONE_SHIP"),
+        "SKY_BURIAL STONE_SHIP FUMAROLES CRATER_LAKE"),
     Biome.DEADLANDS: (
         "BONE_PILE STANDING_STONE CAIRN BATTLEFIELD GALLOWS "
         "WITCH_CIRCLE FALLEN_COLOSSUS TAR_PIT BARROW "
         "BARROW_FIELD SCARECROW_FIELD PETRIFIED_WOOD "
         "GEYSERS SKY_BURIAL DROWNED_CHAPEL MUSHROOM_WOOD "
-        "STRANGE_BLOCKS"),
+        "STRANGE_BLOCKS LAVA_FIELD CINDER_CONE FUMAROLES"),
     Biome.MARSH: (
         "HOLLOW_LOG MUSHROOM_RING HERB_PATCH WITCH_CIRCLE "
         "BATTLEFIELD SHRINE BARROW TAR_PIT "
@@ -521,6 +522,14 @@ _MINOR_POOLS: dict[Biome, list[MinorFeatureType]] = _kinds({
         "TOTEMS TREE_HOUSE LOTUS_POND"),
     Biome.WATER: "",
 })
+
+# What lies about something as large as a hex, before anything else.
+_ABOUT: dict[HexFeatureType, list[MinorFeatureType]] = {
+    HexFeatureType.VOLCANO: [
+        MinorFeatureType.LAVA_FIELD, MinorFeatureType.CINDER_CONE,
+        MinorFeatureType.FUMAROLES],
+    HexFeatureType.CRATER: [MinorFeatureType.FALLEN_STAR],
+}
 
 # Biome → what stands on its rivers.
 _RIVERSIDE: dict[Biome, list[MinorFeatureType]] = _kinds({
@@ -600,7 +609,8 @@ def place_flower_features(
     lo, hi = _MINOR_DENSITY.get(biome, (0, 0))
     count = rng.randint(lo, hi) if hi > 0 else 0
     if count > 0:
-        _place_minors(cells, count, feature_cell, rng)
+        _place_minors(cells, count, feature_cell, rng,
+                      _ABOUT.get(major, ()))
 
     # --- Lair ---
     lair_prob = _LAIR_CHANCE.get(biome, 0.0)
@@ -663,11 +673,13 @@ def _place_minors(
     count: int,
     feature_cell: HexCoord | None,
     rng: random.Random,
+    first: Sequence[MinorFeatureType] = (),
 ) -> None:
     """Scatter minor features, avoiding feature cell and rivers/roads.
 
     A sub-hex has what its own land has, and no kind comes back before
-    the land has run out of others.
+    the land has run out of others. Those of ``first`` come before the
+    rest, wherever they are.
     """
     eligible = [
         c for c in FLOWER_COORDS
@@ -681,7 +693,8 @@ def _place_minors(
     for c in eligible:
         if len(here) >= count:
             break
-        pool = list(_MINOR_POOLS.get(cells[c].biome, ()))
+        pool = [m for m in first if m not in here] or list(
+            _MINOR_POOLS.get(cells[c].biome, ()))
         for kind in here:
             if kind in pool:
                 pool.remove(kind)
@@ -732,7 +745,7 @@ _EASILY_MISSED = frozenset({
     MinorFeatureType.GIANT_HIVE, MinorFeatureType.CARNIVOROUS_GARDEN,
     MinorFeatureType.FROZEN_BEAST, MinorFeatureType.TREE_HOUSE,
     MinorFeatureType.LOTUS_POND, MinorFeatureType.NAVETA,
-    MinorFeatureType.STRANGE_BLOCKS,
+    MinorFeatureType.STRANGE_BLOCKS, MinorFeatureType.FUMAROLES,
 })
 
 

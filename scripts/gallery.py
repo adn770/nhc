@@ -60,6 +60,7 @@ from nhc.dungeon.shapes import KINDS
 from nhc.dungeon.special_rooms import SPECIAL_ROOMS
 from nhc.dungeon.templates import TEMPLATES
 from nhc.dungeon.terrain import FEELINGS, THEME_PARAMS
+from nhc.hexcrawl._features import FEATURE_BIOMES
 from nhc.hexcrawl._flowers import _MINOR_POOLS, _RIVERSIDE, _ROADSIDE
 from nhc.hexcrawl._generator import generate_continental_world
 from nhc.hexcrawl.model import (
@@ -176,17 +177,23 @@ def land(kind: str) -> Image.Image:
                   f"seed {len(kind)}\n{hexes}", 2.0)
 
 
-def mark(kind: str) -> Image.Image:
+def mark(kind: str, more: int = 0) -> Image.Image:
     minor = kind in {m.value for m in MinorFeatureType} and (
         kind not in {m.value for m in HexFeatureType})
     where = _land_of_mark(kind)
     return _hexes(
         "hexmap world\nsize 62\nview 170 156 85 80\n"
-        f"seed {nhc_render.hexmap_marks().index(kind) + 3}\n"
+        f"seed {nhc_render.hexmap_marks().index(kind) + 3 + more}\n"
         f"hex 0 0 {where} {'none ' if minor else ''}{kind}\n", 2.0)
 
 
+# Seeds that show each look of the marks that have more than one.
+MARK_SEEDS = {"volcano": (0, 1, 2), "crater": (0, 1)}
+
+
 def _land_of_mark(kind: str) -> str:
+    if kind in ("volcano", "crater"):
+        return FEATURE_BIOMES[HexFeatureType(kind)][0].value
     for pools in (_RIVERSIDE, _ROADSIDE, _MINOR_POOLS):
         for biome, kinds in pools.items():
             if kind in {k.value for k in kinds} and biome in LANDS:
@@ -609,8 +616,10 @@ SLOW = frozenset({"world", "world_fog", "interior", "feeling"})
 
 # ── what there is to draw ────────────────────────────────────
 
-def _lands_of(kind: MinorFeatureType) -> list[Biome]:
+def _lands_of(kind: MinorFeatureType | HexFeatureType) -> list[Biome]:
     """The lands where a landmark is found."""
+    if kind in FEATURE_BIOMES:
+        return list(FEATURE_BIOMES[kind])
     out = [b for pools in (_RIVERSIDE, _ROADSIDE, _MINOR_POOLS)
            for b, kinds in pools.items() if kind in kinds and b in LANDS]
     return list(dict.fromkeys(out))
@@ -647,7 +656,8 @@ def catalogue(places: Path | None = None) -> list[Item]:
         Item("worlds", "fog", (Shot("world_fog", (WORLDS[0],)),)),
         *(Item("lands", k, (Shot("land", (k,)),))
           for k in nhc_render.hexmap_lands()),
-        *(Item("marks", k, (Shot("mark", (k,)),))
+        *(Item("marks", k, tuple(
+            Shot("mark", (k, n)) for n in MARK_SEEDS.get(k, (0,))))
           for k in nhc_render.hexmap_marks()),
         *(Item("mouths", f"{k}-{w}", (Shot("mouth", (k, w)),))
           for k, w in (("greenlands", 1), ("forest", 2), ("hills", 3),

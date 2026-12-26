@@ -16,7 +16,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from nhc.dungeon.model import Decor, GroundPatch, Rect
-from nhc.hexcrawl.model import Biome, MinorFeatureType as Minor
+from nhc.hexcrawl.model import (
+    Biome, HexFeatureType as Major, MinorFeatureType as Minor,
+)
 from nhc.sites._ground import fence_round
 from nhc.sites import sights
 from nhc.sites._livestock import herd, size_of
@@ -28,6 +30,7 @@ from nhc.sites._scene_help import (
 from nhc.sites._site import Site
 from nhc.sites._skeletons import lay_bones
 from nhc.sites._types import SiteTier
+from nhc.sites import _volcanoes as fire
 from nhc.sites._webs import hang_webs, web_wood
 from nhc.sites._aftermath import battlefield, colossus, hot_spring
 from nhc.sites._workings import charcoal, felled_wood, outlaws, quarry
@@ -57,7 +60,7 @@ class Landmark:
 
 
 def assemble_landmark(
-    site_id: str, rng: random.Random, *, feature: Minor,
+    site_id: str, rng: random.Random, *, feature: Minor | Major,
     biome: Biome = Biome.GREENLANDS, tier: SiteTier = SiteTier.SMALL,
     road: bool = False, water: str = "",
 ) -> Site:
@@ -80,7 +83,7 @@ def assemble_landmark(
 
 
 def landmark_folk(
-    site: Site, rng: random.Random, feature: Minor,
+    site: Site, rng: random.Random, feature: Minor | Major,
 ) -> list[tuple[str, Square]]:
     """Who is there, near the heart of it, if anybody is."""
     mark = LANDMARKS[feature]
@@ -474,7 +477,7 @@ def crater(c: Country, at: Square, tag: str) -> None:
         and math.hypot(i, j) < scorched(math.atan2(j, i))})
     hole = c.blob(at, reach)
     c.high -= hole              # whatever hill was there
-    raise_shape(c, "hollow", hole, at, kind="ash")
+    raise_shape(c, "crater", hole, at, kind="ash")
     for spot in ring(c, at, reach + 1, 26):
         if c.rng.random() < 0.6:
             c.put(c.rng.choice(("small-boulder", "small-boulder", "boulder",
@@ -713,7 +716,7 @@ def waterfall(c: Country, at: Square, tag: str) -> None:
     strewn(c, at, ("fern", "small-boulder", "fern"), 7, 3)
 
 
-LANDMARKS: dict[Minor, Landmark] = {
+LANDMARKS: dict[Minor | Major, Landmark] = {
     Minor.WATCHPOST: Landmark(
         "watchtower", watchpost, 5, folk=("town_guard",), most=2),
     Minor.WINDMILL: Landmark(
@@ -841,4 +844,17 @@ LANDMARKS: dict[Minor, Landmark] = {
     Minor.WASHING_PLACE: Landmark("wash_tub", sights.washers, 3,
                                   beside="water", folk=("washerwoman",),
                                   chance=0.7, most=3),
+    # Those of ``_volcanoes.py``; the first two are as large as a hex.
+    Major.VOLCANO: Landmark("black_glass", fire.volcano, 10,
+                            foes=("fire_beetle",), chance=0.5, most=3),
+    Major.CRATER: Landmark("sky_iron", fire.great_crater, 10,
+                           foes=("gray_ooze",), chance=0.3),
+    Minor.CINDER_CONE: Landmark("lava_mouth", fire.cinder_cone, 6,
+                                foes=("fire_beetle",), chance=0.3, most=2),
+    Minor.LAVA_FIELD: Landmark("lava_mouth", fire.lava_field, 8,
+                               foes=("fire_beetle",), chance=0.5, most=3),
+    Minor.CRATER_LAKE: Landmark("lake_figure", fire.crater_lake, 8,
+                                folk=("pilgrim", "hermit"), chance=0.3),
+    Minor.FUMAROLES: Landmark("steam_vent", fire.fumaroles, 6,
+                              folk=("hermit",), chance=0.25),
 }

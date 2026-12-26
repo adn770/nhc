@@ -54,7 +54,7 @@ from nhc.rendering.emit.materials import (
 
 # The sub-patterns of ground that is higher or lower than what is about
 # it (``painter/relief.rs``).
-RELIEFS = {"knoll": 3, "crag": 4, "hollow": 5}
+RELIEFS = {"knoll": 3, "crag": 4, "hollow": 5, "crater": 6}
 
 
 def _wrap(paint_op: PaintOpT) -> OpEntryT:

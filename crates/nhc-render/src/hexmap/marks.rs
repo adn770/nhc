@@ -19,6 +19,10 @@ pub enum Tone {
     Leaf,
     Water,
     Glow,
+    /// Rock that burnt, and rock that burns.
+    Ash,
+    Lava,
+    Sulphur,
 }
 
 impl Tone {
@@ -34,6 +38,9 @@ impl Tone {
             Leaf => Color::rgb(0x8f, 0xb0, 0x6c),
             Water => Color::rgb(0x8f, 0xbd, 0xd2),
             Glow => Color::rgb(0xc3, 0xa2, 0xdb),
+            Ash => Color::rgb(0x9c, 0x90, 0x8a),
+            Lava => Color::rgb(0xe8, 0x86, 0x42),
+            Sulphur => Color::rgb(0xec, 0xd8, 0x7a),
         })
     }
 
@@ -672,6 +679,50 @@ pub const MARKS: &[(&str, Mark)] = &[
                  l1.6,-2.6q-2,-5 .8,-9zM8,-6q3,4 1,9l1.6,2.6h-5l1.6,-2.6q-2,-5 .8,-9z"),
         (Line, "M-8,-7v1M0,-7v1M8,-7v1M-13.5,8.5h27"),
     ]),
+    ("volcano", &[
+        (Paper, "M-2.6,-5q-5.4,-.4 -4.4,-4q-1.6,-4 3,-4.4q2.4,-4.4 6.4,-2.2q4.6,-1 5.4,2.8\
+                 q3.8,2 1.6,5q-1.4,3 -6,2.8z"),
+        (Line, "M-3,-8.4q-.4,-3 2.4,-3.4M3.4,-12.6q3,-.2 2.8,2.8q-.4,2 -2.4,1.6"),
+        (Ash, "M-13.5,8.5q6.5,-3.4 9,-12.5q4.5,2 9,0q2.5,9.1 9,12.5z"),
+        (Lava, "M-4.5,-4q4.5,-2.4 9,0l1,3q-1,2.4 -2,.2q-1.4,-1 -1.4,1.6q0,5.4 -1.6,1.4\
+                q-.4,-3.4 -1.8,-1.2q-.4,3 -1.7,.4q-.6,-2.4 -1.4,-.8q-.8,1.6 -1.1,-1.6z"),
+        (Line, "M-4.5,-4q4.5,2 9,0M-7,2.6l-2.4,3.8M-4.4,4l-1,3.4M6.6,3l2.4,3.6M3.6,5.4l.6,2.2"),
+    ]),
+    ("crater", &[
+        (Line, "M-10.4,-6.4l-1.8,-2.2M-5,-8.6l-.8,-2.8M1,-9v-3.4M6.6,-8l1.2,-2.8M11,-5.6l2,-1.8"),
+        (Stone, "M-13.5,2.6l1.2,-4.4l3,-1.4l1.6,-2.4l4,-.4l2.4,-1.4l3.8,1.2l3.4,-.2l2.2,2.4l3,1\
+                 l2.4,3.6l-.6,3.4l-3.8,2.4l-4.4,.4l-3.6,1.6l-4.6,-.8l-4.4,.6l-3,-1.8l-2.4,-1.4z"),
+        (Ash, "M-10,2q.4,-4.6 10,-4.6t10,4.6q-.6,3.8 -10,3.8t-10,-3.8z"),
+        (Dark, "M-10,2q.4,-4.6 10,-4.6t10,4.6l-1.8,-.9l-1.4,.7l-2,-1.7l-2.2,.8l-2.4,-1l-2.6,.9\
+                l-2.2,-.7l-2,1.5l-1.6,-.6z"),
+        (Stone, "M-3.4,4.4l2.2,-3.4l1.3,1.2l1.2,-1.4l2.4,3.6z"),
+    ]),
+    ("cinder_cone", &[
+        (Line, "M-1.6,-4.6q-2.4,-2 0,-4t0,-4.4M2,-4.6q-2,-1.6 0,-3.4t0,-3"),
+        (Roof, "M-12,8.5q6,-3 8.4,-11.5q3.6,1.6 7.2,0q2.4,8.5 8.4,11.5z"),
+        (Dark, "M-3.6,-3q3.6,-1.9 7.2,0q-3.6,1.7 -7.2,0z"),
+        (Line, "M-5.6,2.6l-2,3.4M-1.6,3v3.6M2,2.4l.6,3M5.4,3l1.8,3.2"),
+    ]),
+    ("lava_field", &[
+        (Lava, "M-13.5,3q2,-7 9,-6.4q6,-3.4 11,.4q6.6,.4 7,6q-2,5.5 -9,4.8q-6,1.8 -11,-.2\
+                q-6,-.2 -7,-4.6z"),
+        (Dark, "M-10.6,2.8l2.6,-3.6l4,.4l.4,3.4l-3.4,2zM-2,-2l4.6,-1.4l3,2.2l-2.4,3l-4.4,-.4z\
+                M-2.6,5.4l1.4,-2.2l4.4,.6l.4,2.6l-4,.6zM5.4,3l1.6,-3l3.8,1.4l.4,2.8l-3.4,1.4z"),
+        (Line, "M-6,-6q-1.6,-1.6 0,-3.2t0,-3M4,-7q-1.6,-1.6 0,-3.2t0,-3"),
+    ]),
+    ("crater_lake", &[
+        (Ash, "M-13.5,2q1,-7 5,-6.4q2,-3.4 6,-1.6q4,-2.6 7,.2q5.6,-.4 6.4,3.4q3,2.4 2.6,4.4\
+               q-2,6.5 -13.5,6.5t-13.5,-6.5z"),
+        (Water, "M-10,2.6q0,-4 10,-4t10,4q0,3.8 -10,3.8t-10,-3.8z"),
+        (Wood, "M.6,3.4q1.6,-1 2,-3.4l1.8,.4q.4,2 2,3q-3,1.2 -5.8,0z"),
+        (Line, "M-7,3q1.4,-1.2 2.8,0t2.8,0M-10,-1.6l1,-2M-2,-2.6l.4,-2.4M6,-2l-.6,-2.4"),
+    ]),
+    ("fumaroles", &[
+        (Paper, "M-7,3.6q-3.4,-3 -1,-6t-1,-6q4.6,-2 5,2t0,5t.6,5z\
+                 M1.6,2q-2.4,-4 .4,-8t0,-7q5,-2 5,3t-.6,6.4t.4,5.6z"),
+        (Sulphur, "M-13,8.5q1.4,-4.6 4.4,-5q2,-1.4 5.4,.6q2.4,-3 6.6,-2.4q4.6,-.4 6,3.4q3.2,.6 3.6,3.4z"),
+        (Dark, "M-7.4,4.4q1.8,-1.4 3.6,0q-1.8,1.2 -3.6,0zM2,2.8q2.2,-1.5 4.4,0q-2.2,1.4 -4.4,0z"),
+    ]),
     ("washing_place", &[
         (Wood, "M-13,5v-17h1.8v17zM11.2,5v-17h1.8v17z"),
         (Line, "M-12,-11q12,4 24,0"),
@@ -681,8 +732,46 @@ pub const MARKS: &[(&str, Mark)] = &[
     ]),
 ];
 
-pub fn mark(name: &str) -> Option<Mark> {
-    MARKS.iter().find(|(id, _)| *id == name).map(|(_, m)| *m)
+/// Other looks of some of the marks.
+const OTHERS: &[(&str, Mark)] = &[
+    // Asleep, with snow on it and a thread of smoke.
+    ("volcano", &[
+        (Line, "M0,-9q-2.6,-2 -.4,-4t0,-4"),
+        (Ash, "M-13.5,8.5q7,-4 9.5,-14.5q4,1.8 8,0q2.5,10.5 9.5,14.5z"),
+        (Paper, "M-4,-6q4,1.8 8,0l1.7,5l-2.2,-1.4l-1.6,2.8l-2,-2.4l-2.2,2.8l-1.4,-2.8l-2.2,1.4z"),
+        (Dark, "M-4,-6q4,-2.2 8,0q-4,1.9 -8,0z"),
+        (Line, "M-6.5,3l-2,3.6M-2.5,4l-.8,3.4M3,4l1,3.4M7,3.4l2,3.2"),
+    ]),
+    // Its side blown out, and the fire running from it.
+    ("volcano", &[
+        (Paper, "M-1.4,-4.6q-1.6,-2.4 .2,-4.4q-2,-5 3.4,-5.8q3.6,-3 6.6,.2q4.6,.4 3,4.4q-1,3.6 -5,3.2\
+                 q-3.4,.4 -4.4,3.6z"),
+        (Ash, "M-13.5,8.5q5.5,-4 7.5,-15l3.4,1.6l1.6,-1l2,3.6l3,1.4l2.4,-1.8q2,8 7,11.2z"),
+        (Dark, "M-2.6,-4.9l1.6,-1l2,3.6l3,1.4l-2,2.4q-4,-1.6 -4.6,-6.4z"),
+        (Lava, "M.4,-1.4q2,1 3.4,.2q-1,3 1,5q2.4,2 1.6,4.7h-5q.6,-2.6 -.6,-4.4q-1.4,-2.4 -.4,-5.5z"),
+        (Line, "M-7,1l-2.4,5M-4.4,3l-1.2,4M9.4,4l1.4,3"),
+    ]),
+    // A lesser hole has broken the rim of an old one, worn down.
+    ("crater", &[
+        (Stone, "M-13.5,2l2,-3.6l3.4,-1l2.6,-1.8l4.4,.4l3.6,-.8l3.4,1.6l3.6,.4l1.8,2.6l1.6,2.8\
+                 l-2.4,2.6l-3.2,.8l-3,1.4l-4.6,-.4l-4.4,.9l-4,-1.4l-3.4,-1.2z"),
+        (Ash, "M-9.8,2.2q.6,-3.8 9,-3.8t9.4,3.6q-.8,3.4 -9.4,3.4t-9,-3.2z"),
+        (Dark, "M-9.8,2.2q.6,-3.8 9,-3.8t9.4,3.6l-2.2,-.8l-1.6,.7l-2.4,-1.1l-2.8,.5l-2.4,-.7l-2.6,1l-2,-.4z"),
+        (Stone, "M.6,-3.2l1.4,-3l3,-1.6l3.2,.4l3.2,.6l1.6,2.8l-1,2.8l-3.2,1.4l-4,.2l-3,-1.2z"),
+        (Dark, "M3,-3.8q.8,-1.8 3.8,-1.7t3.7,2q-.9,1.9 -3.9,1.8t-3.6,-2.1z"),
+        (Line, "M-9,-5l-1.4,-2M-4.4,-6.4l-.6,-2.4M-6,5.6l-.6,1.4M6,5l.8,1.2"),
+    ]),
+];
+
+/// How many looks a mark has.
+pub fn looks(name: &str) -> usize {
+    MARKS.iter().chain(OTHERS).filter(|(id, _)| *id == name).count()
+}
+
+/// The `nth` look of a mark, round and round.
+pub fn mark(name: &str, nth: usize) -> Option<Mark> {
+    let n = nth % looks(name).max(1);
+    MARKS.iter().chain(OTHERS).filter(|(id, _)| *id == name).nth(n).map(|(_, m)| *m)
 }
 
 /// The numbers and the letters of a path.
@@ -819,7 +908,7 @@ mod tests {
 
     #[test]
     fn every_mark_is_well_formed_and_keeps_to_its_size() {
-        for (name, parts) in MARKS {
+        for (name, parts) in MARKS.iter().chain(OTHERS) {
             for (_, d) in *parts {
                 assert!(
                     d.chars().all(|c| "MmLlHhVvQqTtZz0123456789.,- "
@@ -839,6 +928,16 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn no_two_volcanoes_need_look_alike() {
+        assert!(looks("volcano") >= 3 && looks("crater") >= 2);
+        assert_eq!(looks("well"), 1);
+        assert_ne!(mark("volcano", 0), mark("volcano", 1));
+        assert_eq!(mark("volcano", 0), mark("volcano", looks("volcano")));
+        assert!(mark("nowhere", 3).is_none());
+        assert!(OTHERS.iter().all(|(id, _)| MARKS.iter().any(|(m, _)| m == id)));
     }
 
     #[test]

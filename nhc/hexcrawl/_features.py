@@ -83,6 +83,13 @@ FEATURE_BIOMES: dict[HexFeatureType, tuple[Biome, ...]] = {
     HexFeatureType.HOLE: (
         Biome.GREENLANDS, Biome.HILLS, Biome.FOREST,
     ),
+    HexFeatureType.VOLCANO: (
+        Biome.MOUNTAIN, Biome.DEADLANDS, Biome.ICELANDS,
+    ),
+    HexFeatureType.CRATER: (
+        Biome.DRYLANDS, Biome.SANDLANDS, Biome.DEADLANDS,
+        Biome.HILLS,
+    ),
 }
 
 
@@ -487,6 +494,29 @@ def _place_ruins(
     return count
 
 
+def _place_upheavals(
+    cells: dict[HexCoord, HexCell],
+    hexes_by_biome: dict[Biome, list[HexCoord]],
+    taken: set[HexCoord],
+    rng: random.Random,
+) -> None:
+    """A volcano or two, and a crater or two, where there is room.
+
+    The luck is their own: nothing else of the world moves for them.
+    """
+    own = random.Random()
+    own.setstate(rng.getstate())
+    for kind in (HexFeatureType.VOLCANO, HexFeatureType.CRATER):
+        first, *others = FEATURE_BIOMES[kind]
+        pool = [c for c in hexes_by_biome.get(first, ()) if c not in taken]
+        if not pool or kind is HexFeatureType.CRATER:
+            pool += [c for b in others for c in hexes_by_biome.get(b, ())
+                     if c not in taken]
+        for c in own.sample(pool, min(len(pool), own.randint(1, 2))):
+            cells[c].feature = kind
+            taken.add(c)
+
+
 def place_features(
     cells: dict[HexCoord, HexCell],
     hexes_by_biome: dict[Biome, list[HexCoord]],
@@ -504,6 +534,7 @@ def place_features(
     5. Feature patterns (Caves of Chaos, etc.).
     6. Generic dungeons (caves, towers, keeps, mansions, …).
     7. Wonders.
+    8. Volcanoes and craters.
 
     Returns ``(hub_coord, cave_clusters)`` so the caller can
     stash the hub on ``HexWorld.last_hub``.
@@ -591,6 +622,8 @@ def place_features(
     for c in rng.sample(wonder_pool, n_wonders):
         cells[c].feature = rng.choice(wonder_types)
         taken.add(c)
+
+    _place_upheavals(cells, hexes_by_biome, taken, rng)
 
     # Cave cluster detection — groups adjacent CAVE hexes so they
     # share a connected Floor 2 underground. Must run after all

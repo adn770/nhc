@@ -31,6 +31,8 @@ if str(ROOT) not in sys.path:
 import nhc_render
 from PIL import Image, ImageDraw
 
+from nhc.core.sub_hex_entry import _MACRO_TIER, _MINOR_TIER
+from nhc.hexcrawl._features import FEATURE_BIOMES
 from nhc.hexcrawl._flowers import _MINOR_POOLS, _RIVERSIDE, _ROADSIDE
 from nhc.hexcrawl.model import Biome, HexFeatureType, MinorFeatureType
 from nhc.rendering.ir_emitter import build_floor_ir
@@ -79,7 +81,10 @@ def build(kind: str, seed: int, biome: Biome, feature: str = "",
     assemble, usual = assemblers[kind]
     offered = {"biome": biome, **more}
     if usual:
-        offered["feature"] = find_feature(feature or usual)
+        what = offered["feature"] = find_feature(feature or usual)
+        tier = _MINOR_TIER.get(what) or _MACRO_TIER.get(what)
+        if tier is not None:        # as large as the game makes it
+            offered.setdefault("tier", tier)
     takes = inspect.signature(assemble).parameters
     site = assemble(f"sheet_{kind}_{biome.value}_{seed}",
                     random.Random(seed),
@@ -113,8 +118,10 @@ def sheet(kind: str, biomes: list[Biome], seeds: range, *,
     return out
 
 
-def land_of(kind: MinorFeatureType) -> Biome:
+def land_of(kind: MinorFeatureType | HexFeatureType) -> Biome:
     """A land where a landmark is found."""
+    if kind in FEATURE_BIOMES:
+        return FEATURE_BIOMES[kind][0]
     for pools in (_RIVERSIDE, _ROADSIDE, _MINOR_POOLS):
         for biome, kinds in pools.items():
             if kind in kinds and biome is not Biome.WATER:

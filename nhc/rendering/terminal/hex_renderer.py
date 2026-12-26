@@ -64,6 +64,8 @@ FEATURE_GLYPH: dict[HexFeatureType, str] = {
     HexFeatureType.CRYSTALS: "*",
     HexFeatureType.STONES: "s",
     HexFeatureType.WONDER: "W",
+    HexFeatureType.VOLCANO: "A",
+    HexFeatureType.CRATER: "o",
     HexFeatureType.PORTAL: "P",
     HexFeatureType.LAKE: "~",
     HexFeatureType.RIVER: "=",

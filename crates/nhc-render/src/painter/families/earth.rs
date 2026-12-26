@@ -103,8 +103,13 @@ const CHALK: EarthPalette = pal([0xE8, 0xE4, 0xD8], [0xFA, 0xF8, 0xF0], [0xB0, 0
 /// Snow that lies on in a hollow of green or stony land.
 const OLD_SNOW: EarthPalette = pal([0xF0, 0xF2, 0xF4], [0xFF, 0xFF, 0xFF], [0xB4, 0xBC, 0xC4]);
 
+/// Lava that has gone cold.
+const BASALT: EarthPalette = pal([0x4C, 0x48, 0x4A], [0x6E, 0x68, 0x68], [0x2A, 0x27, 0x29]);
+/// The crust about vents of hot gas.
+const SULPHUR: EarthPalette = pal([0xD8, 0xC6, 0x5C], [0xF0, 0xE4, 0x94], [0x9A, 0x86, 0x34]);
+
 /// How many grounds there are.
-pub(crate) const STYLES: u8 = 20;
+pub(crate) const STYLES: u8 = 22;
 
 const SENTINEL: EarthPalette = EarthPalette {
     base: Color::rgba(0xFF, 0x00, 0xFF, 1.0),
@@ -134,6 +139,8 @@ pub(crate) fn palette(style: u8) -> EarthPalette {
         17 => DRY_GRASS,
         18 => CHALK,
         19 => OLD_SNOW,
+        20 => BASALT,
+        21 => SULPHUR,
         _ => SENTINEL,
     }
 }
@@ -167,6 +174,8 @@ const WASHES: [EarthPalette; STYLES as usize] = [
     pal([0xE4, 0xCF, 0xA4], [0xF0, 0xE2, 0xC2], [0xA8, 0x86, 0x54]), // dry grass
     pal([0xF3, 0xEF, 0xE3], [0xFD, 0xFB, 0xF5], [0xA9, 0x9E, 0x88]), // chalk
     pal([0xF5, 0xF6, 0xF4], [0xFF, 0xFF, 0xFF], [0xA8, 0xAC, 0xAC]), // old snow
+    pal([0x8C, 0x82, 0x80], [0xA6, 0x9C, 0x98], [0x52, 0x48, 0x48]), // basalt
+    pal([0xEC, 0xE0, 0xA0], [0xF8, 0xF0, 0xC8], [0xB4, 0x9C, 0x52]), // sulphur
 ];
 
 const GRASS_COATS: &[Coat] = &[
@@ -232,6 +241,16 @@ fn coats(style: u8) -> &'static [Coat] {
         19 => const { &[
             coat(Stains, (0xa4, 0xb4, 0xbe, 0.16), 0.0, 13.0, 0.5),
             coat(Dots, (0x9c, 0x9c, 0x94, 0.5), 0.45, 6.0, 0.2),
+        ] },
+        20 => const { &[
+            coat(Stains, (0x3c, 0x30, 0x32, 0.22), 0.0, 12.0, 0.6),
+            coat(Cracks, (0x4a, 0x40, 0x40, 0.75), 0.55, 5.6, 0.75),
+            coat(Dots, (0x44, 0x3a, 0x3a, 0.6), 0.6, 5.0, 0.25),
+        ] },
+        21 => const { &[
+            coat(Stains, (0xd0, 0xa8, 0x3c, 0.26), 0.0, 9.0, 0.6),
+            coat(Cracks, (0xb0, 0x90, 0x48, 0.5), 0.4, 6.4, 0.35),
+            coat(Dots, (0xf0, 0xd0, 0x50, 0.9), 0.9, 5.0, 0.35),
         ] },
         _ => BARE_COATS,
     }
@@ -324,7 +343,7 @@ pub fn paint<P: Painter + ?Sized>(painter: &mut P, region_path: &PathOps, materi
 
 /// Whether the ground rises or sinks at the edge of a region.
 fn high_or_low(material: &Material) -> bool {
-    matches!(material.sub_pattern, relief::KNOLL | relief::CRAG | relief::HOLLOW)
+    matches!(material.sub_pattern, relief::KNOLL | relief::CRAG | relief::HOLLOW | relief::CRATER)
 }
 
 const TILE: f32 = 32.0;
