@@ -162,7 +162,7 @@ def test_a_graveyard_is_walled_with_a_path_to_the_tomb():
                if p.kind == "gravel" and not p.soft]
     gate = max(path.squares, key=lambda s: s[1])
     walls = [d for d in surface.decor
-             if d.thing in ("stone-wall", "fence")]
+             if d.thing in ("stone-wall", "fence", "hedge")]
     assert walls and not any(
         d.y == gate[1] and abs(d.x + d.dx - gate[0]) < d.long / 2
         for d in walls if not d.facing)

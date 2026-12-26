@@ -139,7 +139,7 @@ def test_what_lives_in_a_den_lies_near_it():
 
 
 def test_tracks_lead_to_the_den():
-    tracked = 0
+    tracked = near = 0
     for seed in range(20):
         site = assemble_den(f"d{seed}", random.Random(seed),
                             feature=Minor.LAIR, biome=Biome.HILLS)
@@ -147,9 +147,48 @@ def test_tracks_lead_to_the_den():
                   if d.thing == "paw-prints"]
         tracked += len(prints) >= 4
         if prints:
-            assert min(max(abs(x - site.heart[0]), abs(y - site.heart[1]))
-                       for x, y in prints) <= 6
-    assert 8 <= tracked < 20
+            # A cliff may hide the last of them.
+            near += min(max(abs(x - site.heart[0]), abs(y - site.heart[1]))
+                        for x, y in prints) <= 6
+    assert 8 <= tracked < 20 and near >= 8
+
+
+def test_lairs_and_nests_are_of_many_kinds():
+    def all_of(feature):
+        reliefs, things = set(), set()
+        for seed in range(30):
+            site = assemble_den(f"d{seed}", random.Random(seed),
+                                feature=feature, biome=Biome.HILLS)
+            x, y = site.heart
+            reliefs |= {p.relief for p in site.surface.patches
+                        if (x, y) in p.squares or (x, y - 1) in p.squares}
+            things |= {d.thing for d in site.surface.decor
+                       if max(abs(d.x - x), abs(d.y - y)) <= 5}
+        return reliefs, things
+    reliefs, things = all_of(Minor.LAIR)
+    assert {"crag", "knoll"} <= reliefs
+    assert {"hole", "fallen-tree", "boulder"} <= things
+    reliefs, things = all_of(Minor.NEST)
+    assert "crag" in reliefs and "logs" in things
+
+
+def test_graves_lie_in_rows_or_rounds_or_by_families():
+    seen = set()
+    for seed in range(40):
+        surface = assemble_graveyard(f"g{seed}", random.Random(seed)).surface
+        stones = [d for d in surface.decor
+                  if d.thing in ("gravestone", "grave-cross")]
+        if len(stones) < 6:
+            assert sum(d.thing == "grave-mound" for d in surface.decor) > 5
+            seen.add("mounds")
+        elif any(d.turn for d in stones):
+            seen.add("rounds")
+        elif sum(d.thing == "hedge" and d.long == 4
+                 for d in surface.decor) > 1:
+            seen.add("families")
+        else:
+            seen.add("rows")
+    assert seen == {"mounds", "rounds", "families", "rows"}
 
 
 def test_what_grows_is_of_its_land():

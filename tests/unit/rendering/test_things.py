@@ -241,8 +241,8 @@ def test_a_graveyard_has_graves_and_a_way_in():
         site = assemble_graveyard(f"g{seed}", random.Random(seed))
         surface = site.surface
         graves = {(d.x, d.y) for d in surface.decor
-                  if d.thing in ("gravestone", "grave-cross")}
-        assert len(graves) >= 8
+                  if d.thing in ("gravestone", "grave-cross", "grave-mound")}
+        assert len(graves) >= 6
         entry = (surface.width // 2, surface.height - 2)
         tomb = next((x, y) for x, y, t in surface.iter_world()
                     if t.feature == "tomb_entrance")

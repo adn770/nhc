@@ -10,11 +10,10 @@ from __future__ import annotations
 import random
 
 from nhc.hexcrawl.model import Biome, HexFeatureType, MinorFeatureType
+from nhc.sites._dens import lair
 from nhc.sites._site import Site
 from nhc.sites._types import SiteTier
-from nhc.sites.places import (
-    assemble_place, lair,
-)
+from nhc.sites.places import assemble_place
 
 
 def assemble_den(

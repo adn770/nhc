@@ -15,7 +15,7 @@ from collections.abc import Callable
 
 from nhc.dungeon.model import Decor, GroundPatch, Rect, SurfaceType, Terrain
 from nhc.hexcrawl.model import Biome
-from nhc.sites._ground import fence_round, lay_path
+from nhc.sites._ground import fence_round
 from nhc.sites._lakes import wild_lake
 from nhc.sites._rivers import wild_river
 from nhc.sites._site import Site
@@ -346,32 +346,6 @@ _ROUND_IT: dict[str, Callable[[Country, Square], None]] = {
 
 # ── lairs and camps ──────────────────────────────────────────
 
-def lair(nest: bool) -> Scene:
-    """A hole among rocks that opens southwards, or a nest."""
-    def scene(c: Country, at: Square, tag: str) -> None:
-        x, y = at
-        bare_earth(c, at, c.rng.uniform(2.8, 3.8))
-        rocks = ((-2, 0), (-2, -1), (-1, -2), (0, -2), (1, -2), (2, -1),
-                 (2, 0), (-2, 1), (2, 1))
-        share = 0.35 if nest else 0.92
-        for i, j in rocks:
-            if c.rng.random() < share:
-                c.put("boulder", x + i, y + j,
-                      facing=c.rng.choice(("north", "south", "east", "west")),
-                      size=c.rng.uniform(1.0, 1.6))
-        if nest:
-            c.surface.decor.append(Decor("nest", x, y, size=2.4))
-            for i in c.rng.sample((-1, 0, 1), c.rng.randint(1, 2)):
-                c.put("eggs", x + i, y + 1, jitter=0.2)
-        strewn(c, (x, y + 2), ("bones", "bones", "skull"),
-               c.rng.randint(2, 6), 1.7)
-        if c.rng.random() < 0.7:
-            prints(c, at)
-        if c.rng.random() < 0.35:   # somebody who did not get away
-            strewn(c, (x, y + 2), ("sack",), 1, 2, c.rng.choice((
-                (("gold", "3d6"),), (("rations", ""),), (("dagger", ""),))))
-    return scene
-
 
 def camp(c: Country, at: Square, tag: str) -> None:
     """Tents about a fire: a lone traveller's, or a whole company's."""
@@ -401,41 +375,6 @@ def camp(c: Country, at: Square, tag: str) -> None:
 
 
 # ── plots: a wall or a fence, and rows inside ────────────────
-
-def graves(c: Country, plot: Rect) -> Square:
-    """A churchyard; returns the square of the open tomb."""
-    fallen = c.rng.random() < 0.35
-    gate = plot.x + plot.width // 2
-    tomb = (gate + c.rng.randint(-2, 2),
-            plot.y + plot.height // 2 - c.rng.randint(0, 1))
-    c.taken.add(tomb)
-    c.surface.tile_at(*tomb).feature = "tomb_entrance"
-    way = {(gate, y) for y in range(tomb[1] + 2, plot.y2)}
-    way |= {(x, tomb[1] + 2) for x in range(min(gate, tomb[0]),
-                                            max(gate, tomb[0]) + 1)}
-    lay_path(c.surface, way)
-    c.taken |= way
-    c.taken |= {(tomb[0] + i, tomb[1] + j) for i, j in ROUND}
-    for x in (plot.x + 1, plot.x2 - 2):
-        for y in (plot.y + 1, plot.y2 - 2):
-            if c.rng.random() < 0.5:
-                c.put("dead-tree", x, y, size=2.0)
-    apart, wear = c.rng.choice((2, 3)), c.rng.uniform(0.1, 0.3)
-    crosses = c.rng.choice((0.1, 0.35, 0.8))
-    for y in range(plot.y + 1, plot.y2 - 1, apart):
-        for x in range(plot.x + 1, plot.x2 - 1, 2):
-            if c.rng.random() >= wear:
-                c.put("grave-cross" if c.rng.random() < crosses
-                      else "gravestone", x, y)
-    before = len(c.surface.decor)
-    fence_round(c.surface, plot, gap="south", gap_at=gate,
-                thing="stone-wall" if c.rng.random() < 0.7 else "fence")
-    if fallen:
-        walls = c.surface.decor[before:]
-        lost = c.rng.choice(walls)
-        c.surface.decor.remove(lost)
-        strewn(c, (lost.x, lost.y), ("rubble", "small-boulder"), 5)
-    return tomb
 
 
 def fruit_trees(c: Country, plot: Rect) -> Square:

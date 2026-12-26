@@ -10,11 +10,10 @@ import random
 
 from nhc.dungeon.model import Level, Terrain
 from nhc.hexcrawl.model import Biome, HexFeatureType, MinorFeatureType
+from nhc.sites._churchyards import graves
 from nhc.sites._site import Site
 from nhc.sites._types import SiteTier
-from nhc.sites.places import (
-    assemble_plot, graves,
-)
+from nhc.sites.places import assemble_plot
 
 
 UNDEAD_POOL_BY_TIER: dict[SiteTier, list[str]] = {
