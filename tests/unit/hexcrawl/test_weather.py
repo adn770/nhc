@@ -131,13 +131,13 @@ def test_the_page_draws_every_weather_and_hour():
     html = (WEB / "templates/index.html").read_text(encoding="utf-8")
     assert html.index("fog_texture.js") < html.index("js/sky.js") \
         < html.index("js/nhc.js")
-    assert 'id="sky-layer"' in html
+    assert 'id="sky-layer"' in html and 'id="sky-night"' in html
     for weather in Weather:
         if weather is not Weather.CLEAR:
             assert re.search(rf"\n    {weather.value}\(sky, ctx", JS), weather
             assert f"#sky-sheet.sky-{weather.value} " in CSS, weather
     for hour in TimeOfDay:
-        if hour is not TimeOfDay.MIDDAY:
+        if hour in (TimeOfDay.MORNING, TimeOfDay.EVENING):
             assert f"#sky-dark.hour-{hour.name.lower()} " in CSS, hour
 
 

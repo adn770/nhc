@@ -63,6 +63,8 @@ _DAYS = ("market",) * 4 + ("garden", "garden", "feast", "cattle fair",
 LARGE = 90              # squares, for twice as many things
 MOST_BY_A_HOUSE = 3
 YARD_SHARE = 0.45       # of the houses
+LAMPLIT = 7             # houses in a place with lamps in its streets
+LAMPS_APART = 9
 # No market in a hamlet, where there is no great square either.
 _ROADS = SurfaceType.STREET
 
@@ -148,6 +150,31 @@ def _in_the_yard(surface: Level, building: Building, taken: set[Square],
             rng.choice(IN_THE_YARD), *at, facing=rng.choice(list(SIDES))))
 
 
+def _street_lamps(site: Site, taken: set[Square],
+                  rng: random.Random) -> None:
+    """Along the kerbs of a town, never two too near each other."""
+    if len(site.buildings) < LAMPLIT:
+        return
+    surface = site.surface
+
+    def street(x: int, y: int) -> bool:
+        tile = surface.tile_at(x, y)
+        return tile is not None and tile.surface_type is _ROADS
+
+    kerbs = [(x, y) for x, y, _ in surface.iter_world()
+             if street(x, y) and (x, y) not in taken
+             and _open(surface, (x, y))
+             and sum(street(x + i, y + j) for i, j in SIDES.values()) == 3]
+    rng.shuffle(kerbs)
+    lamps: list[Square] = []
+    for x, y in kerbs:
+        if all(max(abs(x - i), abs(y - j)) >= LAMPS_APART
+               for i, j in lamps):
+            lamps.append((x, y))
+            taken.add((x, y))
+            surface.decor.append(Decor("street-lamp", x, y, size=0.9))
+
+
 def dress_streets(site: Site, roles: dict[str, str],
                   plaza: Rect | None) -> None:
     """Fill the outside of a settlement with the things of its people."""
@@ -161,3 +188,4 @@ def dress_streets(site: Site, roles: dict[str, str],
         role = roles.get(building.id, "residential")
         _by_the_walls(surface, building, role, taken, rng)
         _in_the_yard(surface, building, taken, rng)
+    _street_lamps(site, taken, random.Random(f"{site.id}:lamps"))

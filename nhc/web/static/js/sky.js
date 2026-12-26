@@ -9,6 +9,7 @@ const Sky = {
   SIZE: 512,
   _tiles: {},
   _now: "",
+  _dark: "",
 
   /** Strokes that lean, all the same way: rain. */
   _strokes(ctx, roll, count, long, lean, tone) {
@@ -141,20 +142,59 @@ const Sky = {
     return this._tiles[weather];
   },
 
+  /** The dark of the night, open round the hero and round each lamp.
+   * It is drawn small and stretched, which softens the edges. */
+  _night(lights, x, y) {
+    const canvas = document.getElementById("sky-night");
+    const [w, h] = [GameMap.mapW, GameMap.mapH].map(n => Math.ceil(n / 4));
+    const now = JSON.stringify([w, h, x, y, lights]);
+    if (now === this._dark) return;
+    this._dark = now;
+    canvas.width = w;
+    canvas.height = h;
+    canvas.style.width = `${GameMap.mapW}px`;
+    canvas.style.height = `${GameMap.mapH}px`;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(0.25, 0.25);
+    const glow = (cx, cy, far, stops) => {
+      const shade = ctx.createRadialGradient(cx, cy, 0, cx, cy, far);
+      for (const [at, tone] of stops) shade.addColorStop(at, tone);
+      ctx.fillStyle = shade;
+      ctx.fillRect(cx - far, cy - far, far * 2, far * 2);
+    };
+    ctx.fillStyle = "rgba(24, 30, 70, 0.56)";
+    ctx.fillRect(0, 0, GameMap.mapW, GameMap.mapH);
+    const cs = GameMap.cellSize;
+    const spots = lights.map(([lx, ly, reach]) => [
+      GameMap.padding + (lx + 0.5) * cs, GameMap.padding + (ly + 0.5) * cs,
+      (reach + 1) * cs]);
+    ctx.globalCompositeOperation = "destination-out";
+    for (const [cx, cy, far] of [[x, y, cs * 8], ...spots]) {
+      glow(cx, cy, far, [[0, "rgba(0, 0, 0, 0.9)"],
+                         [0.35, "rgba(0, 0, 0, 0.7)"],
+                         [1, "rgba(0, 0, 0, 0)"]]);
+    }
+    ctx.globalCompositeOperation = "source-over";
+    for (const [cx, cy, far] of spots) {
+      glow(cx, cy, far, [[0, "rgba(255, 196, 92, 0.42)"],
+                         [0.5, "rgba(255, 170, 80, 0.16)"],
+                         [1, "rgba(255, 170, 80, 0)"]]);
+    }
+  },
+
   /** Show what the server tells of the sky; nothing of it, indoors. */
   show(sky, x, y) {
     const layer = document.getElementById("sky-layer");
     if (!layer) return;
-    const dark = document.getElementById("sky-dark");
-    // The dark opens round the hero, who has a light.
-    dark.style.setProperty("--hero-x", `${x}px`);
-    dark.style.setProperty("--hero-y", `${y}px`);
+    if (sky && sky.lights) this._night(sky.lights, x, y);
     const now = sky ? `${sky.weather} ${sky.hour}` : "";
     if (now === this._now) return;
     this._now = now;
     layer.classList.toggle("hidden", !sky);
     if (!sky) return;
-    dark.className = `hour-${sky.hour}`;
+    document.getElementById("sky-dark").className = `hour-${sky.hour}`;
+    document.getElementById("sky-night").classList.toggle(
+      "hidden", !sky.lights);
     const sheet = document.getElementById("sky-sheet");
     const drawn = sky.weather in this._DRAW;
     sheet.className = drawn ? `sky-${sky.weather}` : "";

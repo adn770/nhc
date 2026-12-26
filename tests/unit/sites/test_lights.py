@@ -1,0 +1,122 @@
+"""The lights of a place at night, and what one sees by them."""
+
+import random
+from types import SimpleNamespace
+
+import pytest
+
+from nhc.core.ecs import World
+from nhc.core.game import FOV_RADIUS_SURFACE, Game
+from nhc.dungeon.model import Decor, Level, Terrain, Tile
+from nhc.entities.components import Position, StatusEffect
+from nhc.hexcrawl.model import TimeOfDay
+from nhc.hexcrawl.weather import Sky, Weather
+from nhc.rendering.things import THINGS
+from nhc.sites._lights import LAMPS, glows_of, lights_of, lit
+from nhc.sites._site import assemble_site
+
+
+def _place(*decor, kind="wayside", doors=()):
+    level = Level.create_empty("place", "Place", 0, 40, 9)
+    for y in range(9):
+        for x in range(40):
+            level.set_tile(x, y, Tile(terrain=Terrain.GRASS))
+    level.metadata.prerevealed = True
+    level.decor = list(decor)
+    return SimpleNamespace(
+        kind=kind, surface=level, building_doors={d: ("b", 0, 0)
+                                                  for d in doors})
+
+
+def test_the_lamps_are_things_and_say_how_far_they_reach():
+    assert set(LAMPS) <= set(THINGS)
+    assert lights_of(_place(Decor("campfire", 5, 5), Decor("tent", 9, 5))) \
+        == [(5, 5, LAMPS["campfire"])]
+
+
+def test_a_fire_that_is_the_heart_of_a_place_shines_too():
+    site = _place()
+    site.surface.tile_at(4, 4).feature = "campfire"
+    assert lights_of(site) == [(4, 4, LAMPS["campfire"])]
+
+
+def test_a_torch_that_was_taken_gives_no_light():
+    assert not lights_of(_place(Decor("torch", 5, 5, used=True)))
+    # One warms up at a fire, and it goes on burning.
+    assert lights_of(_place(Decor("campfire", 5, 5, used=True)))
+
+
+def test_there_is_light_by_the_doors_where_somebody_lives():
+    doors = [(x, 4) for x in range(1, 30)]
+    home = lights_of(_place(kind="town", doors=doors))
+    assert 0 < len(home) < len(doors)
+    assert {(x, y) for x, y, _ in home} <= set(doors)
+    assert not lights_of(_place(kind="ruin", doors=doors))
+
+
+@pytest.mark.parametrize("kind", ("town", "farm", "keep"))
+def test_places_have_lights_at_night(kind):
+    seen = [lights_of(assemble_site(kind, f"s{n}", random.Random(n)))
+            for n in range(6)]
+    assert any(seen)
+
+
+def test_a_light_is_round_and_reaches_that_far():
+    ring = lit([(5, 5, 3)])
+    assert {(5, 5), (8, 5), (5, 2)} <= ring
+    assert (9, 5) not in ring and (8, 8) not in ring
+
+
+def _seen(site, hour, status=None, weather=Weather.CLEAR):
+    """The squares that somebody at the left end of a place sees."""
+    game = Game.__new__(Game)
+    game.world = World()
+    parts = {"Position": Position(4, 4, "place")}
+    if status is not None:
+        parts["StatusEffect"] = status
+    game.player_id = game.world.create_entity(parts)
+    game.level, game._active_site = site.surface, site
+    game.renderer = SimpleNamespace(edge_doors=False)
+    game._seen_creatures = set()
+    game.sky = lambda: Sky(weather, hour)
+    game._update_fov()
+    return {(x, y) for x, y, tile in game.level.iter_world()
+            if tile.visible}
+
+
+def test_one_sees_by_a_far_lamp_what_the_night_hides():
+    far = 4 + FOV_RADIUS_SURFACE - 1
+    dark = _seen(_place(), TimeOfDay.NIGHT)
+    lamp = _seen(_place(Decor("lantern", far, 4)), TimeOfDay.NIGHT)
+    day = _seen(_place(), TimeOfDay.MIDDAY)
+    assert (far, 4) not in dark and (far, 4) in lamp
+    # But not what is between, nor farther than by day.
+    assert (far - 4, 4) not in lamp - dark
+    assert dark < lamp < day
+
+
+def test_the_fog_hides_the_lamps_and_the_blind_see_none():
+    lamp = _place(Decor("lantern", 13, 4))
+    assert (13, 4) not in _seen(lamp, TimeOfDay.NIGHT, weather=Weather.FOG)
+    assert (13, 4) not in _seen(
+        lamp, TimeOfDay.NIGHT, StatusEffect(blinded=3))
+
+
+def test_the_windows_in_the_roofs_shine_but_light_nothing():
+    site = assemble_site("town", "t1", random.Random(1), size_class="town")
+    lamps, glows = lights_of(site), glows_of(site)
+    assert glows[:len(lamps)] == lamps and len(glows) > len(lamps)
+
+
+def test_a_town_has_lamps_in_its_streets_and_a_hamlet_has_none():
+    def lamps(size):
+        return [[(d.x, d.y) for d in assemble_site(
+            "town", f"t{n}", random.Random(n), size_class=size
+        ).surface.decor if d.thing == "street-lamp"] for n in range(5)]
+    assert not any(lamps("hamlet"))
+    towns = lamps("town") + lamps("city")
+    assert all(towns)
+    for town in towns:
+        for i, (x, y) in enumerate(town):
+            assert all(max(abs(x - a), abs(y - b)) >= 9
+                       for a, b in town[:i])

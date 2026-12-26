@@ -300,11 +300,10 @@ body {
 
 #sky-dark.hour-morning { background: rgba(255, 226, 190, 0.10); }
 #sky-dark.hour-evening { background: rgba(214, 122, 74, 0.20); }
-#sky-dark.hour-night {
-  background: radial-gradient(
-    circle at calc(var(--hero-x) - 32px) calc(var(--hero-y) - 32px),
-    rgba(40, 44, 88, 0.08) 48px, rgba(26, 32, 72, 0.52) 300px);
-}
+
+/* The night, with its lights; as large as the map, so that it starts
+ * outside the layer, which leaves the margin out. */
+#sky-night { position: absolute; top: -32px; left: -32px; }
 
 #sky-sheet {
   position: absolute;

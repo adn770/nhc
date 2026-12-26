@@ -304,6 +304,8 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
     _p("candelabrum", "canelobre", "candelabro", turns=False,
        use="candles"),
     _p("torch", "torxa", "antorcha", wall=True, use="take torch"),
+    _p("street-lamp", "fanal de carrer", "farola", turns=False,
+       solid=True, use="drain lantern"),
     _p("lantern", "fanal", "farol", turns=False, use="drain lantern"),
     _p("chimney", "xemeneia", "chimenea de tejado", turns=False),
     _p("smoking-chimney", "xemeneia que fumeja", "chimenea humeante",

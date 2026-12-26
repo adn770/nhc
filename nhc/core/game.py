@@ -631,6 +631,21 @@ class Game:
             self.hex_world, self.hex_world.exploring_hex
             or getattr(self, "hex_player_position", None))
 
+    def _seen_by_lamplight(self, pos, radius: int, is_blocking) -> set:
+        """What is too far off to be seen in the dark, but for a light
+        that is near it."""
+        sky = self.sky()
+        status = self.world.get_component(self.player_id, "StatusEffect")
+        if sky is None or not sky.dark or (
+                status is not None and status.blinded > 0):
+            return set()
+        far = sky.sight(_fov_radius_for_level(self.level), lit=True)
+        if far <= radius:
+            return set()
+        from nhc.sites._lights import lights_of, lit
+        return compute_fov(pos.x, pos.y, far, is_blocking) & lit(
+            lights_of(self._active_site))
+
     def _tell_of_the_sky(self) -> None:
         """Say what the weather does, when it is not what it was."""
         sky = self.sky()
@@ -4013,6 +4028,7 @@ class Game:
             return tile.blocks_sight
 
         visible = compute_fov(pos.x, pos.y, radius, is_blocking)
+        visible |= self._seen_by_lamplight(pos, radius, is_blocking)
         # Virtual wall tiles are room floor behind the door —
         # exclude them so the room isn't partially revealed.
         visible -= blocked_tiles

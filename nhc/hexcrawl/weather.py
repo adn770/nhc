@@ -67,9 +67,10 @@ class Sky:
     def dark(self) -> bool:
         return self.hour is TimeOfDay.NIGHT
 
-    def sight(self, radius: int) -> int:
-        """How far one sees under it who would see to ``radius``."""
-        less = _VEIL[self.weather] + (_DARK if self.dark else 0)
+    def sight(self, radius: int, lit: bool = False) -> int:
+        """How far one sees under it who would see to ``radius``; or how
+        far what has a light of its own is seen."""
+        less = _VEIL[self.weather] + (_DARK if self.dark and not lit else 0)
         return max(min(radius, NEAREST), radius - less)
 
 
