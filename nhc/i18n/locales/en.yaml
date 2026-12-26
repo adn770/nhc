@@ -1555,6 +1555,8 @@ direction:
   s: "south"
   sw: "southwest"
   nw: "northwest"
+  e: "to the east"
+  w: "to the west"
 
 
 # ── What one can do indoors ──
@@ -3435,3 +3437,26 @@ brink:
   climbed: "You let yourself down hand over hand, into the dark."
   jumped: "You jump, and the floor below is harder than it looked. (-{damage} HP)"
   lava: "The heat stops you short: this is molten rock."
+
+
+# ── What others left behind them ──
+traces:
+  track: "You follow the tracks with your eyes: {name}, {direction}."
+  track_old: "The tracks are old. Whoever made them is far away."
+  track_lost: "You follow the tracks for a while, until they mix with your own."
+  tent_awake: "You open the tent. There is somebody inside, and not pleased!"
+  grave_hands: "The earth is hard. You would need a shovel, and few scruples."
+  grave_dug: "You dig until the shovel strikes wood."
+  grave_wakes: "You dig until the shovel strikes wood. From below, somebody knocks back."
+  ants: "Ants come out in hundreds, look at your shadow and go back to work."
+  ants_bite: "The ants climb up your hand and bite. (-{damage} HP)"
+  bones: "Bones and more bones. The wind whistles through them."
+  bones_lair: "Something very much alive has its lair among the ribs!"
+  reeds_blade: "The reeds bend but do not break. You would need a blade."
+  reeds_frog: "You part the reeds, and a huge frog leaps at you!"
+  willow_blade: "They say that willow bark takes away pain. You would need a blade to peel some."
+  willow: "You chew a strip of willow bark. It is bitter, and it helps. (+{hp} HP)"
+  stakes_fast: "You pull at a stake with both hands. It does not move."
+  net: "The net is empty, but for a smell that will not go away."
+  muck: "You go through the dung heap up to the elbow. There is nothing in it, and now you stink."
+  dye: "You put your hands in and take them out blue. It will be days before they are not."

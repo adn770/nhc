@@ -1629,6 +1629,8 @@ direction:
   s: "al sur"
   sw: "al suroeste"
   nw: "al noroeste"
+  e: "al este"
+  w: "al oeste"
 
 
 # ── What one can do indoors ──
@@ -3521,3 +3523,26 @@ brink:
   climbed: "Te descuelgas poco a poco hacia la oscuridad."
   jumped: "Saltas, y el suelo de abajo es más duro de lo que parecía. (-{damage} PV)"
   lava: "El calor te hace retroceder: es roca fundida."
+
+
+# ── What others left behind them ──
+traces:
+  track: "Sigues las huellas con la vista: {name}, {direction}."
+  track_old: "Son huellas viejas. Quien las dejó ya está lejos."
+  track_lost: "Sigues las huellas un trecho, hasta que se confunden con las tuyas."
+  tent_awake: "Abres la tienda. Dentro hay alguien, ¡y no le ha gustado!"
+  grave_hands: "La tierra está dura. Te haría falta una pala, y pocos escrúpulos."
+  grave_dug: "Cavas hasta que la pala da con madera."
+  grave_wakes: "Cavas hasta que la pala da con madera. Desde abajo, alguien llama."
+  ants: "Las hormigas salen a cientos, miran tu sombra y vuelven al trabajo."
+  ants_bite: "Las hormigas te suben por la mano y muerden. (-{damage} PV)"
+  bones: "Huesos y más huesos. El viento silba entre ellos."
+  bones_lair: "¡Entre las costillas tiene su guarida algo muy vivo!"
+  reeds_blade: "Las cañas se doblan pero no se rompen. Te haría falta una hoja."
+  reeds_frog: "Apartas las cañas, ¡y una rana enorme te salta encima!"
+  willow_blade: "Dicen que la corteza de sauce quita el dolor. Te haría falta una hoja para pelarla."
+  willow: "Masticas una tira de corteza de sauce. Es amarga, y alivia. (+{hp} PV)"
+  stakes_fast: "Tiras de una estaca con las dos manos. No se mueve."
+  net: "La red está vacía, salvo por un olor que no se irá."
+  muck: "Revuelves el estercolero hasta el codo. No hay nada, y ahora apestas."
+  dye: "Metes las manos y las sacas azules. Tardarán días en volver a su color."

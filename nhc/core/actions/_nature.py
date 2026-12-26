@@ -19,6 +19,7 @@ from nhc.core.actions import _fittings as fittings
 from nhc.core.actions import _wonders as wonders
 from nhc.core.actions import _household as household
 from nhc.core.actions import _outdoors as outdoors
+from nhc.core.actions import _traces as traces
 from nhc.core.actions._furniture import FINDS, rummage
 from nhc.core.actions._spot import (
     DIRECTIONS, Outcome, Spot, bearing, found, point_out,
@@ -173,6 +174,7 @@ WORKS: dict[str, Callable[[Spot], Outcome]] = {
     **wonders.WORKS,
     **devices.WORKS,
     **outdoors.WORKS,
+    **traces.WORKS,
     "fire": cook_or_warm_up,
 }
 

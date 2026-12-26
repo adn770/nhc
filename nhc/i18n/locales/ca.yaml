@@ -1698,6 +1698,8 @@ direction:
   s: "al sud"
   sw: "al sud-oest"
   nw: "al nord-oest"
+  e: "a l'est"
+  w: "a l'oest"
 
 
 # ── What one can do indoors ──
@@ -3802,3 +3804,26 @@ brink:
   climbed: "Et despenges a poc a poc cap a la foscor."
   jumped: "Saltes, i el terra de sota és més dur que no semblava. (-{damage} PV)"
   lava: "L'escalfor et fa recular: és roca fosa."
+
+
+# ── What others left behind them ──
+traces:
+  track: "Segueixes les petjades amb la vista: {name}, {direction}."
+  track_old: "Són petjades velles. Qui les va fer ja és lluny."
+  track_lost: "Segueixes les petjades un tros, fins que se't confonen amb les teves."
+  tent_awake: "Obres la tenda. A dins hi ha algú, i no li ha agradat!"
+  grave_hands: "La terra és dura. Et caldria una pala, i pocs escrúpols."
+  grave_dug: "Caves fins que la pala topa amb fusta."
+  grave_wakes: "Caves fins que la pala topa amb fusta. Des de sota, algú hi truca."
+  ants: "Les formigues surten a centenars, et miren l'ombra i tornen a la feina."
+  ants_bite: "Les formigues se t'enfilen per la mà i mosseguen. (-{damage} PV)"
+  bones: "Ossos i més ossos. El vent hi xiula entremig."
+  bones_lair: "Entre les costelles hi té el cau alguna cosa ben viva!"
+  reeds_blade: "Les canyes es dobleguen però no es trenquen. Et caldria una fulla."
+  reeds_frog: "Apartes les canyes, i una granota enorme et salta al damunt!"
+  willow_blade: "Diuen que l'escorça de salze treu el dolor. Et caldria una fulla per pelar-ne."
+  willow: "Mastegues una tira d'escorça de salze. És amarga, i alleuja. (+{hp} PV)"
+  stakes_fast: "Estires una estaca amb totes dues mans. No es mou."
+  net: "La xarxa és buida, tret d'una olor que no se n'anirà."
+  muck: "Remenes el femer fins al colze. No hi trobes res, i ara fas pudor."
+  dye: "Hi enfonses les mans i les treus blaves. Tardaran dies a tornar al seu color."
