@@ -467,6 +467,165 @@ fn paint_grove(painter: &mut dyn Painter, grove: &[(i32, i32)]) {
     }
 }
 
+/// A tree older than the others, about (`cx`, `cy`): its roots come out
+/// from under a crown of three storeys. For a crown one tile wide; the
+/// painter makes it larger, and `pen` makes its lines finer for that.
+pub(crate) fn paint_ancient(
+    painter: &mut dyn Painter, cx: f64, cy: f64, pen: f32,
+) {
+    let storey = |n: i32, out: f64, r: f64, salt: i32| -> Vec<(f64, f64, f64)> {
+        let mut lobes = lobe_circles(
+            cx, cy, salt, 3, CANOPY_SHAPE_SALT, n, r * CELL, out * CELL);
+        // No hole in the middle.
+        lobes.push((cx, cy, (out + r * 0.3) * CELL));
+        lobes
+    };
+    let outline = |lobes: &[(f64, f64, f64)]| {
+        polygon_d_to_path_ops(&union_path_from_lobes_pub(lobes))
+    };
+    let ink = paint_for_hex(TREE_CANOPY_STROKE);
+    let stroke = |width: f32| Stroke {
+        width: width * pen, line_cap: LineCap::Round,
+        line_join: LineJoin::Round,
+    };
+    // Its roots, that go into the ground beyond its shade.
+    let bark = paint_for_hex(TREE_TRUNK_FILL);
+    for i in 0..9 {
+        let a = PI * 2.0 * f64::from(i) / 9.0
+            + well::hash_norm(i, 5, ROOT_SALT) * 0.25;
+        let bend = well::hash_norm(i, 9, ROOT_SALT) * 0.35;
+        let long = 0.56 + 0.05 * well::hash_norm(i, 13, ROOT_SALT);
+        let at = |far: f64, a: f64| {
+            ((cx + a.cos() * far * CELL) as f32,
+             (cy + a.sin() * far * CELL) as f32)
+        };
+        let mut path = PathOps::new();
+        let (from, by, tip) = (at(0.30, a - 0.13), at(0.45, a + bend * 0.3 - 0.06),
+                               at(long, a + bend));
+        let (back, end) = (at(0.45, a + bend * 0.3 + 0.08), at(0.30, a + 0.13));
+        path.move_to(Vec2::new(from.0, from.1));
+        for p in [by, tip, back, end] {
+            path.line_to(Vec2::new(p.0, p.1));
+        }
+        path.close();
+        painter.fill_path(&path, &bark, FillRule::Winding);
+        painter.stroke_path(&path, &ink, &stroke(0.9));
+    }
+    let crown = storey(13, 0.34, 0.115, 1);
+    let shade: Vec<_> = crown.iter()
+        .map(|&(x, y, r)| (x + 0.05 * CELL, y + 0.06 * CELL, r)).collect();
+    painter.fill_path(&outline(&shade),
+                      &Paint::solid(ANCIENT_SHADE), FillRule::Winding);
+    let toned = !painter.set_broad(false);
+    for (lobes, fill) in [
+        (crown, ANCIENT[0]), (storey(9, 0.22, 0.105, 2), ANCIENT[1]),
+        (storey(5, 0.10, 0.085, 4), ANCIENT[2]),
+    ] {
+        // Each storey throws its shade on the one below.
+        let under: Vec<_> = lobes.iter()
+            .map(|&(x, y, r)| (x + 0.022 * CELL, y + 0.028 * CELL, r)).collect();
+        painter.fill_path(&outline(&under), &Paint::solid(CROWN_DARK),
+                          FillRule::Winding);
+        let path = outline(&lobes);
+        painter.fill_path(&path, &paint_for_hex(fill), FillRule::Winding);
+        painter.stroke_path(&path, &ink, &stroke(1.3));
+        if toned {
+            let ring = &lobes[..lobes.len() - 1];
+            for (by, size, tone) in [(0.24, 0.62, CROWN_DARK),
+                                     (-0.26, 0.58, CROWN_LIGHT),
+                                     (-0.34, 0.32, CROWN_LIGHT)] {
+                for &(x, y, r) in ring {
+                    let r2 = (r * size) as f32;
+                    painter.fill_ellipse(
+                        (x + by * r) as f32, (y + by * r) as f32, r2, r2,
+                        &Paint::solid(tone));
+                }
+            }
+        }
+        for (i, &(x, y, r)) in lobes.iter().enumerate().step_by(2) {
+            let a0 = well::hash_norm(i as i32, 21, ROOT_SALT) * PI;
+            painter.stroke_path(&arc_path_ops(x, y, r * 0.55, a0, a0 + 1.3),
+                                &ink, &stroke(0.7));
+        }
+    }
+}
+
+/// A palm from above, one tile wide: long leaves that arch away from the
+/// trunk, cut into fingers on both sides.
+pub(crate) fn paint_palm(
+    painter: &mut dyn Painter, cx: f64, cy: f64, pen: f32,
+) {
+    const LEAVES: i32 = 9;
+    let ink = paint_for_hex(TREE_CANOPY_STROKE);
+    let leaf = |i: i32, shift: (f64, f64)| -> (PathOps, PathOps) {
+        let turn = PI * 2.0 * f64::from(i) / f64::from(LEAVES)
+            + well::hash_norm(i, 3, ROOT_SALT) * 0.16;
+        let long = 0.46 + 0.05 * well::hash_norm(i, 7, ROOT_SALT);
+        let bend = 0.42 + 0.12 * well::hash_norm(i, 11, ROOT_SALT);
+        // Along its rib, `t` of the way, and `off` to a side of it.
+        let at = |t: f64, off: f64| {
+            let (a, r) = (turn + bend * t * t, long * t);
+            let (s, c) = a.sin_cos();
+            Vec2::new((cx + (r * c - off * s + shift.0) * CELL) as f32,
+                      (cy + (r * s + off * c + shift.1) * CELL) as f32)
+        };
+        let wide = |t: f64| 0.105 * (PI * t.powf(0.8)).sin().max(0.0);
+        let mut edge = PathOps::new();
+        edge.move_to(at(0.05, 0.0));
+        for side in [1.0, -1.0] {
+            for k in 1..8 {
+                let k = if side > 0.0 { k } else { 8 - k };
+                let t = f64::from(k) / 8.0;
+                // A finger, and the cut after it, that both point outwards.
+                let (tip, cut) = (at(t + 0.07, side * wide(t)),
+                                  at(t + 0.02, side * wide(t) * 0.45));
+                let (a, b) = if side > 0.0 { (tip, cut) } else { (cut, tip) };
+                edge.line_to(a);
+                edge.line_to(b);
+            }
+            if side > 0.0 {
+                edge.line_to(at(1.06, 0.0));
+            }
+        }
+        edge.close();
+        let mut rib = PathOps::new();
+        rib.move_to(at(0.05, 0.0));
+        for k in 1..=5 {
+            rib.line_to(at(f64::from(k) * 0.19, 0.0));
+        }
+        (edge, rib)
+    };
+    let stroke = |width: f32| Stroke {
+        width: width * pen, line_cap: LineCap::Round,
+        line_join: LineJoin::Round,
+    };
+    let mut shade = PathOps::new();
+    for i in 0..LEAVES {
+        shade.ops.extend(leaf(i, (0.06, 0.07)).0.ops);
+    }
+    painter.fill_path(&shade, &Paint::solid(PALM_SHADE), FillRule::Winding);
+    // Every other one lies lower.
+    for (first, fill) in [(1, ANCIENT[0]), (0, "#9DBB7E")] {
+        for i in (first..LEAVES).step_by(2) {
+            let (edge, rib) = leaf(i, (0.0, 0.0));
+            painter.fill_path(&edge, &paint_for_hex(fill), FillRule::Winding);
+            painter.stroke_path(&edge, &ink, &stroke(0.8));
+            painter.stroke_path(&rib, &ink, &stroke(0.6));
+        }
+    }
+    let r = 0.055 * CELL;
+    let heart = ellipse_path_ops_1(cx, cy, r, r);
+    painter.fill_path(&heart, &paint_for_hex(TREE_TRUNK_FILL),
+                      FillRule::Winding);
+    painter.stroke_path(&heart, &ink, &stroke(0.9));
+}
+
+const PALM_SHADE: Color = Color::rgba(0x3A, 0x34, 0x2C, 0.28);
+const ROOT_SALT: i32 = 7319;
+/// The storeys of an ancient crown, from the lowest.
+const ANCIENT: [&str; 3] = ["#7F9C6B", "#93B07C", "#A9C48E"];
+const ANCIENT_SHADE: Color = Color::rgba(0x4A, 0x5E, 0x36, 0.55);
+
 fn paint_trunk(
     painter: &mut dyn Painter, trunk_cx: f64, trunk_cy: f64, scale: f64,
 ) {

@@ -22,6 +22,7 @@ use super::skeletons;
 use super::webs;
 use super::prop_shapes::{Prop, Shape, PROPS};
 use crate::ir::{Anchor, FixtureKind};
+use crate::primitives::tree;
 use crate::painter::{
     Color, FillRule, LineCap, LineJoin, Paint, Painter, PathOps, Stroke,
     Transform, Vec2,
@@ -338,6 +339,17 @@ fn paint_one(kind: FixtureKind, variant: u16, t: &mut Tile) {
                     kind, t.painter, x - out.0 * CELL, y - out.1 * CELL,
                     1.0 + 2.0 * out.0, 1.0 + 2.0 * out.1, t.pen,
                     (x / CELL) as i32 * 31 + (y / CELL) as i32);
+                return;
+            }
+            let of_leaves = match prop.name {
+                "great-tree" => Some(tree::paint_ancient
+                                     as fn(&mut dyn Painter, f64, f64, f32)),
+                "palm" => Some(tree::paint_palm as _),
+                _ => None,
+            };
+            if let Some(paint) = of_leaves {
+                paint(t.painter, f64::from(t.x + CELL / 2.0),
+                      f64::from(t.y + CELL / 2.0), t.pen);
                 return;
             }
             t.prop(prop);

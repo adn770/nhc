@@ -140,7 +140,7 @@ def test_an_oasis_has_water_and_palms():
         level = _site(Minor.OASIS, seed, Biome.SANDLANDS).surface
         lay_biome_ground(level, Biome.SANDLANDS)
         assert any(t.terrain is Terrain.WATER for t in level.iter_tiles())
-        assert any(t.feature == "tree" for t in level.iter_tiles())
+        assert sum(d.thing == "palm" for d in level.decor) >= 3, seed
 
 
 def test_a_figure_is_cut_into_the_turf():
@@ -387,6 +387,23 @@ def test_a_battle_leaves_arms_on_the_ground():
     for seed in range(8):
         things = [d.thing for d in _site(Minor.BATTLEFIELD, seed).surface.decor]
         assert things.count("fallen-arms") >= 2
+
+
+def test_a_star_leaves_a_hole():
+    for seed in range(12):
+        site = _site(Minor.FALLEN_STAR, seed)
+        assert any(p.relief == "hollow" and site.heart in p.squares
+                   for p in site.surface.patches), seed
+
+
+def test_watchposts_are_not_all_whole():
+    reliefs, grounds = set(), set()
+    for seed in range(20):
+        site = _site(Minor.WATCHPOST, seed, Biome.GREENLANDS)
+        about = [p for p in site.surface.patches if site.heart in p.squares]
+        reliefs |= {p.relief for p in about}
+        grounds |= {p.kind for p in about}
+    assert "knoll" in reliefs and {"ash", "dirt"} <= grounds
 
 
 def test_outlaws_choose_their_place():

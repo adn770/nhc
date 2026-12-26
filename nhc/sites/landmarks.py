@@ -22,7 +22,8 @@ from nhc.sites import sights
 from nhc.sites._livestock import herd, size_of
 from nhc.sites._placement import squares_about
 from nhc.sites._scene_help import (
-    any_side, bed_of, field_near, nearest_water, one_of, some_of,
+    any_side, bed_of, field_near, nearest_water, one_of, raise_shape,
+    some_of,
 )
 from nhc.sites._site import Site
 from nhc.sites._skeletons import lay_bones
@@ -96,18 +97,30 @@ def landmark_folk(
 # ── people ───────────────────────────────────────────────────
 
 def watchpost(c: Country, at: Square, tag: str) -> None:
-    """A tower of poles inside a stockade."""
-    bare_earth(c, at, 3.6, "dirt")
+    """A tower of poles: inside a stockade, up on a mound, or what a fire
+    left of it all."""
+    how = c.rng.choice(("stockade", "mound", "burnt"))
+    if how == "mound":
+        raise_shape(c, "knoll", c.blob(at, 5), at, kind="grass")
+    bare_earth(c, at, 3.0 if how == "mound" else 3.6,
+               "ash" if how == "burnt" else "dirt")
     thing = c.rng.choice(("stakes", "stakes", "barricade"))
-    for spot in ring(c, at, 4, 22, gap=0.16):
-        if c.rng.random() < 0.9:
+    standing = {"stockade": 0.9, "mound": 0.6, "burnt": 0.35}[how]
+    for spot in ring(c, at, 6 if how == "mound" else 4,
+                     30 if how == "mound" else 22, gap=0.16):
+        if c.rng.random() < standing:
             c.put(thing, *spot, turn=math.degrees(math.atan2(
                 spot[1] - at[1], spot[0] - at[0])) + 90)
+    if how == "burnt":
+        strewn(c, at, ("bones", "rubble", "spent-arrows", "fallen-arms",
+                       "logs"), c.rng.randint(7, 12), 2.4)
+        return
     some_of(c, at, 2.4, ("tent", 0.7, {"size": 2.0, "facing": "south"}),
-          ("cold-campfire", 0.7, {}), ("weapon-rack", 0.5, {}),
-          ("crate", 0.6, {"holds": one_of(c, ("rations", ""), ("arrows", ""),
-                                         ("lamp_oil", ""))}),
-          ("bell", 0.4, {}), ("banner", 0.5, {}))
+            ("cold-campfire", 0.7, {}), ("weapon-rack", 0.5, {}),
+            ("crate", 0.6, {"holds": one_of(
+                c, ("rations", ""), ("arrows", ""), ("lamp_oil", ""))}),
+            ("bell", 0.4, {}), ("banner", 0.5, {}))
+    track(c, (at[0], min(at[1] + 3, c.h - 1)))
 
 
 def windmill(c: Country, at: Square, tag: str) -> None:
@@ -446,15 +459,29 @@ def crater(c: Country, at: Square, tag: str) -> None:
     """Burnt earth, a rim of stones, and what was near thrown outwards."""
     x, y = at
     reach = c.rng.uniform(3.2, 4.4)
-    c.ground("dirt", c.blob(at, reach + 1.4))
-    c.ground("ash", c.blob(at, reach - 0.8))
-    for spot in ring(c, at, reach, 26):
+    # What it threw out lies in rays, all one stain.
+    rays, turn = c.rng.randint(5, 7), c.rng.uniform(0, math.tau)
+    long = c.rng.uniform(3, 4.5)
+
+    def scorched(a: float) -> float:
+        return reach + 1.3 + long * abs(math.cos(rays * a / 2 + turn)) ** 5
+
+    far = math.ceil(reach + 1.3 + long)
+    c.ground("ash", {
+        (x + i, y + j) for i in range(-far, far + 1)
+        for j in range(-far, far + 1)
+        if c.inside((x + i, y + j))
+        and math.hypot(i, j) < scorched(math.atan2(j, i))})
+    hole = c.blob(at, reach)
+    c.high -= hole              # whatever hill was there
+    raise_shape(c, "hollow", hole, at, kind="ash")
+    for spot in ring(c, at, reach + 1, 26):
         if c.rng.random() < 0.6:
             c.put(c.rng.choice(("small-boulder", "small-boulder", "boulder",
                                 "rubble")), *spot, jitter=0.25)
     thrown = "fallen-tree" if c.biome in (
         Biome.FOREST, Biome.GREENLANDS, Biome.HILLS) else "rubble"
-    for spot in c.rng.sample(ring(c, at, reach + 2, 12), 5):
+    for spot in c.rng.sample(ring(c, at, reach + 2.5, 12), 5):
         c.put(thrown, *spot, size=1.6, facing="south", turn=math.degrees(
             math.atan2(spot[1] - y, spot[0] - x)))
     strewn(c, at, ("crystal", "rubble"), c.rng.randint(1, 4), 1.4)
@@ -473,19 +500,39 @@ def skeleton(c: Country, at: Square, tag: str) -> None:
 
 
 def oasis(c: Country, at: Square, tag: str) -> None:
+    """Water, palms about it, and whoever stops there."""
     x, y = at
-    c.ground("grass", c.blob((x, y - 2), 6.5))
-    pool = c.blob((x + c.rng.randint(-1, 1), y - 3), c.rng.uniform(2, 2.8))
+    c.ground("grass", c.blob((x, y - 3), 7))
+    pool = c.blob((x + c.rng.randint(-1, 1), y - 4), c.rng.uniform(2.6, 4),
+                  flat=0.75)
     c.flood({s for s in pool if s[1] < y - 1})
     if not c.water:
         c.flood({(x, y - 3), (x + 1, y - 3)})
-    c.grow(set(c.shore()), 0.45, trees=0.85)
-    c.grow([s for s in ring(c, at, 5, 14) if c.inside(s)], 0.4, trees=0.9)
-    if not any(t.feature == "tree" for t in c.surface.iter_tiles()):
+    cold = c.biome is Biome.ICELANDS
+    trees = 0
+    for spot in sorted(c.blob((x, y - 3), 7.5)):
+        by_water = any((spot[0] + i, spot[1] + j) in c.water
+                       for i in (-1, 0, 1) for j in (-1, 0, 1))
+        if (spot in c.taken or math.dist(spot, at) < 2.5
+                or c.rng.random() > (0.3 if by_water else 0.1)):
+            continue
+        if cold:
+            c.grow([spot], 1.0, trees=0.9)
+        else:
+            c.put("palm", *spot, size=c.rng.uniform(1.9, 2.8), jitter=0.25,
+                  turn=c.rng.uniform(0, 360))
+            # Room for its leaves.
+            c.taken |= {(spot[0] + 1, spot[1]), (spot[0], spot[1] + 1),
+                        (spot[0] + 1, spot[1] + 1)}
+        trees += 1
+    if not trees:
         c.grow([s for s in ring(c, at, 3, 9) if c.inside(s)], 1.0, trees=1.0)
     c.reeds(0.3)
-    some_of(c, at, 2.2, ("tent", 0.7, {"size": 2.0, "facing": "south"}),
-          ("rug", 0.5, {}), ("amphora", 0.7, {}), ("sack-pile", 0.5, {}))
+    some_of(c, at, 2.4, ("tent", 0.8, {"size": 2.0, "facing": "south"}),
+            ("rug", 0.5, {}), ("amphora", 0.7, {}), ("sack-pile", 0.5, {}),
+            ("tent", 0.4, {"size": 1.8, "facing": "east"}))
+    if c.rng.random() < 0.4:
+        c.put("well", x - 4, y + 1, size=1.3)
 
 
 def beasts(c: Country, at: Square, kinds: tuple[str, ...],
@@ -558,8 +605,9 @@ def tar_pits(c: Country, at: Square, tag: str) -> None:
               turn=c.rng.uniform(0, 90))
     strewn(c, at, ("bones", "skull", "bones", "dead-tree"),
            c.rng.randint(4, 8), 3)
-    if c.rng.random() < 0.4:
-        c.put("ribs", at[0] + c.rng.choice((-3, 3)), at[1] - 2, size=1.8)
+    # A great beast that did not get out.
+    if c.rng.random() < 0.6:
+        lay_bones(c, (at[0] + c.rng.choice((-3, 3)), at[1] - 1), (6, 5, 4))
 
 
 def frozen_pool(c: Country, at: Square, tag: str) -> None:

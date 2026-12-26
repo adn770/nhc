@@ -61,3 +61,27 @@ def bed_of(c: Country, at: Square) -> tuple[int, int]:
 def nearest_water(c: Country, at: Square) -> Square:
     free = [s for s in c.water if not c.by_bridge(*s, 4)]
     return min(sorted(free or c.water), key=lambda s: math.dist(s, at))
+
+
+def raise_shape(c: Country, relief: str, squares: set[Square],
+                heart: Square | None = None, kind: str = "gravel",
+                ) -> set[Square]:
+    """Ground of a given shape, that nothing is on but the ``heart``."""
+    squares = c.whole({
+        s for s in squares
+        if c.inside(s) and s not in c.water | c.way | c.high})
+    if len(squares) < 12:
+        return set()
+    c.surface.patches.append(GroundPatch(
+        kind, squares, soft=True, relief=relief))
+    for square in squares - {heart}:
+        c.surface.tile_at(*square).feature = None
+    c.surface.decor = [d for d in c.surface.decor
+                       if (d.x, d.y) not in squares]
+    edge = {(x, y) for x, y in squares if any(
+        s not in squares
+        for s in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))}
+    c.slopes |= edge
+    c.high |= squares
+    c.taken |= edge
+    return squares

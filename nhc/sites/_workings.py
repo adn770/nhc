@@ -6,8 +6,9 @@ from __future__ import annotations
 
 import math
 
-from nhc.dungeon.model import GroundPatch
-from nhc.sites._scene_help import any_side, one_of, some_of
+from nhc.sites._scene_help import (
+    any_side, one_of, raise_shape, some_of,
+)
 from nhc.sites.places import bare_earth, ring, strewn, track
 from nhc.sites.wild import Country, Square
 
@@ -31,29 +32,6 @@ def quarry(c: Country, at: Square, tag: str) -> None:
     track(c, (x, min(y + 3, c.h - 1)))
 
 
-def _raise(c: Country, relief: str, squares: set[Square],
-           heart: Square | None = None) -> set[Square]:
-    """Ground of a given shape, that nothing is on but the ``heart``."""
-    squares = c.whole({
-        s for s in squares
-        if c.inside(s) and s not in c.water | c.way | c.high})
-    if len(squares) < 12:
-        return set()
-    c.surface.patches.append(GroundPatch(
-        "gravel", squares, soft=True, relief=relief))
-    for square in squares - {heart}:
-        c.surface.tile_at(*square).feature = None
-    c.surface.decor = [d for d in c.surface.decor
-                       if (d.x, d.y) not in squares]
-    edge = {(x, y) for x, y in squares if any(
-        s not in squares
-        for s in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))}
-    c.slopes |= edge
-    c.high |= squares
-    c.taken |= edge
-    return squares
-
-
 def _cut_hill(c: Country, at: Square) -> None:
     """Steps to the north, each with its face to who comes in."""
     x, y = at
@@ -69,7 +47,7 @@ def _cut_hill(c: Country, at: Square) -> None:
             if j <= foot + round(3 * (abs(i) / half) ** 3 + lean * i)
             and ((i / half) ** 2 + ((j - foot) / deep) ** 2 < 1.3)}
         c.high -= shape
-        if not _raise(c, "crag", shape):
+        if not raise_shape(c, "crag", shape):
             return
         foot, half = foot - 3, half - c.rng.uniform(1.5, 2.5)
 
@@ -77,7 +55,7 @@ def _cut_hill(c: Country, at: Square) -> None:
 def _pit(c: Country, at: Square) -> None:
     """Dug down, with a floor that one can still walk into."""
     c.ground("gravel", c.blob(at, 6))
-    _raise(c, "hollow", c.blob((at[0], at[1] - 1), 5.4), at)
+    raise_shape(c, "hollow", c.blob((at[0], at[1] - 1), 5.4), at)
 
 
 def _cut_blocks(c: Country, at: Square) -> None:
@@ -177,7 +155,7 @@ def _barricade(c: Country, at: Square) -> None:
 def _under_a_rock(c: Country, at: Square) -> None:
     x, foot = at[0], at[1] - 5
     half = c.rng.uniform(6, 9)
-    _raise(c, "crag", {
+    raise_shape(c, "crag", {
         (x + i, foot - j) for i in range(-9, 10) for j in range(0, 6)
         if (i / half) ** 2 + (j / 5.5) ** 2 < 1})
     strewn(c, (x, foot + 2), ("small-boulder", "boulder"), 4, 3)
