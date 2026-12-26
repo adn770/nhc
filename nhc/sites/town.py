@@ -60,6 +60,7 @@ from nhc.sites._placement import (
     safe_floor_near, smallest_leaf_door,
 )
 from nhc.sites._street_life import dress_streets
+from nhc.sites._yards import fence_yards
 
 from nhc.sites._town_bsp import partition_interior
 from nhc.sites._town_layout import (
@@ -729,6 +730,7 @@ def assemble_town(
         furnish_building(
             b, role if role in INTERIORS else "residential")
     thin_woods(surface, site_id, biome)
+    fence_yards(site, role_assignments, green=biome not in BARREN)
     # Small places live off the land around them.
     share, at_most = _TILLED.get(size_class, (0.0, 0))
     if share and biome not in BARREN:

@@ -217,9 +217,10 @@ def _furnish_field(
 
 def fence_round(
     surface: Level, field: Rect, *, gap: str = "south",
-    gap_at: int | None = None, thing: str = "fence",
+    gap_at: int | None = None, thing: str = "fence", bare: str = "",
 ) -> None:
-    """A fence along the edge of a field, open in the middle of a side."""
+    """A fence along the edge of a field, open in the middle of a side,
+    and with none at all on the side that is ``bare``."""
     def run(start: int, length: int, line: int, flat: bool,
             shift: float) -> None:
         while length > 0:
@@ -241,6 +242,8 @@ def fence_round(
         ("west", field.y, field.height, field.x, -0.45),
         ("east", field.y, field.height, field.x2 - 1, 0.45),
     ):
+        if side == bare:
+            continue
         flat = side in ("north", "south")
         if side != gap:
             run(start, length, line, flat, shift)
