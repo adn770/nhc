@@ -119,9 +119,9 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
        solid=True,
        use="pray"),
     _t("pillar", _K.Pillar, "columna", "columna", PLAN, turns=False,
-       solid=True),
+       solid=True, use="pillar"),
     _t("square-pillar", _K.Pillar, "pilar", "pilar", PLAN | 1,
-       turns=False, solid=True),
+       turns=False, solid=True, use="pillar"),
     _t("pedestal", _K.Pedestal, "pedestal", "pedestal", PLAN,
        turns=False, solid=True,
        use="plinth"),
@@ -176,7 +176,7 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
     _t("chest", _K.Chest, "cofre", "cofre", PLAN, wall=True,
        back=0.28, solid=True, use="valuables"),
     _t("open-chest", _K.Chest, "cofre obert", "cofre abierto",
-       PLAN | 1, wall=True, solid=True),
+       PLAN | 1, wall=True, solid=True, use="false bottom"),
     _t("crate", _K.Crate, "caixa", "caja", turns=False, solid=True,
        use="food"),
     _t("barrel", _K.Barrel, "bóta", "barril", PLAN, turns=False, solid=True,
@@ -373,8 +373,8 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
     _p("flowers", "flors", "flores", turns=False,
        use="herbs"),
     _t("tree", _K.Tree, "arbre", "árbol", turns=False,
-       spills=True),
-    _t("bush", _K.Bush, "arbust", "arbusto", turns=False),
+       spills=True, use="shake"),
+    _t("bush", _K.Bush, "arbust", "arbusto", turns=False, use="rustle"),
     _p("berry-bush", "esbarzer", "zarza", turns=False, use="berries"),
     _p("fern", "falguera", "helecho", turns=False, use="part"),
     _p("cactus", "cactus", "cactus", turns=False, solid=True,
@@ -412,17 +412,19 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
        "árbol envuelto en telaraña", solid=True, spills=True, use="web"),
     _p("spider", "aranya", "araña"),
     _p("puddle", "bassal", "charco", flat=True, use="reflection"),
-    _p("bloodstain", "taca de sang", "mancha de sangre", flat=True),
+    _p("bloodstain", "taca de sang", "mancha de sangre", flat=True,
+       use="blood"),
     _p("stalagmite", "estalagmita", "estalagmita", solid=True, use="snap"),
     _p("dead-tree", "arbre mort", "árbol muerto",
        use="dead wood"),
-    _p("fir", "avet", "abeto", turns=False),
-    _p("snowy-fir", "avet nevat", "abeto nevado", turns=False),
-    _p("snowy-bush", "arbust nevat", "arbusto nevado", turns=False),
-    _p("bare-bush", "arbust sec", "arbusto seco", turns=False),
-    _p("palm", "palmera", "palmera", turns=False),
+    _p("fir", "avet", "abeto", turns=False, use="shake"),
+    _p("snowy-fir", "avet nevat", "abeto nevado", turns=False, use="shake"),
+    _p("snowy-bush", "arbust nevat", "arbusto nevado", turns=False,
+       use="rustle"),
+    _p("bare-bush", "arbust sec", "arbusto seco", turns=False, use="rustle"),
+    _p("palm", "palmera", "palmera", turns=False, use="shake"),
     _p("willow", "salze", "sauce", turns=False, use="willow"),
-    _p("mangrove", "mangle", "mangle", turns=False),
+    _p("mangrove", "mangle", "mangle", turns=False, use="shake"),
     _p("reeds", "canyís", "cañas", turns=False, use="reeds"),
     _p("lily-pads", "nenúfars", "nenúfares", use="pads"),
     _p("lotus-leaves", "fulles de lotus", "hojas de loto", use="pads"),
@@ -595,7 +597,7 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
   "Mine": (
     _p("mine-cart", "vagoneta", "vagoneta", solid=True,
        use="cargo"),
-    _p("rails", "rails", "raíles", grows=True, flat=True),
+    _p("rails", "rails", "raíles", grows=True, flat=True, use="rail"),
     _p("ore", "mena", "mena", solid=True,
        use="ore"),
     _p("timber-prop", "puntal", "puntal", grows=True, use="knock"),
@@ -726,7 +728,8 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
        flat=True, use="ice"),
     _p("beaver-lodge", "cau de castors", "madriguera de castores",
        turns=False, use="lodge"),
-    _p("cascade", "salt d'aigua", "salto de agua", grows=True, flat=True),
+    _p("cascade", "salt d'aigua", "salto de agua", grows=True, flat=True,
+       use="waterfall"),
     _p("cleft", "escletxa", "hendidura", use="cleft"),
     _p("barrow-mound", "gran túmul", "gran túmulo", turns=False, flat=True),
     _p("fallen-barrow", "túmul esfondrat", "túmulo hundido", turns=False,
@@ -797,6 +800,9 @@ THINGS: dict[str, Thing] = {
 GROUPS: dict[str, tuple[str, ...]] = {
     name: tuple(t.id for t in group) for name, group in _ROWS.items()}
 
+
+# The bushes that grow among such trees, where they are not green.
+BUSHES = {"snowy-fir": "snowy-bush", "dead-tree": "bare-bush"}
 
 # What is seen of a thing once somebody has worked it: another thing, or
 # nothing at all if it was taken away. The rest look as before.

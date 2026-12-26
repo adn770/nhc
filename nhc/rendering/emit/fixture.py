@@ -219,10 +219,6 @@ def _extent_byte(item: Any) -> int:
     return (item.long - 1) * 2 | (item.deep - 1) * 2 << 4
 
 
-# The bushes that grow among such trees, where they are not green.
-_BUSHES = {"snowy-fir": "snowy-bush", "dead-tree": "bare-bush"}
-
-
 def _thing_ops(
     level: Any, seed: int, stairs: list[Any] | None = None,
 ) -> list[OpEntryT]:
@@ -235,7 +231,7 @@ def _thing_ops(
     """
     from nhc.dungeon.model import Decor
     from nhc.rendering.things import (
-        FEATURE_THINGS, THINGS, seen_as,
+        BUSHES, FEATURE_THINGS, THINGS, seen_as,
     )
 
     placed: list[Decor] = list(stairs or [])
@@ -250,8 +246,8 @@ def _thing_ops(
                 facing=("north", "east", "south", "west")[
                     (x * 3 + y * 5) % 4]))
             continue
-        if trees in _BUSHES and tile.feature == "bush":
-            placed.append(Decor(_BUSHES[trees], x, y))
+        if trees in BUSHES and tile.feature == "bush":
+            placed.append(Decor(BUSHES[trees], x, y))
             continue
         tagged = FEATURE_THINGS.get(tile.feature)
         if tagged is not None:
@@ -314,6 +310,8 @@ def emit_fixtures(builder: Any) -> list[OpEntryT]:
     Defensive on synthetic fixture builders: returns an empty list
     when the grid (``level._tiles``) is missing.
     """
+    from nhc.rendering.things import BUSHES
+
     ctx = builder.ctx
     level = ctx.level
     tiles_grid = getattr(level, "_tiles", None)
@@ -433,7 +431,7 @@ def emit_fixtures(builder: Any) -> list[OpEntryT]:
 
     # 5. Bushes.
     bush_anchors: list[AnchorT] = []
-    for y in () if other_trees in _BUSHES else range(
+    for y in () if other_trees in BUSHES else range(
             level.origin_y, level.origin_y + level.height):
         for x in range(level.origin_x, level.origin_x + level.width):
             if level.tile_at(x, y).feature == "bush":

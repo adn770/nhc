@@ -824,6 +824,9 @@ class SearchAction(Action):
             did = (nature.work(spot) if spot is not None
                    else nature.fish(world, level, self.actor)
                    or nature.fittings.listen(world, level, self.actor))
+            if not did:
+                grown = nature.growing(world, level, self.actor)
+                did = nature.work(grown) if grown is not None else []
             if did:
                 return events + did
 

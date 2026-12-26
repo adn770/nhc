@@ -157,13 +157,13 @@ def test_no_dungeon_is_cut_in_two():
 
 def test_what_is_in_the_way_says_its_name():
     level = _room()
-    level.decor = [Decor("pillar", 3, 3)]
+    level.decor = [Decor("fence", 3, 3)]
     world, hero = _play(level, 2, 3)
     _, said = _bump(world, level, hero, 1, 0)
-    assert said == ["In the way: pillar."]
+    assert said == ["In the way: fence."]
     assert world.get_component(hero, "Position").x == 2
     i18n_init("ca")
-    assert "columna" in _bump(world, level, hero, 1, 0)[1][0]
+    assert "tanca" in _bump(world, level, hero, 1, 0)[1][0]
 
 
 def test_a_search_is_done_once(monkeypatch):

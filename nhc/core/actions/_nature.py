@@ -23,6 +23,7 @@ from nhc.core.actions import _oddments as oddments
 from nhc.core.actions import _traces as traces
 from nhc.core.actions import _machines as machines
 from nhc.core.actions import _leavings as leavings
+from nhc.core.actions import _greenery as greenery
 from nhc.core.actions._furniture import FINDS, rummage
 from nhc.core.actions._spot import (
     DIRECTIONS, Outcome, Spot, bearing, found, point_out,
@@ -180,9 +181,13 @@ WORKS: dict[str, Callable[[Spot], Outcome]] = {
     **traces.WORKS,
     **oddments.WORKS,
     **machines.WORKS,
-    **leavings.WORKS,
+    **leavings.WORKS, **greenery.WORKS,
     "fire": cook_or_warm_up,
 }
+
+
+# What is good for nothing, or only when there is nothing better.
+_LAST = {"", "drink"} | greenery.GREEN
 
 
 def spot_at(world: "World", level: Level, actor: int, x: int, y: int,
@@ -195,7 +200,7 @@ def spot_at(world: "World", level: Level, actor: int, x: int, y: int,
         return None
     decor = furniture_at(level, x, y)
     if decor is not None and not decor.used and (
-            decor.holds or THINGS[decor.thing].use not in ("", "drink")):
+            decor.holds or THINGS[decor.thing].use not in _LAST):
         return Spot(world, level, actor, decor.thing, x, y, decor, hex_world)
     tagged = FEATURE_THINGS.get(tile.feature or "")
     if tagged and (x, y) not in level.spent and THINGS[tagged[0]].use:
@@ -225,6 +230,19 @@ def within_reach(world: "World", level: Level, actor: int,
             return spot
         waiting = waiting or spot
     return waiting
+
+
+def growing(world: "World", level: Level, actor: int) -> Spot | None:
+    """The nearest tree or bush that nobody has been at."""
+    pos = world.get_component(actor, "Position")
+    for dx, dy in sorted(
+            ((dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)),
+            key=lambda d: (abs(d[0]) + abs(d[1]), d)):
+        at = (pos.x + dx, pos.y + dy)
+        thing = greenery.grown_at(level, *at)
+        if thing and at not in level.spent and THINGS[thing].use:
+            return Spot(world, level, actor, thing, *at)
+    return None
 
 
 def work(spot: Spot) -> list[Event]:

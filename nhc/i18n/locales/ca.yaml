@@ -3807,6 +3807,26 @@ brink:
 
 
 # ── What others left behind them ──
+greenery:
+  tree_wasps: "Sacseges l'arbre, i en surt un vesper sencer a veure qui és! (-{damage} PV)"
+  tree_snow: "Sacseges l'avet, i tota la neu et cau pel clatell."
+  tree: "Sacseges l'arbre. Cauen quatre fulles, sense pressa."
+  fir: "Sacseges l'arbre. Una pinya et passa fregant l'orella."
+  palm_nut: "Sacseges la palmera, i un coco et cau al cap! (-{damage} PV)"
+  bush: "Remenes l'arbust. Hi ha branques, i més branques."
+  bush_hare: "Remenes l'arbust, i una llebre en surt disparada. Quin ensurt!"
+  bush_hisses: "Remenes l'arbust, i alguna cosa et xiula!"
+  rail_none: "Pares l'orella al rail. El ferro és fred i mut: no hi ha ningú més."
+  rail_one: "Pares l'orella al rail. Lluny, algú camina tot sol."
+  rail_some: "Pares l'orella al rail. S'hi senten uns quants passos."
+  rail_many: "Pares l'orella al rail. Tot el ferro tremola: aquí hi viu una gentada."
+  fall: "Passes per darrere del salt d'aigua. En surts xop fins als ossos."
+  fall_slips: "Rellisques a la roca molla. (-{damage} PV)"
+  chest: "Piques el fons del cofre. És el fons, i prou."
+  chest_false: "Piques el fons del cofre i sona a buit. En té un altre a sota!"
+  pillar: "Dones uns copets al pilar. Pedra massissa."
+  pillar_hollow: "Dones uns copets al pilar, i una pedra es mou. A dins hi ha un amagatall!"
+
 leavings:
   lantern: "El fanal és eixut. Algú hi ha pensat abans que tu."
   lantern_burns: "El fanal crema més que no sembla! (-{damage} PV)"

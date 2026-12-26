@@ -3526,6 +3526,26 @@ brink:
 
 
 # ── What others left behind them ──
+greenery:
+  tree_wasps: "Sacudes el árbol, ¡y sale un avispero entero a ver quién es! (-{damage} PV)"
+  tree_snow: "Sacudes el abeto, y toda la nieve te cae por el cogote."
+  tree: "Sacudes el árbol. Caen cuatro hojas, sin prisa."
+  fir: "Sacudes el árbol. Una piña te pasa rozando la oreja."
+  palm_nut: "Sacudes la palmera, ¡y un coco te cae en la cabeza! (-{damage} PV)"
+  bush: "Hurgas en el arbusto. Hay ramas, y más ramas."
+  bush_hare: "Hurgas en el arbusto, y una liebre sale disparada. ¡Qué susto!"
+  bush_hisses: "Hurgas en el arbusto, ¡y algo te sisea!"
+  rail_none: "Pegas la oreja al raíl. El hierro está frío y mudo: no hay nadie más."
+  rail_one: "Pegas la oreja al raíl. A lo lejos, alguien camina a solas."
+  rail_some: "Pegas la oreja al raíl. Se oyen unos cuantos pasos."
+  rail_many: "Pegas la oreja al raíl. Todo el hierro tiembla: aquí vive un gentío."
+  fall: "Pasas por detrás del salto de agua. Sales calado hasta los huesos."
+  fall_slips: "Resbalas en la roca mojada. (-{damage} PV)"
+  chest: "Golpeas el fondo del cofre. Es el fondo, y nada más."
+  chest_false: "Golpeas el fondo del cofre y suena a hueco. ¡Tiene otro debajo!"
+  pillar: "Das unos golpecitos al pilar. Piedra maciza."
+  pillar_hollow: "Das unos golpecitos al pilar, y una piedra se mueve. ¡Dentro hay un escondrijo!"
+
 leavings:
   lantern: "El farol está seco. Alguien lo ha pensado antes que tú."
   lantern_burns: "¡El farol quema más de lo que parece! (-{damage} PV)"

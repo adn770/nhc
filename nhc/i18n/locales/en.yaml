@@ -3440,6 +3440,26 @@ brink:
 
 
 # ── What others left behind them ──
+greenery:
+  tree_wasps: "You shake the tree, and a whole wasps' nest comes out to see who it is! (-{damage} HP)"
+  tree_snow: "You shake the fir, and all its snow goes down your neck."
+  tree: "You shake the tree. A few leaves come down, in no hurry."
+  fir: "You shake the tree. A cone just misses your ear."
+  palm_nut: "You shake the palm, and a coconut lands on your head! (-{damage} HP)"
+  bush: "You rummage in the bush. There are twigs, and more twigs."
+  bush_hare: "You rummage in the bush, and a hare shoots out. What a fright!"
+  bush_hisses: "You rummage in the bush, and something hisses at you!"
+  rail_none: "You put an ear to the rail. The iron is cold and still: there is nobody else."
+  rail_one: "You put an ear to the rail. Far off, somebody is walking alone."
+  rail_some: "You put an ear to the rail. You hear a few pairs of feet."
+  rail_many: "You put an ear to the rail. All the iron trembles: a crowd lives here."
+  fall: "You walk behind the waterfall and come out soaked to the bone."
+  fall_slips: "You slip on the wet rock. (-{damage} HP)"
+  chest: "You knock on the bottom of the chest. It is the bottom, and that is that."
+  chest_false: "You knock on the bottom of the chest and it sounds hollow. There is another below!"
+  pillar: "You tap the pillar. Solid stone."
+  pillar_hollow: "You tap the pillar, and a stone moves. There is a hiding place inside!"
+
 leavings:
   lantern: "The lantern is dry. Somebody has thought of it before."
   lantern_burns: "The lantern is hotter than it looks! (-{damage} HP)"
