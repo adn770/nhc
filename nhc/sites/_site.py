@@ -195,8 +195,8 @@ def is_clipped_corner_tile(
     drops a corner inside its own bounding rect).
 
     Returns True when *every* exterior 4-neighbour of
-    ``(bx, by)`` lies INSIDE the building's bounding rect but
-    OUTSIDE the floor footprint -- i.e. the tile sits on a
+    ``(bx, by)`` lies INSIDE the footprint's bounding rect but
+    OUTSIDE the footprint itself -- i.e. the tile sits on a
     diagonal step where two perpendicular sides face clipped
     void rather than the surface.
 
@@ -206,18 +206,23 @@ def is_clipped_corner_tile(
     door-side direction is unambiguous. Rectangular buildings
     never trigger this check (all bbox cells are floor).
 
+    The rect is that of the floor and not ``base_rect``: a circle of
+    even diameter stands one tile inside its own, and would be left
+    with no side for a door.
+
     Used by ``_place_entry_door`` to reject tiles whose outward-
     facing direction would land inside the masonry chamfer.
     """
-    rect = building.base_rect
-    footprint = building.base_shape.floor_tiles(rect)
+    footprint = building.base_shape.floor_tiles(building.base_rect)
+    xs, ys = zip(*footprint)
+    x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
     has_clipped = False
     has_out_of_bbox = False
     for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
         nx, ny = bx + dx, by + dy
         if (nx, ny) in footprint:
             continue
-        if (rect.x <= nx < rect.x2 and rect.y <= ny < rect.y2):
+        if x0 <= nx <= x1 and y0 <= ny <= y1:
             has_clipped = True
         else:
             has_out_of_bbox = True

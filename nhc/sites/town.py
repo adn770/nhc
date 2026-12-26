@@ -628,8 +628,9 @@ def assemble_town(
                 building.base_rect,
             )
             others = combined_footprints - own
+            # Two doors on the same square would be only one of them.
             door_xy = _place_entry_door(
-                building, rng, blocked=others,
+                building, rng, blocked=others | set(door_map),
                 surface=surface, plan=plan, member=member,
             )
             if door_xy is not None:
