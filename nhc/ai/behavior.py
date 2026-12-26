@@ -593,6 +593,7 @@ def decide_action(
         ShootAction,
         ShriekAction,
     )
+    from nhc.core.actions._hide import is_hidden, look_about
 
     ai = world.get_component(entity_id, "AI")
     pos = world.get_component(entity_id, "Position")
@@ -648,6 +649,9 @@ def decide_action(
     # Ring of shadows: halve all detection ranges
     if has_ring_effect(world, player_id, "shadows"):
         chase_radius = chase_radius // 2
+
+    if chase_radius and is_hidden(world, player_id):
+        return look_about(entity_id, world, level, player_id)
 
     # ── Morale state machine (Knave / Basic D&D 2d6 ≤ morale) ──
     # Only aggressive_melee / guard creatures roll morale; others

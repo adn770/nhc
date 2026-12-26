@@ -59,6 +59,7 @@ _LASTING = (
     "hasted", "blessed", "honed", "invisible", "protected", "shielded",
     "resist_cold", "resist_fire", "levitating", "flying", "prot_missiles",
     "silenced", "infravision", "water_breathing", "confused", "blinded",
+    "hidden",
 )
 
 

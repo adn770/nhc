@@ -1927,6 +1927,7 @@ hindered:
 
 # ── What wears off ──
 status_ends:
+  hidden: "Aquí dins ja no s'hi pot respirar. Treus el cap."
   hasted: "Tot torna al ritme de sempre."
   blessed: "La benedicció s'esvaeix."
   honed: "La teva arma ja ha perdut el fil."
@@ -3847,6 +3848,12 @@ heavy:
   dragged: "No hi cap més enllà. T'hi esmunyes i ho arrossegues darrere teu: {thing}."
   stuck: "Empenys amb totes les forces i no es mou gens: {thing}."
   no_room: "Aquí no hi ha lloc per moure-ho: {thing}."
+
+hide:
+  hidden: "T'hi fiques i ni respires: {thing}. Quiet, i potser passaran de llarg."
+  seen: "Massa tard per amagar-s'hi: {thing}. Et tenen a sobre."
+  out: "Surts de l'amagatall."
+  found: "{actor} ensuma, s'atura, i et troba!"
 
 wall:
   grille: "El canal passa per sota el mur, darrere una reixa. Els barrots no arriben al fons."

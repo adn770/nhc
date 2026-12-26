@@ -121,7 +121,7 @@ class ContextBuilder:
             return []
         conditions = []
         for field in ("paralyzed", "sleeping", "hasted", "blessed",
-                      "invisible", "protected", "webbed", "charmed",
+                      "invisible", "hidden", "protected", "webbed", "charmed",
                       "shielded", "levitating", "flying", "confused"):
             val = getattr(status, field, 0)
             if val > 0:

@@ -1858,6 +1858,7 @@ hindered:
 
 # ── What wears off ──
 status_ends:
+  hidden: "Aquí dentro ya no se puede respirar. Asomas la cabeza."
   hasted: "Todo vuelve a su ritmo de siempre."
   blessed: "La bendición se desvanece."
   honed: "Tu arma ya ha perdido el filo."
@@ -3564,6 +3565,12 @@ heavy:
   dragged: "Más allá no cabe. Te escurres al otro lado y lo arrastras detrás de ti: {thing}."
   stuck: "Empujas con todas tus fuerzas y no se mueve: {thing}."
   no_room: "Aquí no hay sitio para moverlo: {thing}."
+
+hide:
+  hidden: "Te metes dentro y ni respiras: {thing}. Sin moverte, y quizá pasen de largo."
+  seen: "Demasiado tarde para esconderse ahí: {thing}. Los tienes encima."
+  out: "Sales del escondite."
+  found: "{actor} olisquea, se detiene, ¡y te encuentra!"
 
 wall:
   grille: "El canal pasa por debajo del muro, tras una reja. Los barrotes no llegan al fondo."

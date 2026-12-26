@@ -4431,6 +4431,7 @@ class Game:
         """Validate and execute an action, emitting events."""
         from nhc.core.actions._brink import at_the_brink
         from nhc.core.actions._confirm import confirm_peaceful_attack
+        from nhc.core.actions._hide import come_out
         from nhc.core.actions._over_the_wall import at_the_wall
 
         prompt = getattr(
@@ -4445,8 +4446,9 @@ class Game:
             logger.debug("Action %s failed validation", type(action).__name__)
             return []
 
+        out = come_out(self.world, action, self.player_id)
         try:
-            events = await action.execute(self.world, self.level)
+            events = out + await action.execute(self.world, self.level)
         except Exception:
             logger.error(
                 "Exception executing %s (actor=%d)",

@@ -110,6 +110,7 @@ class FurnitureAction(Action):
     async def execute(self, world: "World", level: "Level") -> list[Event]:
         from nhc.core.actions._fittings import is_strange, taste
         from nhc.core.actions._heavy import push
+        from nhc.core.actions._hide import hide
         from nhc.core.actions._nature import WORKS, Spot, work
 
         decor = furniture_at(level, self.x, self.y)
@@ -144,6 +145,8 @@ class FurnitureAction(Action):
             events.append(MessageEvent(text=t(
                 "explore.furniture_found", thing=name[:1].upper() + name[1:],
                 items=", ".join(found))))
+        if not events:
+            events += hide(world, level, self.actor, decor.thing, name)
         if not events:
             events += push(world, level, self.actor, decor, name)
         if not events:

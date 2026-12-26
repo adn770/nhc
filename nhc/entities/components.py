@@ -412,6 +412,7 @@ class StatusEffect:
     water_breathing: int = 0  # turns remaining (survive water tiles)
     confused: int = 0       # turns remaining (random movement)
     blinded: int = 0        # turns remaining (cannot see, reduced FOV)
+    hidden: int = 0         # turns remaining (inside a wardrobe or such)
 
 
 @dataclass

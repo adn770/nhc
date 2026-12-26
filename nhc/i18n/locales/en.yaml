@@ -1784,6 +1784,7 @@ hindered:
 
 # ── What wears off ──
 status_ends:
+  hidden: "There is no more air in here. You put your head out."
   hasted: "Everything goes back to its usual pace."
   blessed: "The blessing fades."
   honed: "The edge of your weapon is dull again."
@@ -3478,6 +3479,12 @@ heavy:
   dragged: "It will go no further. You squeeze past and drag it after you: {thing}."
   stuck: "You push with all your strength, and it does not move: {thing}."
   no_room: "There is no room to move it here: {thing}."
+
+hide:
+  hidden: "You get in and hold your breath: {thing}. Keep still, and they may go by."
+  seen: "Too late to hide in there: {thing}. They are upon you."
+  out: "You come out of hiding."
+  found: "{actor} sniffs, stops, and finds you!"
 
 wall:
   grille: "The canal goes under the wall, behind a grille. The bars do not reach the bottom."
