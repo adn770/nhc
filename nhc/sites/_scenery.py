@@ -73,6 +73,18 @@ def furnish_yard(site: Site) -> None:
     edge = max(b.base_rect.x2 for b in site.buildings) + 2
     drill = {s for s in open_yard if s[0] >= edge}
     stores = open_yard - drill
+    # The large ones first, with room all about them.
+    for thing, size, squares in (("ballista", 1.6, drill),
+                                 ("catapult", 1.8, stores)):
+        roomy = sorted(s for s in squares if {
+            (s[0] + i, s[1] + j) for i in range(-1, 2)
+            for j in range(-1, 2)} <= squares - busy)
+        if roomy:
+            x, y = rng.choice(roomy)
+            surface.decor.append(Decor(
+                thing, x, y, size=size, facing=rng.choice(("north", "east"))))
+            busy |= {(x + i, y + j) for i in range(-1, 2)
+                     for j in range(-1, 2)}
     for squares, phrases in (
         (drill, ("well at centre", "training dummy in rows 4x2",
                  "target along east wall x3", "weapon rack at north wall")),

@@ -1674,6 +1674,16 @@ craft:
   knead_done: "Amasas, esperas y vuelves a amasar. El pan sale torcido, pero está bien bueno."
   knead_enough: "Hoy ya has amasado bastante."
 
+engine:
+  bolt_waits: "Hay un dardo largo como tu brazo en la guía, y la cuerda está tensa. Solo falta alguien a quien apuntar."
+  bolt_fires: "Giras la balista y sacas el pasador."
+  stone_waits: "Hay una piedra en la honda. Volaría lejos, pero no hay nadie lo bastante lejos para tirársela."
+  stone_fires: "Haces saltar el pasador. El brazo se alza con un gemido, y la piedra se va con él."
+  light_waits: "Gira el ojo aquí y allá, y no encuentra nada. Le queda fuerza para un disparo."
+  light_fires: "Giras la torreta con las manos. Una raya de luz cruza el aire."
+  misses: "No da a nadie."
+  hits: "El disparo alcanza a {target}. (-{damage} PV)"
+
 book:
   "0": "De las abejas y su genio"
   "1": "Cien platos de nabo"
@@ -2391,6 +2401,11 @@ items:
     gender: "f"
     short: "un manojo de hierbas curativas"
     long: "Milenrama y llantén. Masticadas y puestas en la herida, la cierran."
+  egg:
+    name: "Huevo"
+    gender: "m"
+    short: "un huevo"
+    long: "Aún está caliente. Mejor cocido, pero ahora no te ve nadie."
   apple:
     name: "Manzana"
     short: "una manzana fresca"

@@ -239,6 +239,7 @@ ITEM_PRICES: dict[str, int] = {
     "bread":               2,
     "cheese":              2,
     "apple":               1,
+    "egg":                 1,
     "dried_meat":          3,
     "mushroom":            1,
     "berries":             1,

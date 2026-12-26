@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from nhc.core.actions._crafts import RECIPES, can_make, knead, make
+from nhc.core.actions._engines import ENGINES, can_fire, fire
 from nhc.core.actions._furniture import rummage
 from nhc.core.actions._spot import Outcome, Spot, found, point_out
 from nhc.i18n import t
@@ -253,6 +254,7 @@ WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "cage": open_cage, "throne": sit_enthroned, "play": play,
     "epitaph": read_epitaph, "knead": knead,
     **{use: make(use) for use in RECIPES},
+    **{use: fire(use) for use in ENGINES},
 }
 # The others can always be done, until they are spent.
 READY: dict[str, Callable[[Spot], bool]] = {
@@ -266,6 +268,7 @@ READY: dict[str, Callable[[Spot], bool]] = {
     "play": lambda s: _rested(s, "play"),
     "knead": lambda s: _rested(s, "knead"),
     **{use: can_make(use) for use in RECIPES},
+    **{use: can_fire(use) for use in ENGINES},
 }
 
 

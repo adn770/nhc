@@ -1743,6 +1743,16 @@ craft:
   knead_done: "Pastes, esperes i tornes a pastar. El pa surt tort, però és ben bo."
   knead_enough: "Avui ja has pastat prou."
 
+engine:
+  bolt_waits: "Hi ha un dard llarg com el teu braç a la guia, i la corda és tibada. Només falta algú a qui apuntar."
+  bolt_fires: "Gires la balista i en treus el passador."
+  stone_waits: "Hi ha una pedra a la fona. Volaria lluny, però no hi ha ningú prou lluny per tirar-l'hi."
+  stone_fires: "Fas saltar el passador. El braç s'alça amb un gemec, i la pedra se'n va amb ell."
+  light_waits: "Gira l'ull cap aquí i cap allà, i no troba res. Li queda força per a un tret."
+  light_fires: "Gires la torreta amb les mans. Una ratlla de llum travessa l'aire."
+  misses: "No toca ningú."
+  hits: "El tret toca {target}. (-{damage} PV)"
+
 book:
   "0": "De les abelles i el seu geni"
   "1": "Cent plats de nap"
@@ -2535,6 +2545,11 @@ items:
     gender: "f"
     short: "un pom d'herbes remeieres"
     long: "Milfulles i plantatge. Mastegades i posades a la ferida, la tanquen."
+  egg:
+    name: "Ou"
+    gender: "m"
+    short: "un ou"
+    long: "Encara és calent. Millor bullit, però ara no et veu ningú."
   apple:
     name: "Poma"
     gender: "f"

@@ -37,6 +37,8 @@ FINDS: dict[str, list[tuple]] = {
     "tools": [("nails", 0.15), ("twine", 0.10), ("iron_tongs", 0.05),
               ("crowbar", 0.04)],
     "privy": [("candles", 0.10), ("gold", 0.08, "1d6")],
+    "eggs": [("egg", 0.8), ("egg", 0.4)],
+    "hay": [("egg", 0.06), ("gold", 0.04, "1d6"), ("dagger", 0.01)],
     "grave": [("gold", 0.20, "2d6")],
     "jars": [("lamp_oil", 0.05), ("potion_healing", 0.02)],
     "valuables": [("gold", 0.25, "2d6"), ("candles", 0.08)],

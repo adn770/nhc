@@ -1600,6 +1600,16 @@ craft:
   knead_done: "You knead, wait, and knead again. The loaf comes out crooked, and it is good."
   knead_enough: "You have baked enough for one day."
 
+engine:
+  bolt_waits: "A bolt as long as your arm lies in the groove, and the cord is drawn. It only wants somebody to aim at."
+  bolt_fires: "You swing the ballista round and pull the pin."
+  stone_waits: "There is a stone in the sling. It would fly far, but there is nobody far enough to throw it at."
+  stone_fires: "You knock the pin out. The arm goes up with a groan, and the stone goes with it."
+  light_waits: "It turns its eye here and there, and finds nothing. It has power for one more shot."
+  light_fires: "You turn the turret by hand. A line of light crosses the air."
+  misses: "It hits nothing."
+  hits: "The shot strikes {target}. (-{damage} HP)"
+
 book:
   "0": "On Bees and Their Tempers"
   "1": "A Hundred Dishes with Turnip"
@@ -2310,6 +2320,10 @@ items:
     name: "Healing Herbs"
     short: "a bunch of healing herbs"
     long: "Yarrow and plantain. Chewed and laid on a wound, they close it."
+  egg:
+    name: "Egg"
+    short: "an egg"
+    long: "Still warm. Better boiled, but nobody is looking."
   apple:
     name: "Apple"
     short: "a fresh apple"

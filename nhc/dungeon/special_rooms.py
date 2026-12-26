@@ -495,7 +495,7 @@ def buried_ship(rng: random.Random, depth: int) -> SpecialRoom:
                      "cut rect 7x9 at 17.5:6.5"), (10.5, 10.5),
                     floor="hex-plate", **dark,
                     things=("cryo-pod on 8.5:4.5", "cryo-pod on 10.5:4.5",
-                            "open-pod on 12.5:4.5", "crate x2",
+                            "open-pod on 12.5:4.5", "crate", "turret",
                             "data-bank on 8.5:8.5"),
                     loot=("prize",), guards=2),
             Chamber((hull, "cut rect 14x9 at 7:6.5"), (15.5, 3.7),
