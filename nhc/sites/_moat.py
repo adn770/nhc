@@ -59,8 +59,10 @@ def _way_out(site: Site, gate: tuple[int, int, int]
     raise ValueError(f"gate {gate} is in no wall")
 
 
-def surround(site: Site, biome: Biome | None) -> None:
-    """Lay the country about a castle, up to the margin of its map."""
+def surround(site: Site, biome: Biome | None,
+             moat: float = CHANCE) -> None:
+    """Lay the country about a castle, up to the margin of its map, with
+    the chance of a ``moat`` where there is water."""
     surface = site.surface
     rng = random.Random(f"{site.id}:country")
     corners = site.enclosure.polygon
@@ -72,7 +74,7 @@ def surround(site: Site, biome: Biome | None) -> None:
                 surface.set_tile(x, y, Tile(
                     terrain=Terrain.GRASS, surface_type=SurfaceType.FIELD))
     wet = set()
-    if biome not in DRY and rng.random() < CHANCE:
+    if biome not in DRY and rng.random() < moat:
         wet = {s for s, off in far.items() if BERM < off < FAR_BANK}
     for at in wet:
         surface.set_tile(*at, Tile(terrain=Terrain.WATER))

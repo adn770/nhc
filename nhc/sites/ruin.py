@@ -28,7 +28,7 @@ from nhc.dungeon.generators._stairs import (
 from nhc.dungeon.interior._floor import build_building_floor
 from nhc.dungeon.interior.registry import ARCHETYPE_CONFIG
 from nhc.dungeon.model import (
-    Level, Rect, RectShape, Room, RoomShape, SurfaceType,
+    Level, Rect, RectShape, RoomShape, SurfaceType,
     Terrain, Tile,
 )
 from nhc.dungeon.model import EntityPlacement
@@ -39,6 +39,8 @@ from nhc.sites._site import (
     Enclosure, Site, outside_neighbour, paint_surface_doors,
     stamp_building_door,
 )
+from nhc.sites._fallen import leave_footings
+from nhc.sites._moat import surround
 from nhc.sites._scenery import breach, scatter_rubble
 from nhc.sites._types import SiteTier
 from nhc.hexcrawl.model import Biome, DungeonRef
@@ -60,34 +62,45 @@ RUIN_DESCENT_TEMPLATE = "procedural:ruin"
 # side; the surface is ``fortification_outer + 2`` so the
 # 1-tile VOID margin contract holds — see
 # ``design/level_surface_layout.md``. The fortification polygon
-# is anchored at ``(1, 1)``, mirroring the town palisade and
+# stands ``RUIN_COUNTRY`` tiles inside it, mirroring the town palisade and
 # keep fortification patterns.
 RUIN_BUILDING_SIZE = (7, 6)
 RUIN_ENCLOSURE_PADDING = 3
 RUIN_GATE_LENGTH_TILES = 2
+RUIN_MOAT_PROBABILITY = 0.2
 RUIN_PARTIAL_WALL_DROP_RANGE = (2, 4)
 
-# Building origin: 1 (VOID margin) + RUIN_ENCLOSURE_PADDING.
+# Squares of country beyond the wall, on every side.
+RUIN_COUNTRY = 5
+RUIN_WALL_ORIGIN = 1 + RUIN_COUNTRY
+
+# Building origin: where the wall starts + RUIN_ENCLOSURE_PADDING.
 RUIN_BUILDING_POS = (
-    1 + RUIN_ENCLOSURE_PADDING,
-    1 + RUIN_ENCLOSURE_PADDING,
+    RUIN_WALL_ORIGIN + RUIN_ENCLOSURE_PADDING,
+    RUIN_WALL_ORIGIN + RUIN_ENCLOSURE_PADDING,
 )
 
-# Fortification outer dims = building size + padding on each
-# side. Surface = outer + 2.
+# Fortification outer dims: the building and its padding, and room to
+# the south and the east for the houses that fell.
 RUIN_FORTIFICATION_OUTER_WIDTH = (
-    RUIN_BUILDING_SIZE[0] + 2 * RUIN_ENCLOSURE_PADDING
+    RUIN_BUILDING_SIZE[0] + 2 * RUIN_ENCLOSURE_PADDING + 12
 )
 RUIN_FORTIFICATION_OUTER_HEIGHT = (
-    RUIN_BUILDING_SIZE[1] + 2 * RUIN_ENCLOSURE_PADDING
+    RUIN_BUILDING_SIZE[1] + 2 * RUIN_ENCLOSURE_PADDING + 7
+)
+
+# What is inside the wall.
+RUIN_YARD = Rect(
+    RUIN_WALL_ORIGIN, RUIN_WALL_ORIGIN,
+    RUIN_FORTIFICATION_OUTER_WIDTH, RUIN_FORTIFICATION_OUTER_HEIGHT,
 )
 
 # Per-kind tier table. M6b only supports the default tier
 # (TINY); future tiers can grow when gameplay calls for it.
 RUIN_DIMS_BY_TIER: dict[SiteTier, tuple[int, int]] = {
     SiteTier.TINY: (
-        RUIN_FORTIFICATION_OUTER_WIDTH + 2,
-        RUIN_FORTIFICATION_OUTER_HEIGHT + 2,
+        RUIN_FORTIFICATION_OUTER_WIDTH + 2 * RUIN_WALL_ORIGIN,
+        RUIN_FORTIFICATION_OUTER_HEIGHT + 2 * RUIN_WALL_ORIGIN,
     ),
 }
 
@@ -167,6 +180,8 @@ def assemble_ruin(
     building.roofless = True
     breach(enclosure, site_id)
     scatter_rubble(surface, site_id, building)
+    leave_footings(site)
+    surround(site, biome, moat=RUIN_MOAT_PROBABILITY)
     return site
 
 
@@ -317,17 +332,16 @@ def _place_entry_door(
 def _build_broken_fortification(rng: random.Random) -> Enclosure:
     """Axis-aligned fortification with a single broken gate.
 
-    The polygon vertices are anchored at ``(1, 1)`` so the
-    ``Level`` reserves a 1-tile VOID margin around every
-    renderable element — see ``design/level_surface_layout.md``.
+    The polygon stands ``RUIN_COUNTRY`` tiles inside the 1-tile
+    VOID margin of the ``Level`` — see
+    ``design/level_surface_layout.md``.
     The "broken" aspect is conceptual (gate count is fixed at 1,
     gate length is two tiles, styling lives in future surface
     rendering choices).
     """
-    min_x = 1
-    min_y = 1
-    max_x = 1 + RUIN_FORTIFICATION_OUTER_WIDTH
-    max_y = 1 + RUIN_FORTIFICATION_OUTER_HEIGHT
+    min_x = min_y = RUIN_WALL_ORIGIN
+    max_x = min_x + RUIN_FORTIFICATION_OUTER_WIDTH
+    max_y = min_y + RUIN_FORTIFICATION_OUTER_HEIGHT
     polygon = [
         (min_x, min_y),
         (max_x, min_y),
@@ -381,7 +395,6 @@ def _build_ruin_surface(
         if default_surface in (SurfaceType.GARDEN, SurfaceType.FIELD)
         else Terrain.FLOOR
     )
-    filled: list[tuple[int, int]] = []
     for y in range(max(0, min_y), min(surface.height, max_y)):
         for x in range(max(0, min_x), min(surface.width, max_x)):
             if (x, y) in blocked:
@@ -391,26 +404,6 @@ def _build_ruin_surface(
                 surface_type=default_surface,
             )
             surface.set_tile(x, y, tile)
-            filled.append((x, y))
-
-    # Model the enclosed outdoor area as a single Room so the
-    # populator has somewhere to spawn hostile creatures. Uses
-    # the inner bounding rect of filled tiles, clamped to at
-    # least 3x3 (populator requirement).
-    if filled:
-        fx = [x for (x, _) in filled]
-        fy = [y for (_, y) in filled]
-        rect = Rect(
-            min(fx), min(fy),
-            max(1, max(fx) - min(fx) + 1),
-            max(1, max(fy) - min(fy) + 1),
-        )
-        surface.rooms = [Room(
-            id=f"{surface_id}_courtyard",
-            rect=rect,
-            shape=RectShape(),
-            tags=["ruin_surface"],
-        )]
 
     return surface
 
@@ -431,9 +424,6 @@ def _populate_ruin_surface(
     :data:`FACTION_POOLS` entry drives the creature roll instead
     of the shared depth-1 pool.
     """
-    if not surface.rooms:
-        return
-    room = surface.rooms[0]
     faction = (
         surface.metadata.faction if surface.metadata else None
     )
@@ -457,7 +447,7 @@ def _populate_ruin_surface(
             list(c_ids), weights=list(c_weights), k=1,
         )[0]
         for _ in range(size):
-            pos = _pick_surface_tile(surface, room, occupied, rng)
+            pos = _pick_surface_tile(surface, occupied, rng)
             if pos is None:
                 break
             surface.entities.append(EntityPlacement(
@@ -469,10 +459,10 @@ def _populate_ruin_surface(
 
 
 def _pick_surface_tile(
-    surface: Level, room: Room,
-    occupied: set[tuple[int, int]], rng: random.Random,
+    surface: Level, occupied: set[tuple[int, int]], rng: random.Random,
 ) -> tuple[int, int] | None:
-    rect = room.rect
+    # The yard is no room: it would be drawn as one, with an edge.
+    rect = RUIN_YARD
     candidates: list[tuple[int, int]] = []
     for y in range(rect.y, rect.y2):
         for x in range(rect.x, rect.x2):
