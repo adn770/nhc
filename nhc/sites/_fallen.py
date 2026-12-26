@@ -5,6 +5,7 @@ carried away."""
 from __future__ import annotations
 
 import random
+from collections.abc import Iterable
 
 from nhc.dungeon.model import Decor, Level, Rect, SurfaceType, Terrain
 from nhc.dungeon.placing import Square
@@ -51,13 +52,15 @@ def _walls(surface: Level, house: Rect, rng: random.Random) -> None:
                 first = None
 
 
-def leave_footings(site: Site) -> list[Rect]:
+def leave_footings(
+    site: Site, keep_off: Iterable[Square] = (),
+) -> list[Rect]:
     """Put fallen houses wherever they find room inside the walls."""
     surface = site.surface
     rng = random.Random(f"{site.id}:fallen")
     walls = set().union(*(b.base_shape.floor_tiles(b.base_rect)
                           for b in site.buildings))
-    off: set[Square] = beside_doors(site) | {
+    off: set[Square] = beside_doors(site) | set(keep_off) | {
         (e.x, e.y) for e in surface.entities} | {
         (x + i, y + j) for x, y in walls
         for i in (-1, 0, 1) for j in (-1, 0, 1)}

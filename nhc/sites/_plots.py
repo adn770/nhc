@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable, Sequence
 from nhc.dungeon.model import Decor, Level, Rect, Terrain, Tile
 from nhc.dungeon.placing import Square, covered
 from nhc.sites._ground import beside_doors, fence_round
+from nhc.sites._moat import within as inside
 from nhc.sites._site import Site
 
 Put = Callable[[Level, Rect, random.Random], None]
@@ -32,9 +33,11 @@ def corners(r: Rect) -> list[Square]:
 def lay_plots(
     site: Site, plots: Sequence[Plot], many: int, rng: random.Random,
     *, keep_off: Iterable[Square] = (), clear: int = 2,
+    within: Sequence[Square] = (),
 ) -> set[Square]:
     """Lay ``many`` of the ``plots`` where nothing is yet, ``clear``
-    squares from every building. Returns the squares they take."""
+    squares from every building, and inside the polygon ``within`` if
+    there is one. Returns the squares they take."""
     surface = site.surface
     taken = set(keep_off) | beside_doors(site) | {
         (e.x, e.y) for e in surface.entities} | {
@@ -47,7 +50,9 @@ def lay_plots(
         spots = [
             spot for x in range(3, surface.width - w - 2)
             for y in range(3, surface.height - h - 2)
-            if not squares(spot := Rect(x, y, w, h), 1) & taken]
+            if not squares(spot := Rect(x, y, w, h), 1) & taken
+            and (not within or all(
+                inside(within, i + .5, j + .5) for i, j in squares(spot, 1)))]
         if not spots:
             continue
         spot = rng.choice(spots)

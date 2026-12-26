@@ -41,12 +41,13 @@ def test_buildings_get_scattered_clutter() -> None:
 
 
 def test_clutter_on_walkable_feature_free_tiles() -> None:
-    site = assemble_town("t1", random.Random(4), size_class="city")
-    for b, fi, e in _building_floor_clutter(site):
-        tile = b.floors[fi].tile_at(e.x, e.y)
-        assert tile is not None
-        assert tile.terrain is Terrain.FLOOR
-        assert tile.feature is None  # never on a door or stairs
+    for seed in (4, 5, 6, 7, 8):
+        site = assemble_town("t1", random.Random(seed), size_class="city")
+        for b, fi, e in _building_floor_clutter(site):
+            tile = b.floors[fi].tile_at(e.x, e.y)
+            assert tile is not None
+            assert tile.terrain is Terrain.FLOOR
+            assert tile.feature is None  # never on a door or stairs
 
 
 def test_no_two_entities_share_a_building_tile() -> None:

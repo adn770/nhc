@@ -271,7 +271,7 @@ def _pick_shape(rng: random.Random) -> RoomShape:
     key = rng.choice(MANSION_SHAPE_POOL)
     if key == "rect":
         return RectShape()
-    return LShape(corner=rng.choice(LShape._VALID_CORNERS))
+    return LShape(rng.choice(LShape._VALID_CORNERS), winged=True)
 
 
 def _build_mansion_building(

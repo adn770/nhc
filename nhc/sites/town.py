@@ -30,6 +30,7 @@ through this assembler regardless of size class.
 from __future__ import annotations
 
 import random
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -43,6 +44,7 @@ from nhc.dungeon.model import (
     EntityPlacement, Level, LShape, Rect, RectShape,
     RoomShape, SurfaceType, Terrain, Tile,
 )
+from nhc.dungeon.placing import Square
 from nhc.dungeon.room_types import (
     SHOP_STOCK, TEMPLE_SERVICES_DEFAULT, TEMPLE_STOCK_DEFAULT,
 )
@@ -846,7 +848,7 @@ def _pick_shape_for_role(
     if key == "rect":
         return RectShape()
     if key == "l":
-        return LShape(corner=rng.choice(LShape._VALID_CORNERS))
+        return LShape(rng.choice(LShape._VALID_CORNERS), winged=True)
     raise ValueError(
         f"unsupported shape key {key!r} for town role {role!r}"
     )
@@ -2052,6 +2054,23 @@ def _connect_cross_building_doors(
                 )
 
 
+def _where_to_link(
+    overlap: list[int],
+    sides: tuple[tuple[Building, Callable[[int], Square]], ...],
+) -> int | None:
+    """Where along a shared wall a door may go: the nearest to its middle
+    that has no stairs, thing nor person on either side, on any of the
+    floors which both houses have."""
+    shared = min(len(b.floors) for b, _ in sides)
+    middle = len(overlap) // 2
+    for n in sorted(range(len(overlap)), key=lambda n: abs(n - middle)):
+        if all(floor.tile_at(*at(overlap[n])).feature is None
+               and at(overlap[n]) not in {(e.x, e.y) for e in floor.entities}
+               for b, at in sides for floor in b.floors[:shared]):
+            return overlap[n]
+    return None
+
+
 def _link_pair_per_floor_vertical(
     site: Site, top: Building, bottom: Building,
     by_id: dict[str, Building],
@@ -2071,11 +2090,12 @@ def _link_pair_per_floor_vertical(
         if y == bottom.base_rect.y
     }
     overlap = sorted(top_south_xs & bottom_north_xs)
-    if not overlap:
-        return
-    x = overlap[len(overlap) // 2]
     ty = top.base_rect.y2 - 1
     by = bottom.base_rect.y
+    x = _where_to_link(overlap, (
+        (top, lambda x: (x, ty)), (bottom, lambda x: (x, by))))
+    if x is None:
+        return
 
     shared_floor_count = min(len(top.floors), len(bottom.floors))
     for floor_idx in range(shared_floor_count):
@@ -2117,11 +2137,12 @@ def _link_pair_per_floor(
         if x == right.base_rect.x
     }
     overlap = sorted(left_east_ys & right_west_ys)
-    if not overlap:
-        return
-    y = overlap[len(overlap) // 2]
     lx = left.base_rect.x2 - 1
     rx = right.base_rect.x
+    y = _where_to_link(overlap, (
+        (left, lambda y: (lx, y)), (right, lambda y: (rx, y))))
+    if y is None:
+        return
 
     shared_floor_count = min(len(left.floors), len(right.floors))
     for floor_idx in range(shared_floor_count):

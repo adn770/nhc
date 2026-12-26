@@ -20,6 +20,7 @@ support in ``_enter_building_descent``.
 from __future__ import annotations
 
 import random
+from dataclasses import dataclass
 
 from nhc.dungeon.building import Building
 from nhc.dungeon.generators._stairs import (
@@ -28,19 +29,23 @@ from nhc.dungeon.generators._stairs import (
 from nhc.dungeon.interior._floor import build_building_floor
 from nhc.dungeon.interior.registry import ARCHETYPE_CONFIG
 from nhc.dungeon.model import (
-    Level, Rect, RectShape, RoomShape, SurfaceType,
-    Terrain, Tile,
+    CircleShape, CrossShape, Decor, GroundPatch, Level, LShape,
+    OctagonShape, Rect, RectShape, RoomShape, SurfaceType, Terrain, Tile,
 )
 from nhc.dungeon.model import EntityPlacement
 from nhc.dungeon.populator import (
     CREATURE_POOLS, ENCOUNTER_GROUPS, FACTION_POOLS,
 )
 from nhc.sites._site import (
-    Enclosure, Site, outside_neighbour, paint_surface_doors,
-    stamp_building_door,
+    Enclosure, Site, is_clipped_corner_tile, outside_neighbour,
+    paint_surface_doors, stamp_building_door,
 )
 from nhc.sites._fallen import leave_footings
-from nhc.sites._moat import surround
+from nhc.sites._moat import surround, within
+from nhc.sites._parterres import quarters
+from nhc.sites._plots import (
+    Plot, burials, corners, lay_plots, squares, strew,
+)
 from nhc.sites._scenery import breach, scatter_rubble
 from nhc.sites._types import SiteTier
 from nhc.hexcrawl.model import Biome, DungeonRef
@@ -57,55 +62,62 @@ RUIN_ENCLOSURE_KIND = "fortification"  # stone reads as ancient;
 RUIN_DESCENT_FLOORS = 3
 RUIN_DESCENT_TEMPLATE = "procedural:ruin"
 
-# Building / enclosure layout. The fortification outer rect is
-# the building footprint plus ``RUIN_ENCLOSURE_PADDING`` on each
-# side; the surface is ``fortification_outer + 2`` so the
-# 1-tile VOID margin contract holds — see
-# ``design/level_surface_layout.md``. The fortification polygon
-# stands ``RUIN_COUNTRY`` tiles inside it, mirroring the town palisade and
-# keep fortification patterns.
-RUIN_BUILDING_SIZE = (7, 6)
-RUIN_ENCLOSURE_PADDING = 3
 RUIN_GATE_LENGTH_TILES = 2
 RUIN_MOAT_PROBABILITY = 0.2
 RUIN_PARTIAL_WALL_DROP_RANGE = (2, 4)
 
-# Squares of country beyond the wall, on every side.
+# Squares of country beyond the wall, on every side, and within the
+# 1-tile VOID margin of ``design/level_surface_layout.md``.
 RUIN_COUNTRY = 5
 RUIN_WALL_ORIGIN = 1 + RUIN_COUNTRY
+# Between the wall and what still stands.
+RUIN_ENCLOSURE_PADDING = 3
 
-# Building origin: where the wall starts + RUIN_ENCLOSURE_PADDING.
-RUIN_BUILDING_POS = (
-    RUIN_WALL_ORIGIN + RUIN_ENCLOSURE_PADDING,
-    RUIN_WALL_ORIGIN + RUIN_ENCLOSURE_PADDING,
-)
 
-# Fortification outer dims: the building and its padding, and room to
-# the south and the east for the houses that fell.
-RUIN_FORTIFICATION_OUTER_WIDTH = (
-    RUIN_BUILDING_SIZE[0] + 2 * RUIN_ENCLOSURE_PADDING + 12
-)
-RUIN_FORTIFICATION_OUTER_HEIGHT = (
-    RUIN_BUILDING_SIZE[1] + 2 * RUIN_ENCLOSURE_PADDING + 7
-)
+@dataclass(frozen=True)
+class RuinPlan:
+    """What a ruin was: the building that stands, the size of its walls,
+    how many of their corners are cut out, and what lies about."""
 
-# What is inside the wall.
-RUIN_YARD = Rect(
-    RUIN_WALL_ORIGIN, RUIN_WALL_ORIGIN,
-    RUIN_FORTIFICATION_OUTER_WIDTH, RUIN_FORTIFICATION_OUTER_HEIGHT,
-)
+    shape: str
+    size: tuple[int, int]
+    yard: tuple[int, int]
+    cut: int = 0
+    plots: tuple[Plot, ...] = ()
 
-# Per-kind tier table. M6b only supports the default tier
-# (TINY); future tiers can grow when gameplay calls for it.
-RUIN_DIMS_BY_TIER: dict[SiteTier, tuple[int, int]] = {
-    SiteTier.TINY: (
-        RUIN_FORTIFICATION_OUTER_WIDTH + 2 * RUIN_WALL_ORIGIN,
-        RUIN_FORTIFICATION_OUTER_HEIGHT + 2 * RUIN_WALL_ORIGIN,
-    ),
+
+def _dry_basin(surface: Level, r: Rect, rng: random.Random) -> None:
+    """A garden pool with no water left in it."""
+    surface.patches.append(GroundPatch("dirt", squares(r) - set(corners(r))))
+    surface.decor.append(Decor(
+        "statue", r.x + r.width // 2, r.y + r.height // 2,
+        turn=rng.uniform(-30, 30)))
+    strew(surface, r, rng, (("rubble", 0.9), ("fern", 0.8), ("urn", 0.6),
+                            ("bones", 0.4)))
+
+
+def _overgrown(surface: Level, r: Rect, rng: random.Random) -> None:
+    quarters(surface, r, rng.choice(("urn", "statue", "washbasin")))
+
+
+RUIN_PLANS: dict[str, RuinPlan] = {
+    # A manor with its outbuildings, as many ruins are.
+    "hall": RuinPlan("rect", (7, 6), (25, 19)),
+    "tower": RuinPlan("circle", (9, 9), (23, 21), cut=2),
+    "abbey": RuinPlan("cross", (12, 12), (27, 23), cut=1,
+                      plots=((burials, (7, 5)),)),
+    "villa": RuinPlan("l", (10, 9), (28, 19), plots=(
+        (_dry_basin, (6, 4)), (_overgrown, (7, 7)))),
+    "fort": RuinPlan("octagon", (9, 9), (23, 23), cut=4),
+    "long-house": RuinPlan("rect", (12, 6), (28, 17), cut=1),
 }
 
-RUIN_SURFACE_WIDTH = RUIN_DIMS_BY_TIER[SiteTier.TINY][0]
-RUIN_SURFACE_HEIGHT = RUIN_DIMS_BY_TIER[SiteTier.TINY][1]
+
+def _shape_of(plan: RuinPlan, rng: random.Random) -> RoomShape:
+    if plan.shape == "l":
+        return LShape(rng.choice(LShape._VALID_CORNERS), winged=True)
+    return {"circle": CircleShape(), "octagon": OctagonShape(),
+            "cross": CrossShape()}.get(plan.shape, RectShape())
 
 
 def assemble_ruin(
@@ -136,11 +148,19 @@ def assemble_ruin(
     if biome is None:
         biome = Biome.FOREST
 
+    plan = RUIN_PLANS[rng.choice(list(RUIN_PLANS))]
+    (w, h), (wide, high) = plan.size, plan.yard
+    if rng.random() < 0.5:
+        w, h, wide, high = h, w, high, wide
+    yard = Rect(RUIN_WALL_ORIGIN, RUIN_WALL_ORIGIN, wide, high)
+    # Up against one of its corners, so there is room for the rest.
     base_rect = Rect(
-        RUIN_BUILDING_POS[0], RUIN_BUILDING_POS[1],
-        RUIN_BUILDING_SIZE[0], RUIN_BUILDING_SIZE[1],
-    )
-    shape: RoomShape = RectShape()
+        rng.choice((yard.x + RUIN_ENCLOSURE_PADDING,
+                    yard.x2 - RUIN_ENCLOSURE_PADDING - w)),
+        rng.choice((yard.y + RUIN_ENCLOSURE_PADDING,
+                    yard.y2 - RUIN_ENCLOSURE_PADDING - h)),
+        w, h)
+    shape = _shape_of(plan, rng)
     building = _build_ruin_building(
         f"{site_id}_ruin_b0", shape, base_rect, rng,
     )
@@ -157,7 +177,7 @@ def assemble_ruin(
     building.validate()
 
     buildings = [building]
-    enclosure = _build_broken_fortification(rng)
+    enclosure = _build_broken_fortification(yard, base_rect, plan.cut, rng)
     surface = _build_ruin_surface(
         f"{site_id}_surface", buildings, enclosure, biome,
     )
@@ -176,11 +196,16 @@ def assemble_ruin(
     # the standard populator (Caves-of-Chaos humanoid pool);
     # design/biome_features.md §8 plans v2 biome-specific faction
     # pools.
-    _populate_ruin_surface(surface, rng)
+    _populate_ruin_surface(surface, rng, enclosure)
     building.roofless = True
     breach(enclosure, site_id)
     scatter_rubble(surface, site_id, building)
-    leave_footings(site)
+    laid = lay_plots(
+        site, plan.plots, len(plan.plots),
+        random.Random(f"{site_id}:plots"), within=enclosure.polygon,
+        keep_off={(gx + i, gy + j) for gx, gy, _ in enclosure.gates
+                  for i in range(-3, 4) for j in range(-3, 5)})
+    leave_footings(site, keep_off=laid)
     surround(site, biome, moat=RUIN_MOAT_PROBABILITY)
     return site
 
@@ -319,7 +344,8 @@ def _place_entry_door(
         if not has_wall:
             continue
         nb = outside_neighbour(building, px, py)
-        if nb is None or nb in blocked:
+        if (nb is None or nb in blocked
+                or is_clipped_corner_tile(building, px, py)):
             continue
         candidates.append((px, py))
     if not candidates:
@@ -329,36 +355,42 @@ def _place_entry_door(
     return (dx, dy)
 
 
-def _build_broken_fortification(rng: random.Random) -> Enclosure:
-    """Axis-aligned fortification with a single broken gate.
-
-    The polygon stands ``RUIN_COUNTRY`` tiles inside the 1-tile
-    VOID margin of the ``Level`` — see
-    ``design/level_surface_layout.md``.
-    The "broken" aspect is conceptual (gate count is fixed at 1,
-    gate length is two tiles, styling lives in future surface
-    rendering choices).
-    """
-    min_x = min_y = RUIN_WALL_ORIGIN
-    max_x = min_x + RUIN_FORTIFICATION_OUTER_WIDTH
-    max_y = min_y + RUIN_FORTIFICATION_OUTER_HEIGHT
-    polygon = [
-        (min_x, min_y),
-        (max_x, min_y),
-        (max_x, max_y),
-        (min_x, max_y),
-    ]
-    edge_idx = rng.randrange(4)
-    a = polygon[edge_idx]
-    b = polygon[(edge_idx + 1) % 4]
-    mx = (a[0] + b[0]) // 2
-    my = (a[1] + b[1]) // 2
-    gates = [(mx, my, RUIN_GATE_LENGTH_TILES)]
+def _build_broken_fortification(
+    yard: Rect, building: Rect, cut: int, rng: random.Random,
+) -> Enclosure:
+    """The wall about the ``yard`` with a single gate, and ``cut`` of its
+    corners left out where they are clear of the ``building``."""
+    x0, y0, x1, y1 = yard.x, yard.y, yard.x2, yard.y2
+    near = RUIN_ENCLOSURE_PADDING - 1
+    polygon: list[tuple[int, int]] = []
+    out = set(rng.sample(range(4), cut))
+    for n, (x, y, dx, dy) in enumerate((
+            (x0, y0, 1, 1), (x1, y0, -1, 1),
+            (x1, y1, -1, -1), (x0, y1, 1, -1))):
+        # (Three at least: a bite of the wall and not a crack.)
+        across, down = rng.randint(3, 6), rng.randint(3, 5)
+        inner = (x + dx * across, y + dy * down)
+        bite = Rect(min(x, inner[0]), min(y, inner[1]), across, down)
+        if n not in out or _touch(bite, building, near):
+            polygon.append((x, y))
+            continue
+        way_in, way_out = (x, inner[1]), (inner[0], y)
+        if n % 2:
+            way_in, way_out = way_out, way_in
+        polygon += [way_in, inner, way_out]
+    # The gate is in one of its four long sides.
+    long = [(a, b) for a, b in zip(polygon, polygon[1:] + polygon[:1])
+            if abs(a[0] - b[0]) + abs(a[1] - b[1]) >= 8]
+    a, b = rng.choice(long)
+    gate = ((a[0] + b[0]) // 2, (a[1] + b[1]) // 2, RUIN_GATE_LENGTH_TILES)
     return Enclosure(
-        kind=RUIN_ENCLOSURE_KIND,
-        polygon=polygon,
-        gates=gates,
-    )
+        kind=RUIN_ENCLOSURE_KIND, polygon=polygon, gates=[gate])
+
+
+def _touch(a: Rect, b: Rect, by: int) -> bool:
+    """Whether two rectangles are within ``by`` squares of each other."""
+    return (a.x < b.x2 + by and b.x < a.x2 + by
+            and a.y < b.y2 + by and b.y < a.y2 + by)
 
 
 def _build_ruin_surface(
@@ -367,7 +399,8 @@ def _build_ruin_surface(
 ) -> Level:
     surface = Level.create_empty(
         surface_id, surface_id, 0,
-        RUIN_SURFACE_WIDTH, RUIN_SURFACE_HEIGHT,
+        max(x for x, _ in enclosure.polygon) + RUIN_WALL_ORIGIN,
+        max(y for _, y in enclosure.polygon) + RUIN_WALL_ORIGIN,
     )
     surface.metadata.theme = "ruin"
     surface.metadata.ambient = "ruin"
@@ -410,6 +443,7 @@ def _build_ruin_surface(
 
 def _populate_ruin_surface(
     surface: Level, rng: random.Random,
+    enclosure: Enclosure | None = None,
 ) -> None:
     """Place hostile creatures on the ruin surface.
 
@@ -434,7 +468,10 @@ def _populate_ruin_surface(
     c_ids, c_weights = zip(*c_pool)
     encounter_count = 2 + rng.randint(0, 2)
 
-    occupied: set[tuple[int, int]] = set()
+    # (All that the wall leaves out is taken.)
+    occupied = {(x, y) for x, y, _ in surface.iter_world()
+                if enclosure is not None
+                and not within(enclosure.polygon, x + .5, y + .5)}
     placed = 0
     max_attempts = encounter_count * 3
     while placed < encounter_count and max_attempts > 0:
@@ -461,24 +498,10 @@ def _populate_ruin_surface(
 def _pick_surface_tile(
     surface: Level, occupied: set[tuple[int, int]], rng: random.Random,
 ) -> tuple[int, int] | None:
-    # The yard is no room: it would be drawn as one, with an edge.
-    rect = RUIN_YARD
-    candidates: list[tuple[int, int]] = []
-    for y in range(rect.y, rect.y2):
-        for x in range(rect.x, rect.x2):
-            tile = surface.tile_at(x, y)
-            if tile is None:
-                continue
-            # Phase 3a: GARDEN tiles render on Terrain.GRASS so the
-            # theme grass tint paints under the hoe-row overlay.
-            # Treat both FLOOR and GRASS as walkable for spawning.
-            if tile.terrain not in (Terrain.FLOOR, Terrain.GRASS):
-                continue
-            if tile.feature is not None:
-                continue
-            if (x, y) in occupied:
-                continue
-            candidates.append((x, y))
+    candidates = [
+        (x, y) for x, y, tile in surface.iter_world()
+        if tile.terrain in (Terrain.FLOOR, Terrain.GRASS)
+        and tile.feature is None and (x, y) not in occupied]
     if not candidates:
         return None
     return rng.choice(candidates)

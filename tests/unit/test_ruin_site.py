@@ -13,6 +13,8 @@ import random
 import pytest
 
 from nhc.dungeon.model import SurfaceType, Terrain
+from nhc.dungeon.settle import settle
+from nhc.sites._moat import within
 from nhc.sites.ruin import (
     RUIN_BUILDING_COUNT_RANGE,
     RUIN_DESCENT_FLOORS,
@@ -186,3 +188,56 @@ def test_ruin_has_no_service_npcs() -> None:
                 )
     for e in site.surface.entities:
         assert e.entity_id not in service_ids
+
+
+# ── every ruin was something else ─────────────────────────────
+
+def test_ruins_are_of_many_plans() -> None:
+    sites = [assemble_ruin("r", random.Random(s)) for s in range(60)]
+    assert len({s.buildings[0].base_shape.type_name for s in sites}) >= 6
+    assert len({len(s.enclosure.polygon) for s in sites}) >= 4
+    assert len({(s.surface.width, s.surface.height) for s in sites}) >= 6
+    assert len({repr(s.buildings[0].base_rect) for s in sites}) >= 10
+
+
+def test_the_wall_goes_round_the_building_and_the_way_in_is_free() -> None:
+    for seed in range(60):
+        site = assemble_ruin("r", random.Random(seed))
+        wall = site.enclosure.polygon
+        for at, b in zip(wall, wall[1:] + wall[:1]):
+            assert (at[0] == b[0]) != (at[1] == b[1]), seed
+        building = site.buildings[0]
+        for x, y in building.base_shape.floor_tiles(building.base_rect):
+            assert within(wall, x + .5, y + .5), seed
+        for x, y in site.building_doors:
+            assert within(wall, x + .5, y + .5), seed
+        for e in site.surface.entities:
+            assert within(wall, e.x + .5, e.y + .5), seed
+        # From the gate to the door, on foot.
+        settle(site.surface)
+        (gx, gy, _), = site.enclosure.gates
+        todo = [(gx + i, gy + j) for i in (-1, 0) for j in (-1, 0)
+                if within(wall, gx + i + .5, gy + j + .5)]
+        done = set()
+        while todo:
+            x, y = at = todo.pop()
+            tile = site.surface.tile_at(x, y)
+            if (at in done or tile is None or not tile.walkable
+                    or not within(wall, x + .5, y + .5)):
+                continue
+            done.add(at)
+            todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+        assert set(site.building_doors) <= done, seed
+
+
+def test_no_fallen_house_stands_on_the_graves_nor_in_the_garden() -> None:
+    kept = {"grave-cross", "gravestone", "statue", "hedge", "fence"}
+    seen = set()
+    for seed in range(60):
+        surface = assemble_ruin("r", random.Random(seed)).surface
+        for d in surface.decor:
+            if d.thing in kept:
+                seen.add(d.thing)
+                assert (surface.tile_at(d.x, d.y).surface_type
+                        is not SurfaceType.FLAGSTONE), (seed, d)
+    assert {"gravestone", "statue"} <= seen

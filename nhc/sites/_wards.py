@@ -111,7 +111,8 @@ def _two_towers(rng: random.Random, sheds: int) -> Ward:
     width, height = 36, 24
     shape = rng.choice((CircleShape, OctagonShape))
     main = [Hall(Rect(12, 9, 12, 7), rng.choice(
-                (RectShape(), RectShape(), LShape("ne"), LShape("sw")))),
+                (RectShape(), RectShape(),
+                 LShape("ne", True), LShape("sw", True)))),
             Hall(Rect(2, 2, 9, 9), shape(), (2, 2)),
             Hall(Rect(width - 11, height - 11, 9, 9), shape(), (2, 2))]
     small = []
@@ -140,7 +141,7 @@ def _mirrored(shape: RoomShape, across: bool, down: bool) -> RoomShape:
             corner = _ACROSS[corner]
         if down:
             corner = _DOWN[corner]
-        return LShape(corner)
+        return LShape(corner, winged=shape.winged)
     return shape
 
 

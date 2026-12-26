@@ -100,7 +100,7 @@ def assemble_cottage(
         rng.randint(COTTAGE_YARD, COTTAGE_SURFACE_HEIGHT - COTTAGE_YARD - h),
         w, h)
     shape: RoomShape = {
-        "l": LShape(rng.choice(("nw", "ne", "sw", "se"))),
+        "l": LShape(rng.choice(LShape._VALID_CORNERS), winged=True),
         "circle": CircleShape(), "octagon": OctagonShape(),
     }.get(plan, RectShape())
     building = _build_cottage_building(

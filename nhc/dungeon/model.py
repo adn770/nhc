@@ -219,21 +219,27 @@ class LShape(RoomShape):
     The notch is placed in one of the four corners
     (``nw``, ``ne``, ``sw``, ``se``) and sized to ~1/3 of the base
     rect on each axis (min 2 tiles, capped so the remaining L shape
-    is at least 2 tiles thick on both arms).
+    is at least 2 tiles thick on both arms). A ``winged`` one has arms
+    in which there is room to live: a notch of 3 tiles at least, where
+    that leaves as much of the rest.
     """
 
     _VALID_CORNERS = ("nw", "ne", "sw", "se")
 
-    def __init__(self, corner: str = "nw") -> None:
+    def __init__(self, corner: str = "nw", winged: bool = False) -> None:
         self.corner = corner if corner in self._VALID_CORNERS else "nw"
+        self.winged = winged
 
     @property
     def type_name(self) -> str:
-        return f"l_shape_{self.corner}"
+        return f"l_shape_{self.corner}" + ("_winged" if self.winged else "")
+
+    def _notch(self, side: int) -> int:
+        least = 3 if self.winged and side >= 6 else 2
+        return max(least, min(side // 3, side - 2))
 
     def _notch_rect(self, rect: Rect) -> Rect:
-        nw = max(2, min(rect.width // 3, rect.width - 2))
-        nh = max(2, min(rect.height // 3, rect.height - 2))
+        nw, nh = self._notch(rect.width), self._notch(rect.height)
         if self.corner == "nw":
             return Rect(rect.x, rect.y, nw, nh)
         if self.corner == "ne":
@@ -725,9 +731,9 @@ def shape_from_type(type_name: str | None) -> RoomShape:
         return TempleShape(flat_side=sides.get(side_char, "south"))
     # L-shape variants: l_shape_nw / _ne / _sw / _se
     if name.startswith("l_shape_"):
-        corner = name[len("l_shape_"):]
+        corner, _, wings = name[len("l_shape_"):].partition("_")
         if corner in LShape._VALID_CORNERS:
-            return LShape(corner=corner)
+            return LShape(corner=corner, winged=wings == "winged")
     # Check hybrid presets
     preset = _HYBRID_PRESETS.get(name)
     if preset:
