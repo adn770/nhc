@@ -302,6 +302,9 @@ a la barra d'estat. Cadascun porta el seu:
                distingeix de lluny. Vigila amb les llumetes dels
                aiguamolls: no totes porten a bon lloc.
 
+Sota terra també: una torxa o un braser ensenyen de lluny tot el
+que tenen a la vora, si res no ho tapa.
+
 ## Trampes
 
 Les trampes estan ocultes fins que les detectes. Usa `s` (cerca)

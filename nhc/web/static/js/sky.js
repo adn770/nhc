@@ -156,9 +156,9 @@ const Sky = {
 
   /** The dark of the night, open round the hero and round each lamp.
    * It is drawn small and stretched, which softens the edges. */
-  _night(canvas, map, lights, wisp, x, y) {
+  _night(canvas, map, dark, lights, wisp, x, y) {
     const [w, h] = [map.mapW, map.mapH].map(n => Math.ceil(n / 4));
-    const now = JSON.stringify([w, h, x, y, lights, wisp]);
+    const now = JSON.stringify([w, h, dark, lights, wisp, dark && [x, y]]);
     if (now === canvas._now) return;
     canvas._now = now;
     canvas.width = w;
@@ -173,8 +173,10 @@ const Sky = {
       ctx.fillStyle = shade;
       ctx.fillRect(cx - far, cy - far, far * 2, far * 2);
     };
-    ctx.fillStyle = "rgba(24, 30, 70, 0.56)";
-    ctx.fillRect(0, 0, map.mapW, map.mapH);
+    if (dark) {
+      ctx.fillStyle = "rgba(24, 30, 70, 0.56)";
+      ctx.fillRect(0, 0, map.mapW, map.mapH);
+    }
     const cs = map.cellSize;
     const spots = lights.map(([lx, ly, reach]) => [
       map.padding + (lx + 0.5) * cs, map.padding + (ly + 0.5) * cs,
@@ -212,7 +214,9 @@ const Sky = {
     if (!layer.firstElementChild) layer.innerHTML = this.PARTS;
     const [dark, night, falls] = layer.children;
     if (sky && sky.lights) {
-      this._night(night, map, sky.lights, sky.wisp, x, y);
+      // Underground the fog of the map is dark enough.
+      this._night(night, map, sky.hour === "night", sky.lights, sky.wisp,
+                  x, y);
     }
     const weather = sky && sky.fireflies ? "fireflies" : sky && sky.weather;
     const now = sky ? `${weather} ${sky.hour}` : "";

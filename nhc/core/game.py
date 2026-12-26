@@ -126,6 +126,9 @@ LIGHT_BONUS = 4         # with magical light, or eyes for the dark
 # wandering villagers don't pop in and out of the dungeon-scale FOV
 # disc. Flagged by ``LevelMetadata.prerevealed``.
 FOV_RADIUS_SURFACE = 12
+# Under a roof or underground, how far off one sees what stands in the
+# light of a lamp.
+LAMPLIGHT_SIGHT = 12
 
 # Town life: slow-drift site clock. While the player is on a site
 # surface or inside a structure on it, each turn nudges the world
@@ -631,20 +634,37 @@ class Game:
             self.hex_world, self.hex_world.exploring_hex
             or getattr(self, "hex_player_position", None))
 
-    def _seen_by_lamplight(self, pos, radius: int, is_blocking) -> set:
+    def _seen_by_lamplight(
+        self, pos: "Position", radius: int,
+        blocked: set[tuple[int, int]],
+    ) -> set[tuple[int, int]]:
         """What is too far off to be seen in the dark, but for a light
         that is near it."""
-        sky = self.sky()
+        from nhc.sites._lights import lamps_in, lights_of, lit
         status = self.world.get_component(self.player_id, "StatusEffect")
-        if sky is None or not sky.dark or (
-                status is not None and status.blinded > 0):
+        if status is not None and status.blinded > 0:
             return set()
-        far = sky.sight(_fov_radius_for_level(self.level), lit=True)
-        if far <= radius:
+        sky = self.sky()
+        if sky is None:
+            far, lights = LAMPLIGHT_SIGHT, lamps_in(self.level)
+        elif sky.dark:
+            far = sky.sight(_fov_radius_for_level(self.level), lit=True)
+            lights = lights_of(self._active_site)
+        else:
             return set()
-        from nhc.sites._lights import lights_of, lit
-        return compute_fov(pos.x, pos.y, far, is_blocking) & lit(
-            lights_of(self._active_site))
+        if far <= radius or not lights:
+            return set()
+        level, dark = self.level, set(blocked)
+        if level.interior_edges:
+            from nhc.dungeon.edges import edge_shadow_tiles
+            dark |= edge_shadow_tiles(level, (pos.x, pos.y), far)
+
+        def is_blocking(x: int, y: int) -> bool:
+            tile = level.tile_at(x, y)
+            return (x, y) in dark or tile is None or tile.blocks_sight
+
+        return (compute_fov(pos.x, pos.y, far, is_blocking)
+                & lit(lights)) - dark
 
     def _tell_of_the_sky(self) -> None:
         """Say what the weather does, when it is not what it was."""
@@ -4028,11 +4048,11 @@ class Game:
             return tile.blocks_sight
 
         visible = compute_fov(pos.x, pos.y, radius, is_blocking)
-        visible |= self._seen_by_lamplight(pos, radius, is_blocking)
         # Virtual wall tiles are room floor behind the door —
         # exclude them so the room isn't partially revealed.
         visible -= blocked_tiles
         visible -= edge_shadow
+        visible |= self._seen_by_lamplight(pos, radius, blocked_tiles)
 
         # Hide wall tiles flanking visible closed doors so the
         # room's wall structure isn't revealed before entry.

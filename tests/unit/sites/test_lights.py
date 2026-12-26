@@ -12,7 +12,7 @@ from nhc.entities.components import Position, StatusEffect
 from nhc.hexcrawl.model import Biome, TimeOfDay
 from nhc.hexcrawl.weather import Sky, Weather
 from nhc.rendering.things import THINGS
-from nhc.sites._lights import LAMPS, glows_of, lights_of, lit, sky_msg
+from nhc.sites._lights import LAMPS, glows_of, lamps_msg, lights_of, lit, sky_msg
 from nhc.sites._site import assemble_site
 
 
@@ -131,3 +131,57 @@ def test_the_browser_is_told_of_the_lights_only_at_night():
     assert night == {"weather": "clear", "hour": "night", "wisp": (3, 3),
                      "lights": [(5, 5, LAMPS["campfire"])],
                      "fireflies": True}
+
+
+def _hall(*decor):
+    """A long dark hall, with somebody at its left end."""
+    level = Level.create_empty("hall", "Hall", 1, 40, 9)
+    for y in range(9):
+        for x in range(40):
+            edge = x in (0, 39) or y in (0, 8)
+            level.set_tile(x, y, Tile(
+                terrain=Terrain.WALL if edge else Terrain.FLOOR))
+    level.decor = list(decor)
+    return level
+
+
+def _seen_underground(level, status=None):
+    game = Game.__new__(Game)
+    game.world = World()
+    parts = {"Position": Position(4, 4, "hall")}
+    if status is not None:
+        parts["StatusEffect"] = status
+    game.player_id = game.world.create_entity(parts)
+    game.level, game._active_site = level, None
+    game.renderer = SimpleNamespace(edge_doors=False)
+    game._seen_creatures = set()
+    game.sky = lambda: None
+    game._update_fov()
+    return {(x, y) for x, y, tile in level.iter_world() if tile.visible}
+
+
+def test_a_torch_shows_the_far_end_of_a_hall():
+    dark = _seen_underground(_hall())
+    lamp = _seen_underground(_hall(Decor("torch", 14, 1)))
+    assert (14, 2) not in dark and (14, 2) in lamp
+    assert (11, 6) not in lamp and dark < lamp
+
+
+def test_a_torch_behind_a_wall_shows_nothing():
+    level = _hall(Decor("torch", 14, 4))
+    for y in range(9):
+        level.tile_at(11, y).terrain = Terrain.WALL
+    assert not any(x > 11 for x, _ in _seen_underground(level))
+
+
+def test_the_blind_see_no_torch_and_one_too_far_is_not_seen():
+    level = _hall(Decor("torch", 14, 1))
+    assert (14, 2) not in _seen_underground(level, StatusEffect(blinded=2))
+    assert (30, 4) not in _seen_underground(_hall(Decor("torch", 30, 4)))
+
+
+def test_the_browser_is_told_only_of_the_lamps_one_has_seen():
+    level = _hall(Decor("torch", 6, 4), Decor("brazier", 30, 4))
+    assert lamps_msg(level) is None
+    _seen_underground(level)
+    assert lamps_msg(level)["lights"] == [(6, 4, LAMPS["torch"])]

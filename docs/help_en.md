@@ -289,6 +289,9 @@ status bar says which. Each brings its own:
                made out from afar. Mind the small lights of the
                marshes: not all of them mean well.
 
+Underground too: a torch or a brazier shows from afar whatever is
+near it, if nothing is in the way.
+
 ## Traps
 
 Traps are hidden until detected. Use `s` (search) adjacent to

@@ -307,6 +307,9 @@ en la barra de estado. Cada uno trae lo suyo:
                distingue de lejos. Cuidado con las lucecitas de
                los pantanos: no todas llevan a buen sitio.
 
+Bajo tierra también: una antorcha o un brasero muestran de lejos
+todo lo que tienen cerca, si nada lo tapa.
+
 ## Trampas
 
 Las trampas están ocultas hasta detectarse. Usa `s` (buscar)

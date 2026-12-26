@@ -1,4 +1,4 @@
-"""What gives light at a place when the night falls."""
+"""What gives light at a place when the night falls, and underground."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from nhc.rendering.things import FEATURE_THINGS
 
 if TYPE_CHECKING:
     from nhc.core.night_ticks import Wisp
+    from nhc.dungeon.model import Level
     from nhc.hexcrawl.weather import Sky
     from nhc.sites._site import Site
 
@@ -33,9 +34,8 @@ _LIVED_IN = frozenset({
 _BY_THE_DOOR = 2
 
 
-def lights_of(site: "Site") -> list[Light]:
-    """All that shines out of doors, the same every time."""
-    level = site.surface
+def lamps_in(level: "Level") -> list[Light]:
+    """Whatever burns or shines on a floor."""
     found = [(d.x, d.y, LAMPS[d.thing]) for d in level.decor
              if d.thing in LAMPS and not (d.used and d.thing in _PUT_OUT)]
     for x, y, tile in level.iter_world():
@@ -43,6 +43,12 @@ def lights_of(site: "Site") -> list[Light]:
         if thing in LAMPS and not (
                 (x, y) in level.spent and thing in _PUT_OUT):
             found.append((x, y, LAMPS[thing]))
+    return found
+
+
+def lights_of(site: "Site") -> list[Light]:
+    """All that shines out of doors, the same every time."""
+    found = lamps_in(site.surface)
     if site.kind in _LIVED_IN:
         # Two doors in three; the rest are asleep already.
         found += [(x, y, _BY_THE_DOOR) for x, y in sorted(
@@ -71,6 +77,16 @@ def sky_msg(sky: "Sky", site: "Site", wisp: "Wisp | None" = None) -> dict:
         if wisp is not None:
             out["wisp"] = wisp.at
     return out
+
+
+def lamps_msg(level: "Level") -> dict | None:
+    """What the browser needs to draw the lamps of a floor under a roof
+    or underground: only those that somebody has seen."""
+    seen = [(x, y, far) for x, y, far in lamps_in(level)
+            if (tile := level.tile_at(x, y)) is not None and tile.explored]
+    if not seen:
+        return None
+    return {"weather": "clear", "hour": "indoors", "lights": seen}
 
 
 def lit(lights: list[Light]) -> set[Square]:
