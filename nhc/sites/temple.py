@@ -51,12 +51,12 @@ TEMPLE_DIMS_BY_TIER: dict[SiteTier, tuple[int, int]] = {
     # ``design/level_surface_layout.md``); the building pos shifts
     # by (+1, +1) to keep the shrine centred inside the new
     # buildable area.
-    SiteTier.SMALL: (24, 20),
+    SiteTier.SMALL: (38, 32),
 }
 
 TEMPLE_SURFACE_WIDTH = TEMPLE_DIMS_BY_TIER[SiteTier.SMALL][0]
 TEMPLE_SURFACE_HEIGHT = TEMPLE_DIMS_BY_TIER[SiteTier.SMALL][1]
-TEMPLE_BUILDING_POS = (8, 6)
+TEMPLE_BUILDING_POS = (15, 11)
 TEMPLE_BUILDING_SIZE = (8, 8)
 TEMPLE_GARDEN_RING = 1
 TEMPLE_MYSTERIOUS_DROP_RANGE = (2, 4)
