@@ -40,7 +40,7 @@ from nhc.hexcrawl.model import DungeonRef
 # shifts by (+1, +1) so the compound stays inside the buildable
 # area.
 MANSION_DIMS_BY_TIER: dict[SiteTier, tuple[int, int]] = {
-    SiteTier.MEDIUM: (42, 20),
+    SiteTier.MEDIUM: (42, 27),
 }
 
 MANSION_SURFACE_WIDTH = MANSION_DIMS_BY_TIER[SiteTier.MEDIUM][0]

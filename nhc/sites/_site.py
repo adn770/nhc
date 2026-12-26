@@ -398,6 +398,7 @@ def assemble_site(
     # circular references back to Building / Level helpers.
     from nhc.sites._ground import lay_biome_ground, path_to_edge
     from nhc.sites._interiors import furnish_building, use_of
+    from nhc.sites._parterres import lay_out
     from nhc.sites._walls import close_walls
     if kind == "tower":
         from nhc.sites.tower import assemble_tower
@@ -451,6 +452,8 @@ def assemble_site(
                 "mage_residence": "gravel", "temple": "gravel"}.get(kind)
         if walk and site.building_doors:
             path_to_edge(site.surface, next(iter(site.building_doors)), walk)
+        if kind in ("mansion", "mage_residence"):
+            lay_out(site)
         for building in site.buildings:
             furnish_building(building, use_of(kind, building))
     lay_biome_ground(site.surface, biome)
