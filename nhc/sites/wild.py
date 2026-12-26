@@ -285,11 +285,12 @@ class Country:
         if dry:
             self.surface.patches.append(GroundPatch(kind, dry, soft=True))
 
-    def raise_ground(self, relief: str, at: Square, reach: float) -> None:
+    def raise_ground(self, relief: str, at: Square, reach: float,
+                     kind: str = "") -> None:
         """Ground that stands out of the land, or a hollow in it. What is
         high enough has another step on it."""
         from nhc.sites._ground import BIOME_GROUND
-        kind = BIOME_GROUND.get(self.biome, "grass")
+        kind = kind or BIOME_GROUND.get(self.biome, "grass")
 
         def wider(squares: set[Square]) -> set[Square]:
             return {(x + i, y + j) for x, y in squares
@@ -637,6 +638,83 @@ def pools(c: Country) -> None:
         c.flood(c.blob(c.anywhere(2), c.rng.uniform(1.5, 3.5)))
     c.ground("mud", c.blob(c.anywhere(6), c.rng.uniform(3, 5)))
     c.reeds(0.35)
+
+
+def creeks(c: Country) -> None:
+    """A slow stream that parts and comes together among the reeds."""
+    top, low = 3, c.h - 8
+    start = c.h * c.rng.uniform(0.25, 0.6)
+    for n in range(c.rng.randint(2, 3)):
+        course = [round(y) for y in c._wander(start, top, low)]
+        # The first goes from side to side; the others leave it midway.
+        first = 0 if not n else c.rng.randint(3, c.w // 2)
+        squares = set()
+        for x in range(first, c.w):
+            before = course[max(first, x - 1)]
+            squares |= {(x, y) for y in range(
+                min(before, course[x]), max(before, course[x]) + 2 - (n > 0))}
+        c.flood(squares)
+        start = course[-1] if n else c.h * c.rng.uniform(0.25, 0.6)
+    c.reeds(0.4)
+
+
+def hummocks(c: Country) -> None:
+    """Dry islets in the wet, each with a tree that likes it there."""
+    tree = "mangrove" if c.biome is Biome.SWAMP else "willow"
+    for _ in range(c.rng.randint(5, 8)):
+        x, y = c.anywhere(4)
+        c.raise_ground("knoll", (x, y), c.rng.uniform(2.1, 3.2), "grass")
+        for _ in range(c.rng.randint(1, 3)):
+            c.put(tree, x + c.rng.randint(-2, 2), y + c.rng.randint(-1, 1),
+                  size=c.rng.uniform(1.7, 2.8), jitter=0.2)
+
+
+def stilt_hut(c: Country) -> None:
+    """Somebody's hut above the wet, and boards that lead to it."""
+    x, y = c.w // 2, c.h - 3
+    hut = (c.rng.randint(5, c.w - 6), c.rng.randint(4, max(5, c.h // 3)))
+    way: list[Square] = []
+    while (x, y) != (hut[0], hut[1] + 2):
+        up = y - hut[1] - 2
+        side = hut[0] - x
+        # By stages, each up and then across.
+        if way and up:
+            legs = ((0, -min(up, c.rng.randint(3, 6))),
+                    (side if up < 7 else max(-5, min(5, side)), 0))
+        else:
+            legs = ((0, -min(up, 2)), (side if not up else 0, 0))
+        for dx, dy in legs:
+            for _ in range(abs(dx) + abs(dy)):
+                x += (dx > 0) - (dx < 0)
+                y += (dy > 0) - (dy < 0)
+                way.append((x, y))
+    c.surface.decor.append(Decor("stilt-hut", *hut, size=3.0))
+    c.taken |= {(hut[0] + i, hut[1] + j)
+                for i in (-1, 0, 1) for j in (-1, 0, 1)}
+    # Whatever grew there made room.
+    boards = {(bx + i, by) for bx, by in way for i in (-1, 0, 1)}
+    c.surface.decor = [d for d in c.surface.decor
+                       if (d.x, d.y) not in boards or d.thing == "stilt-hut"]
+    # One thing for each straight piece of the way.
+    while way:
+        run = [way.pop(0)]
+        for axis in (0, 1):
+            if way and way[0][axis] == run[0][axis]:
+                while way and way[0][axis] == run[0][axis] and len(run) < 8:
+                    run.append(way.pop(0))
+                break
+        else:
+            axis = 1
+        run.sort()
+        at = run[(len(run) - 1) // 2]
+        off = 0.0 if len(run) % 2 else 0.5
+        c.surface.decor.append(Decor(
+            "duckboard", *at, facing="south" if axis else "east",
+            dx=off if axis else 0.0, dy=0.0 if axis else off,
+            long=len(run)))
+        c.taken |= set(run)
+        for wx, wy in run:
+            c.surface.tile_at(wx, wy).feature = None
 
 
 def outcrop(c: Country) -> None:
@@ -1002,8 +1080,8 @@ LANDFORMS_OF: dict[Biome, tuple[Callable[[Country], None], ...]] = {
                   patchy("heath", "meadow"), pond, wood_edge, scree),
     Biome.MOUNTAIN: (crags, crags, crags, scree, outcrop, pond,
                      patchy("gravel", "old-snow"), copses),
-    Biome.MARSH: (pools, copses, patchy("mud", "grass"), pond),
-    Biome.SWAMP: (pools, deep_wood, patchy("mud", "forest-floor"), copses),
+    Biome.MARSH: (creeks, creeks, hummocks, hummocks, pools, copses, patchy("mud", "grass"), pond),
+    Biome.SWAMP: (creeks, hummocks, hummocks, pools, deep_wood, patchy("mud", "forest-floor"), copses),
     Biome.DRYLANDS: (crags, knolls, dry_bed, outcrop, patchy("dirt", "sand"),
                      copses),
     Biome.SANDLANDS: (knolls, knolls, oasis, dry_bed, outcrop, patchy("dirt",
@@ -1025,9 +1103,9 @@ FINDS_OF: dict[Biome, tuple[Callable[[Country], None], ...]] = {
                   herbs, lost_traveller, big_nest, great_figure("chalk")),
     Biome.MOUNTAIN: (big_nest, lost_traveller, old_stones, cold_camp,
                      fallen_shrine),
-    Biome.MARSH: (lost_traveller, herbs, mushrooms, fallen_shrine,
+    Biome.MARSH: (stilt_hut, lost_traveller, herbs, mushrooms, fallen_shrine,
                   broken_cart, lone_grave),
-    Biome.SWAMP: (lost_traveller, mushrooms, lone_grave, fallen_shrine,
+    Biome.SWAMP: (stilt_hut, lost_traveller, mushrooms, lone_grave, fallen_shrine,
                   pit_trap, webbed_hollow),
     Biome.DRYLANDS: (broken_cart, cold_camp, lost_traveller, giant_ribs,
                      old_stones, great_figure("sand", share=0.5)),

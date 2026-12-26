@@ -201,3 +201,34 @@ def test_high_ground_stands_apart_or_on_other_high_ground():
         for i, one in enumerate(high):
             for other in high[i + 1:]:
                 assert other < one or not other & one, seed
+
+
+def test_boards_lead_from_the_way_in_to_a_hut_in_the_marsh():
+    from nhc.sites.wild import Country, creeks, stilt_hut
+    for seed in range(20):
+        land = Country(f"h{seed}", random.Random(seed), Biome.MARSH)
+        creeks(land)
+        assert land.water
+        stilt_hut(land)
+        hut, = [d for d in land.surface.decor if d.thing == "stilt-hut"]
+        boards = {s for d in land.surface.decor if d.thing == "duckboard"
+                  for s in covered(d)}
+        assert (hut.x, hut.y + 2) in boards
+        seen, todo = set(), [(hut.x, hut.y + 2)]
+        while todo:
+            x, y = at = todo.pop()
+            if at in boards and at not in seen:
+                seen.add(at)
+                todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+        assert seen == boards, seed
+        assert max(y for _, y in boards) >= land.h - 5
+
+
+def test_islets_have_the_trees_of_their_land():
+    from nhc.sites.wild import Country, hummocks
+    for biome, tree in ((Biome.MARSH, "willow"), (Biome.SWAMP, "mangrove")):
+        land = Country("i", random.Random(2), biome)
+        hummocks(land)
+        assert any(d.thing == tree for d in land.surface.decor)
+        assert any(p.kind == "grass" and p.relief == "knoll"
+                   for p in land.surface.patches)
