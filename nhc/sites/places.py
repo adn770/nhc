@@ -16,7 +16,10 @@ from collections.abc import Callable
 from nhc.dungeon.model import Decor, GroundPatch, Rect, SurfaceType, Terrain
 from nhc.hexcrawl.model import Biome
 from nhc.sites._ground import fence_round, lay_path
+from nhc.sites._lakes import wild_lake
+from nhc.sites._rivers import wild_river
 from nhc.sites._site import Site
+from nhc.sites._tracks import wild_road
 from nhc.sites._types import SiteTier
 from nhc.sites.wild import (
     FINDS_OF, LANDFORMS_OF, Country, Holds, Square,
@@ -58,11 +61,14 @@ def begin(site_id: str, rng: random.Random, biome: Biome, tier: SiteTier,
     land = Country(site_id, rng, biome, tier)
     land.surface.metadata.theme = theme
     if water == "river":
-        land.river()
+        # Across the map: mills and ferries stand to one side of it.
+        wild_river(land, road=True)
     elif water == "lake":
-        land.lake()
-    if road:
+        wild_lake(land, road)
+    if road and water:
         land.road()
+    elif road:
+        wild_road(land)
     return land
 
 

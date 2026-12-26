@@ -349,6 +349,40 @@ def test_one_goes_through_between_the_wrapped_trees():
             assert all(math.dist(a, b) >= 2.5 for b in trees[:i])
 
 
+@pytest.mark.parametrize("feature, relief", [
+    (Minor.QUARRY, {"crag", "hollow"})])
+def test_a_quarry_is_cut_into_the_land(feature, relief):
+    seen = set()
+    for seed in range(12):
+        site = _site(feature, seed, Biome.GREENLANDS)
+        x, y = site.heart
+        near = {p.relief for p in site.surface.patches if any(
+            math.dist(s, (x, y)) < 9 for s in p.squares)}
+        assert near & relief, seed
+        seen |= near & relief
+    assert seen == relief
+
+
+def test_outlaws_choose_their_place():
+    """Walls, a rock, a barricade or a thicket about the same tents."""
+    about = set()
+    for seed in range(24):
+        surface = _site(Minor.OUTLAW_CAMP, seed).surface
+        things = {d.thing for d in surface.decor}
+        assert {"tent", "chest"} <= things
+        about |= {k for k in ("stone-wall", "barricade") if k in things}
+        about |= {p.relief for p in surface.patches if p.relief == "crag"}
+    assert about == {"stone-wall", "barricade", "crag"}
+
+
+def test_places_stand_on_this_side_of_the_water():
+    from nhc.sites.places import begin
+    for seed in range(20):
+        land = begin(f"b{seed}", random.Random(seed), Biome.HILLS,
+                     SiteTier.SMALL, False, "river", "wilderness")
+        assert land.room_for(4) in land.ashore()
+
+
 def test_the_river_comes_to_the_wheel_of_a_mill():
     fed = 0
     for seed in range(12):

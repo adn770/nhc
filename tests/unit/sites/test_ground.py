@@ -285,8 +285,9 @@ def test_a_road_goes_by_the_wayside():
             "w", random.Random(seed),
             feature=MinorFeatureType.SIGNPOST).surface
         road = next(p for p in surface.patches if p.kind == "dirt")
-        xs = {x for x, _ in road.squares}
-        assert len(xs) >= surface.width - 2
+        assert (surface.width // 2, surface.height - 1) in road.squares
+        assert any(x in (0, surface.width - 1) or y == 0
+                   for x, y in road.squares)
         assert not road.squares & {(d.x, d.y) for d in surface.decor}
         assert not any(surface.tile_at(*s).feature for s in road.squares)
 

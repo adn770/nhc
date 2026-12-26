@@ -196,15 +196,29 @@ class Country:
                        for i in range(-reach, reach + 1)
                        for j in range(-reach, reach + 1))
 
+    def ashore(self) -> set[Square]:
+        """The dry land on this side of the water."""
+        seen: set[Square] = set()
+        todo = [(self.w // 2, self.h - 1)]
+        while todo:
+            x, y = at = todo.pop()
+            if at in seen or at in self.water or not self.inside(at):
+                continue
+            seen.add(at)
+            todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+        return seen
+
     def room_for(self, reach: int,
                  beside: set[Square] | None = None) -> Square:
         """The middle of ``reach`` free squares each way; of fewer if
         there is no such place, and made if there is none at all. With
-        some of the squares ``beside`` them, if there are any."""
+        some of the squares ``beside`` them, if there are any. Where one
+        can walk to, without going over the water."""
+        near_side = self.ashore()
         for near in range(reach, 0, -1):
             free = [(x, y) for x in range(near + 1, self.w - near - 1)
                     for y in range(near + 1, self.h - near - 1)
-                    if self.is_free(x, y, near)]
+                    if (x, y) in near_side and self.is_free(x, y, near)]
             if beside:
                 free = [(x, y) for x, y in free if any(
                     (x + i, y + j) in beside
@@ -312,7 +326,7 @@ class Country:
                 squares = {(x, y) for x, y in squares if all(
                     (x + i, y + j) in below
                     for i in (-1, 0, 1) for j in (-1, 0, 1, 2))}
-            squares = self._whole(squares)
+            squares = self.whole(squares)
             if len(squares) < 12:
                 return
             self.surface.patches.append(GroundPatch(
@@ -333,7 +347,7 @@ class Country:
             reach *= self.rng.uniform(0.45, 0.6)
 
     @staticmethod
-    def _whole(squares: set[Square]) -> set[Square]:
+    def whole(squares: set[Square]) -> set[Square]:
         """The largest piece of some ground, without its thin ends."""
         broad = {(x, y) for x, y in squares if any(
             all((x + a + i, y + b + j) in squares

@@ -28,6 +28,7 @@ from nhc.sites._site import Site
 from nhc.sites._skeletons import lay_bones
 from nhc.sites._types import SiteTier
 from nhc.sites._webs import hang_webs, web_wood
+from nhc.sites._workings import charcoal, felled_wood, outlaws, quarry
 from nhc.sites.figures import CUT, draw
 from nhc.sites.places import (
     Scene, assemble_place, assemble_plot, bare_earth, begin, finish,
@@ -174,48 +175,6 @@ def apiary(c: Country, at: Square, tag: str) -> None:
           ("jar", 0.5, {"holds": (("honeycomb", ""),)}))
 
 
-def felled_wood(c: Country, at: Square, tag: str) -> None:
-    """Where there was a wood, stumps."""
-    c.ground("forest-floor", c.blob(at, 6))
-    for spot in sorted(c.blob(at, 6.5)):
-        if c.rng.random() < 0.15:
-            c.put("stump", *spot, jitter=0.25, size=c.rng.uniform(0.9, 1.4))
-    some_of(c, at, 3, ("logs", 0.9, {"size": 1.6, "facing": any_side(c)}),
-          ("tent", 0.8, {"size": 2.2, "facing": "south"}),
-          ("cold-campfire", 0.7, {}), ("grindstone", 0.6, {}),
-          ("fallen-tree", 0.7, {"size": 2.2, "facing": any_side(c)}),
-          ("cart", 0.5, {"facing": "east", "size": 1.4}))
-
-
-def charcoal(c: Country, at: Square, tag: str) -> None:
-    """Heaps of wood under turf, that smoulder for days."""
-    c.ground("ash", c.blob(at, c.rng.uniform(4, 5.5)))
-    spots = ring(c, at, 4, 7)
-    for spot in c.rng.sample(spots, c.rng.randint(0, 2)):
-        c.put("charcoal-kiln", *spot, size=c.rng.uniform(1.8, 2.4))
-    some_of(c, at, 3, ("woodpile", 0.9, {"long": 2}), ("logs", 0.8, {
-        "size": 1.4}), ("sack-pile", 0.7, {}), ("basket", 0.5, {}),
-          ("tent", 0.5, {"size": 2.0, "facing": "south"}))
-
-
-def quarry(c: Country, at: Square, tag: str) -> None:
-    """A face of rock to the north, and what was cut from it."""
-    x, y = at
-    c.ground("gravel", c.blob(at, 5.5))
-    for deep, reach in enumerate((4.6, 3.6)):
-        for turn in range(200, 341, 11 if deep else 9):
-            a = math.radians(turn + c.rng.uniform(-3, 3))
-            c.put("boulder", x + round(reach * 1.3 * math.cos(a)),
-                  y + round(reach * math.sin(a)),
-                  size=c.rng.uniform(1.0, 1.7 - 0.5 * deep), jitter=0.15,
-                  facing=any_side(c))
-    strewn(c, (x, y + 1), ("rubble", "small-boulder", "small-boulder"),
-           c.rng.randint(5, 10), 2.4)
-    some_of(c, at, 2.4, ("cart", 0.6, {"facing": "west", "size": 1.5}),
-          ("ore", 0.6, {}), ("ladder", 0.5, {}), ("crate", 0.5, {}),
-          ("square-pillar", 0.6, {"facing": "east"}))
-
-
 def hanging_place(c: Country, at: Square, tag: str) -> None:
     bare_earth(c, at, 2.4, "dirt")
     x, y = at
@@ -239,27 +198,6 @@ def wagon(c: Country, at: Square, tag: str) -> None:
         strewn(c, at, ("bones", "skull", "bloodstain"), 3, 2)
     if c.rng.random() < 0.5:
         prints(c, at)
-
-
-def outlaws(c: Country, at: Square, tag: str) -> None:
-    """Tents behind a barricade, and a chest that is not theirs."""
-    x, y = at
-    bare_earth(c, at, 4.4)
-    for spot in ring(c, at, 5, 20, gap=0.3):
-        if c.rng.random() < 0.6:
-            c.put(c.rng.choice(("barricade", "stakes", "boulder")), *spot,
-                  turn=math.degrees(math.atan2(spot[1] - y, spot[0] - x)) + 90)
-    for i, j, facing in c.rng.sample(
-            ((-3, 0, "east"), (3, 0, "west"), (0, -3, "south")),
-            c.rng.randint(2, 3)):
-        c.put("tent", x + i, y + j, size=2.2, facing=facing)
-    c.put("chest", x + c.rng.choice((-2, 2)), y - 2, facing="south",
-          holds=(("gold", c.rng.choice(("4d6", "6d6"))),) + one_of(
-              c, ("potion_healing", ""), ("gem_garnet", ""),
-              ("ring_protection", ""), ("short_sword", ""),
-              ("scroll_sleep", "")))
-    some_of(c, at, 2, ("logs", 0.7, {}), ("cask", 0.6, {}),
-          ("cage", 0.3, {}), ("sack-pile", 0.5, {}))
 
 
 # ── what others left ─────────────────────────────────────────
@@ -384,12 +322,14 @@ def witches(c: Country, at: Square, tag: str) -> None:
 
 
 def hedge_maze(c: Country, at: Square, tag: str) -> None:
-    """One way in, from the south, and one way to the middle."""
+    """One way in, from the south if the map does not end there, and one
+    way to the middle."""
     wide = tall = 4         # cells to each side of the middle, by twos
     x0, y0 = at[0] - wide, at[1] - tall
     n = wide + 1            # cells in a row, two squares apart
     cells = {(i, j) for i in range(n) for j in range(n)}
     middle = (n // 2, n // 2)
+    row, gate = (n - 1, 2 * n - 1) if y0 + 2 * n < c.h else (0, -1)
     shut = {(x, y) for x in range(-1, 2 * n) for y in range(-1, 2 * n)}
     todo, seen = [middle], {middle}
     shut.discard((2 * middle[0], 2 * middle[1]))
@@ -406,9 +346,9 @@ def hedge_maze(c: Country, at: Square, tag: str) -> None:
         shut -= {(i + nxt[0], j + nxt[1]), (2 * nxt[0], 2 * nxt[1])}
         seen.add(nxt)
         todo.append(nxt)
-        if nxt[1] == n - 1 and len(todo) > deepest:
+        if nxt[1] == row and len(todo) > deepest:
             far, deepest = nxt, len(todo)
-    shut.discard((2 * far[0], 2 * n - 1))
+    shut.discard((2 * far[0], gate))
     hedge = {(x0 + i, y0 + j) for i, j in shut}
     inside = {(x0 + i, y0 + j) for i in range(-2, 2 * n + 1)
               for j in range(-2, 2 * n + 1)}
