@@ -3283,6 +3283,39 @@ content:
 
 # What special rooms are called, and what one sees on walking in
 special_room:
+  dragon-hoard:
+    name: "El tesoro del dragón"
+    text: "Un montón de oro, y tendidos encima los huesos de quien no quería repartirlo."
+  round-library:
+    name: "La biblioteca redonda"
+    text: "Libros todo alrededor, y en el centro, más libros. Huele a polvo y a cuero."
+  great-scales:
+    name: "La gran balanza"
+    text: "Todo el lugar es una balanza. En uno de los platos hay más peso que en el otro."
+  whirlpool:
+    name: "El remolino"
+    text: "Un camino se enrosca hacia el centro, a un palmo de un agua negra que no deja de girar."
+  lotus-court:
+    name: "El patio de los lotos"
+    text: "Un estanque en forma de flor, en una sala en forma de flor. En el centro está sentado algo gordo."
+  frozen-hall:
+    name: "La sala helada"
+    text: "Tu aliento humea. Alrededor hay bloques de hielo, y algo dentro de cada uno."
+  amphitheatre:
+    name: "El anfiteatro"
+    text: "Filas y filas de asientos vacíos. En el escenario, el último acto sigue tendido en el suelo."
+  great-fish:
+    name: "El gran pez"
+    text: "La roca se cerró sobre él hace mucho. Caminas por donde le pasaba la cena."
+  star-map:
+    name: "El mapa de las estrellas"
+    text: "El cielo está en el suelo, y alguien ha unido las estrellas con rayas."
+  great-bell:
+    name: "La sala de la campana"
+    text: "La sala es una campana, y dentro hay una campana. Mejor no estornudar."
+  retort:
+    name: "La gran retorta"
+    text: "Una panza redonda, un cuello largo, y algo que gotea desde hace cien años."
   stone-heart:
     name: "El corazón de piedra"
     text: "Unas venas gruesas van por el suelo hasta algo en el centro. Puede que se haya movido."

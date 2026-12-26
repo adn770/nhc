@@ -3197,6 +3197,39 @@ content:
 
 # What special rooms are called, and what one sees on walking in
 special_room:
+  dragon-hoard:
+    name: "The hoard"
+    text: "A heap of gold, and across it the bones of the one that would not share it."
+  round-library:
+    name: "The round library"
+    text: "Books all the way round, and in the middle, books again. It smells of dust and leather."
+  great-scales:
+    name: "The great scales"
+    text: "The whole place is a pair of scales. One pan has more on it than the other."
+  whirlpool:
+    name: "The whirlpool"
+    text: "A path winds in to the middle, a hand above black water that goes round and round."
+  lotus-court:
+    name: "The lotus court"
+    text: "A pond as a flower is, in a room as a flower is. Something fat sits in the middle."
+  frozen-hall:
+    name: "The frozen hall"
+    text: "Your breath smokes. There are blocks of ice all round, and something in each."
+  amphitheatre:
+    name: "The amphitheatre"
+    text: "Rows and rows of empty seats. On the stage, the last act is still lying there."
+  great-fish:
+    name: "The great fish"
+    text: "The rock closed over it long ago. You walk where its dinner went."
+  star-map:
+    name: "The map of the stars"
+    text: "The sky is on the floor, and somebody has joined the stars with lines."
+  great-bell:
+    name: "The bell hall"
+    text: "The room is a bell, and there is a bell in it. You had better not sneeze."
+  retort:
+    name: "The great retort"
+    text: "A round belly, a long neck, and something that has dripped for a hundred years."
   stone-heart:
     name: "The stone heart"
     text: "Thick veins run over the floor to something in the middle. It may have moved."

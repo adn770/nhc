@@ -3564,6 +3564,39 @@ content:
 
 # What special rooms are called, and what one sees on walking in
 special_room:
+  dragon-hoard:
+    name: "El tresor del drac"
+    text: "Una pila d'or, i ajaguts al damunt els ossos de qui no el volia repartir."
+  round-library:
+    name: "La biblioteca rodona"
+    text: "Llibres tot al voltant, i al mig, més llibres. Fa olor de pols i de cuir."
+  great-scales:
+    name: "Les grans balances"
+    text: "Tot el lloc és una balança. En un dels plats hi ha més pes que no a l'altre."
+  whirlpool:
+    name: "El remolí"
+    text: "Un camí es cargola cap al mig, a un pam d'una aigua negra que no para de voltar."
+  lotus-court:
+    name: "El pati dels lotus"
+    text: "Un estany en forma de flor, en una sala en forma de flor. Al mig hi seu una cosa grassa."
+  frozen-hall:
+    name: "La sala glaçada"
+    text: "L'alè et fumeja. Al voltant hi ha blocs de gel, i alguna cosa a dins de cadascun."
+  amphitheatre:
+    name: "L'amfiteatre"
+    text: "Rengles i rengles de seients buits. A l'escenari, l'últim acte encara jeu per terra."
+  great-fish:
+    name: "El gran peix"
+    text: "La roca se li va tancar al damunt fa molt de temps. Camines per on li passava el sopar."
+  star-map:
+    name: "El mapa dels estels"
+    text: "El cel és a terra, i algú ha unit els estels amb ratlles."
+  great-bell:
+    name: "La sala de la campana"
+    text: "La sala és una campana, i a dins hi ha una campana. Val més no esternudar."
+  retort:
+    name: "La gran retorta"
+    text: "Una panxa rodona, un coll llarg, i alguna cosa que degota des de fa cent anys."
   stone-heart:
     name: "El cor de pedra"
     text: "Unes venes gruixudes van per terra fins a una cosa al mig. Potser s'ha mogut."

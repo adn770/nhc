@@ -17,51 +17,10 @@ import random
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from nhc.dungeon import special_halls as halls
 from nhc.dungeon.shapes import compass, smooth
-
-Loot = tuple[str, ...]          # item ids; "gold", "chest" and "prize" too
-
-
-@dataclass(frozen=True)
-class Chamber:
-    """A room within the room, and the door to it."""
-
-    shapes: tuple[str, ...]
-    door: tuple[float, float]       # the wall nearest to here
-    floor: str = "flagstone"
-    walls: str = ""
-    style: str = "stone"            # of the door (``DOOR_STYLES``)
-    shut: str = "door_closed"       # or locked, or secret
-    things: tuple[str, ...] = ()
-    loot: Loot = ()
-    guards: int = 0
-    prisoner: bool = False          # who would go along with whoever comes
-
-
-@dataclass(frozen=True)
-class SpecialRoom:
-    size: tuple[int, int]
-    shapes: tuple[str, ...]
-    floor: str = "plain"
-    things: tuple[str, ...] = ()
-    # Pieces of other floors, each a floor and its shapes
-    inlays: tuple[tuple[str, tuple[str, ...]], ...] = ()
-    # Water, lava or a chasm, with shores of any shape...
-    pools: tuple[tuple[str, tuple[str, ...]], ...] = ()
-    # ...and the squares that go over them dry.
-    bridges: tuple[str, ...] = ()
-    runs: tuple[str, ...] = ()
-    chambers: tuple[Chamber, ...] = ()
-    loot: Loot = ()
-    guards: int = 0
-    wear: tuple[str, ...] | None = None
-    # The things that open its hidden chamber, once all are used
-    seal: str = ""
-
-
-def _points(points: list[tuple[float, float]]) -> str:
-    return " ".join(f"{max(x, 0):.2f}:{max(y, 0):.2f}" for x, y in points)
-
+from nhc.dungeon.special_room import Chamber, SpecialRoom
+from nhc.dungeon.special_room import points as _points
 
 # ── The rooms ────────────────────────────────────────────────
 
@@ -805,6 +764,23 @@ SPECIAL_ROOMS: dict[str, Sort] = {
     "walking-maze": Sort(walking_maze, ("dungeon", "crypt", "castle")),
     "three-idols": Sort(three_idols, ("dungeon", "crypt", "castle",
                                       "abyss")),
+    # Those of ``special_halls.py``.
+    "dragon-hoard": Sort(halls.dragon_hoard, ("cave", "dungeon", "abyss"),
+                         deep=5, weight=0.6),
+    "round-library": Sort(halls.round_library, ("dungeon", "castle",
+                                                "abyss")),
+    "great-scales": Sort(halls.great_scales, ("dungeon", "crypt", "castle",
+                                              "abyss")),
+    "whirlpool": Sort(halls.whirlpool),
+    "lotus-court": Sort(halls.lotus_court, ("dungeon", "castle", "crypt")),
+    "frozen-hall": Sort(halls.frozen_hall, deep=2, weight=0.7),
+    "amphitheatre": Sort(halls.amphitheatre, ("dungeon", "castle",
+                                              "abyss")),
+    "great-fish": Sort(halls.great_fish, ("cave", "dungeon", "crypt"),
+                       weight=0.7),
+    "star-map": Sort(halls.star_map),
+    "great-bell": Sort(halls.great_bell, ("dungeon", "crypt", "castle")),
+    "retort": Sort(halls.retort, ("dungeon", "castle", "abyss")),
 }
 
 
