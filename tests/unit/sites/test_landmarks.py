@@ -363,6 +363,32 @@ def test_a_quarry_is_cut_into_the_land(feature, relief):
     assert seen == relief
 
 
+def test_a_colossus_lies_between_its_feet_and_its_head():
+    whole = 0
+    for seed in range(20):
+        site = _site(Minor.FALLEN_COLOSSUS, seed)
+        parts = {k: [(d.x, d.y) for d in site.surface.decor if d.thing == k]
+                 for k in ("stone-foot", "stone-torso")}
+        if len(parts["stone-foot"]) < 2 or not parts["stone-torso"]:
+            continue
+        whole += 1
+        feet = tuple(sum(v) / 2 for v in zip(*parts["stone-foot"]))
+        chest, = parts["stone-torso"]
+        assert (math.dist(site.heart, chest) + math.dist(chest, feet)
+                < math.dist(site.heart, feet) + 1)
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                assert not site.surface.tile_at(
+                    chest[0] + i, chest[1] + j).feature
+    assert whole > 12
+
+
+def test_a_battle_leaves_arms_on_the_ground():
+    for seed in range(8):
+        things = [d.thing for d in _site(Minor.BATTLEFIELD, seed).surface.decor]
+        assert things.count("fallen-arms") >= 2
+
+
 def test_outlaws_choose_their_place():
     """Walls, a rock, a barricade or a thicket about the same tents."""
     about = set()

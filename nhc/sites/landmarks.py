@@ -28,6 +28,7 @@ from nhc.sites._site import Site
 from nhc.sites._skeletons import lay_bones
 from nhc.sites._types import SiteTier
 from nhc.sites._webs import hang_webs, web_wood
+from nhc.sites._aftermath import battlefield, colossus, hot_spring
 from nhc.sites._workings import charcoal, felled_wood, outlaws, quarry
 from nhc.sites.figures import CUT, draw
 from nhc.sites.places import (
@@ -255,44 +256,6 @@ def barrow(c: Country, at: Square, tag: str) -> None:
         c.put("skull", x, y + 3)
 
 
-def battlefield(c: Country, at: Square, tag: str) -> None:
-    c.ground("mud", c.blob(at, 6))
-    for spot in sorted(c.blob(at, 7.5)):
-        if c.rng.random() < 0.13:
-            c.put(c.rng.choice(("bones", "bones", "skull", "stakes",
-                                "rubble")), *spot, jitter=0.25)
-    line = c.rng.choice((-3, 3))
-    for i in range(-5, 6, 2):
-        if c.rng.random() < 0.55:
-            c.put("barricade", at[0] + i, at[1] + line)
-    some_of(c, at, 4, ("catapult", 0.4, {"size": 2.0, "facing": any_side(c)}),
-          ("cart", 0.5, {"turn": 25.0}),
-          ("banner", 0.6, {"turn": c.rng.uniform(-40, 40)}),
-          ("grave-mound", 0.6, {}), ("grave-mound", 0.5, {}))
-    for _ in range(2):
-        if (spot := c.spot(0)) is not None:
-            c.surface.tile_at(*spot).buried = [c.rng.choice(
-                ("shield", "sword", "helmet", "gold", "mace"))]
-
-
-def colossus(c: Country, at: Square, tag: str) -> None:
-    """The head lies where it fell; the feet still stand."""
-    x, y = at
-    side = c.rng.choice((-1, 1))
-    pave(c, {(x + i - 6 * side, y + j) for i in range(-1, 2)
-             for j in range(-1, 2) if c.rng.random() < 0.8}
-         - {(c.w // 2, j) for j in range(c.h)})
-    for j in (-1, 1):
-        c.put("pedestal", x - 6 * side, y + j, size=1.8)
-    # The body, in pieces between them.
-    for i, thing, size in ((-4, "boulder", 1.7), (-3, "rubble", 1.4),
-                           (-2, "boulder", 1.9)):
-        c.put(thing, x + i * side, y + c.rng.randint(-1, 1), size=size)
-    strewn(c, at, ("rubble", "small-boulder"), c.rng.randint(5, 10), 3)
-    for spot in c.rng.sample(ring(c, at, 5, 8), c.rng.randint(0, 3)):
-        c.put("pillar", *spot)
-
-
 def stone_people(c: Country, at: Square, tag: str) -> None:
     """Statues that nobody carved: running, or with a hand up."""
     if c.rng.random() < 0.5:
@@ -460,19 +423,6 @@ def _figure(site_id: str, rng: random.Random, tag: str, *, biome: Biome,
 
 
 # ── nature ───────────────────────────────────────────────────
-
-def hot_spring(c: Country, at: Square, tag: str) -> None:
-    c.taken |= {(at[0] + i, at[1] + j) for i in (-1, 0, 1)
-                for j in (-1, 0, 1)}
-    c.ground("grass" if c.biome is Biome.ICELANDS else "gravel",
-             c.blob(at, 4))
-    for spot in ring(c, at, 2.4, 14):
-        if c.rng.random() < 0.65:
-            c.put("small-boulder", *spot, jitter=0.2,
-                  size=c.rng.uniform(0.9, 1.4))
-    for spot in c.rng.sample(ring(c, at, 4, 8), c.rng.randint(1, 3)):
-        c.put("hot-spring", *spot, size=c.rng.uniform(1.0, 1.7))
-    strewn(c, at, ("fern", "flowers"), 5, 3)
 
 
 def great_tree(c: Country, at: Square, tag: str) -> None:
@@ -748,10 +698,10 @@ LANDMARKS: dict[Minor, Landmark] = {
         foes=("skeleton", "skeleton", "zombie", "ghoul"), chance=0.7,
         most=4),
     Minor.BATTLEFIELD: Landmark(
-        "standard", battlefield, 5, foes=("skeleton", "zombie", "ghoul"),
+        "standard", battlefield, 7, foes=("skeleton", "zombie", "ghoul"),
         most=3),
     Minor.FALLEN_COLOSSUS: Landmark(
-        "stone_head", colossus, 5, folk=("pilgrim",), chance=0.3),
+        "stone_head", colossus, 6, folk=("pilgrim",), chance=0.3),
     Minor.LABYRINTH: Landmark("maze_heart", hedge_maze, 6),
     Minor.HILL_FIGURE: Landmark("turf_eye", folk=("pilgrim",), chance=0.3),
     Minor.STONE_GARDEN: Landmark(
@@ -759,7 +709,7 @@ LANDMARKS: dict[Minor, Landmark] = {
     Minor.WITCH_CIRCLE: Landmark(
         "witch_circle", witches, 5, theme="sacred", foes=("witch",),
         chance=0.35),
-    Minor.HOT_SPRING: Landmark("hot_spring", hot_spring,
+    Minor.HOT_SPRING: Landmark("hot_spring", hot_spring, 5,
                                folk=("campsite_traveller",), chance=0.3),
     Minor.GREAT_TREE: Landmark("great_tree", great_tree,
                                folk=("hermit", "pilgrim"), chance=0.3),

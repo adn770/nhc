@@ -36,6 +36,10 @@ pub(super) enum Relief {
     Stacked,
     Taula,
     Naveta,
+    Head,
+    Torso,
+    Hand,
+    Foot,
 }
 
 pub(super) fn named(name: &str) -> Option<Relief> {
@@ -49,6 +53,10 @@ pub(super) fn named(name: &str) -> Option<Relief> {
         "stacked-blocks" => Relief::Stacked,
         "talayotic-table" => Relief::Taula,
         "naveta" => Relief::Naveta,
+        "stone-head" => Relief::Head,
+        "stone-torso" => Relief::Torso,
+        "stone-hand" => Relief::Hand,
+        "stone-foot" => Relief::Foot,
         _ => return None,
     })
 }
@@ -83,6 +91,10 @@ pub(super) fn paint(
         Relief::Stacked => m.stacked(),
         Relief::Taula => m.taula(),
         Relief::Naveta => m.naveta(),
+        Relief::Head => m.head(),
+        Relief::Torso => m.torso(),
+        Relief::Hand => m.hand(),
+        Relief::Foot => m.foot(),
     }
 }
 
@@ -401,6 +413,134 @@ impl Mason<'_> {
         self.fill(&oval(-0.28, 0.05, 0.05, 0.04), 0.72, LICHEN, 0.0);
     }
 
+    /// Of a colossus: sunk in the ground to its chin, with a band about
+    /// its brow.
+    fn head(&mut self) {
+        self.drop = 0.24;
+        self.shade(&oval(0.0, 0.0, 0.32, 0.26), 0.72);
+        for s in [-1.0, 1.0] {
+            self.round((s * 0.33, 0.0), &[
+                (0.16, 0.04, 0.06), (0.30, 0.055, 0.07), (0.40, 0.04, 0.05),
+            ], STONE);
+        }
+        self.round((0.0, 0.0), &[
+            (0.0, 0.27, 0.23), (0.12, 0.31, 0.26), (0.36, 0.33, 0.27),
+            (0.50, 0.31, 0.25), (0.62, 0.22, 0.18), (0.68, 0.08, 0.07),
+        ], STONE);
+        let front = |half: f32, deep: f32| -> Plan {
+            (0..=16).map(|i| {
+                let t = i as f32 / 8.0 - 1.0;
+                (half * t, deep * (1.0 - 0.8 * t * t).sqrt())
+            }).collect()
+        };
+        let dark = lit(STONE, 0.42);
+        // The band, and the brow under it.
+        for (z, width) in [(0.53, 1.0), (0.45, 1.0), (0.385, 1.6)] {
+            self.line(&front(0.28, 0.255), z, width, dark);
+        }
+        for s in [-1.0, 1.0] {
+            self.fill(&oval(s * 0.135, 0.245, 0.062, 0.030), 0.32,
+                      lit(STONE, 0.55), 0.8);
+            self.fill(&oval(s * 0.135, 0.250, 0.024, 0.020), 0.32, PITCH, 0.0);
+        }
+        self.block(&slab(0.0, 0.265, 0.036, 0.030, 0.0), (0.18, 0.37), STONE);
+        self.line(&[(-0.10, 0.26), (-0.03, 0.275), (0.04, 0.27), (0.11, 0.255)],
+                  0.10, 1.5, dark);
+        // Cracked from the crown to an eye.
+        self.line(&[(0.10, 0.02), (0.15, 0.10), (0.12, 0.16), (0.19, 0.22)],
+                  0.56, 0.9, INK);
+        self.fill(&oval(-0.12, -0.06, 0.09, 0.05), 0.62, LICHEN, 0.0);
+    }
+
+    /// On its back, broken at the neck, the arms and the waist.
+    fn torso(&mut self) {
+        let body = [
+            (-0.13, -0.44), (0.12, -0.42), (0.15, -0.34), (0.40, -0.28),
+            (0.45, -0.10), (0.35, 0.00), (0.28, 0.20), (0.30, 0.38),
+            (0.14, 0.34), (0.04, 0.42), (-0.10, 0.35), (-0.27, 0.40),
+            (-0.27, 0.18), (-0.35, 0.02), (-0.43, -0.08), (-0.39, -0.27),
+            (-0.15, -0.34),
+        ];
+        self.shade(&body, 0.36);
+        self.block(&body, (0.0, 0.20), STONE);
+        let dark = lit(STONE, 0.55);
+        for s in [-1.0, 1.0] {
+            self.fill(&oval(s * 0.145, -0.14, 0.135, 0.105), 0.205,
+                      lit(STONE, 1.24), 0.6);
+        }
+        self.line(&[(0.0, -0.30), (0.01, -0.05), (0.0, 0.18)], 0.20, 0.8, dark);
+        for y in [0.06, 0.15] {
+            self.line(&[(-0.17, y), (0.0, y + 0.025), (0.17, y)], 0.20, 0.7,
+                      dark);
+        }
+        // A belt with its boss.
+        for y in [0.225, 0.285] {
+            self.line(&[(-0.26, y), (0.0, y + 0.02), (0.27, y)], 0.20, 1.0, dark);
+        }
+        self.fill(&oval(0.0, 0.27, 0.055, 0.050), 0.20, SAND, 0.9);
+        self.line(&[(0.40, -0.18), (0.27, -0.10), (0.30, -0.02), (0.20, 0.06)],
+                  0.20, 0.9, INK);
+        self.fill(&oval(-0.25, -0.24, 0.09, 0.05), 0.20, LICHEN, 0.0);
+    }
+
+    /// It comes out of the ground and holds nothing.
+    fn hand(&mut self) {
+        self.drop = 0.22;
+        self.shade(&oval(0.0, 0.02, 0.21, 0.14), 0.70);
+        self.round((0.0, 0.0), &[
+            (0.0, 0.15, 0.12), (0.12, 0.13, 0.11), (0.20, 0.19, 0.12),
+            (0.38, 0.22, 0.12), (0.42, 0.20, 0.10),
+        ], STONE);
+        for (x, high) in [(-0.165, 0.62), (-0.055, 0.74), (0.055, 0.78),
+                          (0.165, 0.50)] {
+            self.round((x, 0.0), &[
+                (0.36, 0.052, 0.060), (high - 0.04, 0.048, 0.055),
+                (high, 0.026, 0.030)], STONE);
+            for z in [0.50, 0.62] {
+                if z < high - 0.06 {
+                    self.line(&[(x - 0.035, 0.05), (x + 0.035, 0.05)], z, 0.6,
+                              lit(STONE, 0.5));
+                }
+            }
+        }
+        // The thumb, away from the others.
+        for (i, z) in [0.20, 0.27, 0.34, 0.41].iter().enumerate() {
+            let out = 0.19 + 0.035 * i as f32;
+            self.round((out, 0.04), &[
+                (*z, 0.050, 0.050), (z + 0.07, 0.044, 0.044)], STONE);
+        }
+        // The lines of its palm.
+        let dark = lit(STONE, 0.5);
+        self.line(&[(-0.14, 0.11), (-0.02, 0.12), (0.08, 0.115)], 0.32, 0.8,
+                  dark);
+        self.line(&[(0.10, 0.11), (0.03, 0.12), (0.0, 0.12)], 0.25, 0.8, dark);
+        self.fill(&oval(-0.08, 0.11, 0.05, 0.03), 0.10, LICHEN, 0.0);
+    }
+
+    /// Still on its plinth, broken over the ankle.
+    fn foot(&mut self) {
+        let base = slab(0.0, 0.06, 0.32, 0.42, 0.0);
+        self.shade(&base, 0.50);
+        self.block(&base, (0.0, 0.12), SAND);
+        self.round((0.0, -0.10), &[
+            (0.12, 0.155, 0.17), (0.24, 0.125, 0.13), (0.40, 0.115, 0.115),
+        ], STONE);
+        self.fill(&[(-0.11, -0.10), (-0.06, -0.20), (0.03, -0.17),
+                    (0.11, -0.12), (0.08, -0.02), (0.0, -0.04), (-0.07, 0.0)],
+                  0.40, lit(STONE, 0.72), 0.9);
+        self.mound(0.0, 0.13, 0.17, 0.19, 0.12, 0.13, STONE);
+        for (i, x) in [-0.13, -0.065, 0.0, 0.06, 0.115].iter().enumerate() {
+            let big = 0.050 - 0.005 * i as f32;
+            self.mound(*x, 0.36 - 0.018 * i as f32, big, big, 0.12, 0.07,
+                       STONE);
+        }
+        // The straps of a sandal.
+        for y in [0.10, 0.20] {
+            self.line(&[(-0.15, y), (0.0, y + 0.03), (0.15, y)], 0.215, 1.3,
+                      lit(STONE, 0.5));
+        }
+    }
+
     /// A tomb like a ship turned over: a round prow behind, a flat front
     /// with a small door, and courses of dry stone that lean inwards.
     fn naveta(&mut self) {
@@ -467,10 +607,11 @@ mod tests {
     use crate::painter::test_util::{MockPainter, PainterCall};
     use crate::painter::PathOp;
 
-    const ALL: [Relief; 9] = [
+    const ALL: [Relief; 13] = [
         Relief::Toad, Relief::Figure, Relief::Guardian, Relief::Sphere,
         Relief::Cube, Relief::Carved, Relief::Stacked, Relief::Taula,
-        Relief::Naveta,
+        Relief::Naveta, Relief::Head, Relief::Torso, Relief::Hand,
+        Relief::Foot,
     ];
 
     /// The fills of one: colour and points, as they lie on the map.
