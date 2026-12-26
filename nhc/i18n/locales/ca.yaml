@@ -3807,6 +3807,31 @@ brink:
 
 
 # ── What others left behind them ──
+leavings:
+  lantern: "El fanal és eixut. Algú hi ha pensat abans que tu."
+  lantern_burns: "El fanal crema més que no sembla! (-{damage} PV)"
+  bars_hold: "Estires els barrots fins que et xiulen les orelles. No es mouen gens."
+  bars_bend: "Els barrots cedeixen amb un gemec. Ara s'hi pot passar de costat."
+  pipe: "Gires la clau de pas. Lluny d'aquí, alguna cosa fa gloc-gloc."
+  pipe_steam: "Gires la clau de pas i en surt un raig de vapor! (-{damage} PV)"
+  pipe_water: "Gires la clau de pas i en raja un fil d'aigua neta. (+{hp} PV)"
+  fern: "Apartes les falgueres. Només hi ha ombra, i fa bona olor."
+  fern_hisses: "Apartes les falgueres, i alguna cosa et xiula!"
+  salt: "Tastes la sal. Aniria bé per conservar peix o carn, si en tinguessis."
+  salt_cures: "Ho colgues de sal ({item}) i t'esperes una estona. Ara ja es conservarà."
+  puddle: "La teva cara et mira des del bassal. Ha tingut dies millors."
+  puddle_door: "Dins l'aigua, la paret es veu estranya. Hi ha una porta!"
+  stalagmite_holds: "Claves una puntada a l'estalagmita. Fa més temps que tu que és aquí. (-{damage} PV)"
+  channel: "Beus de l'aqüeducte. L'aigua ve de molt lluny. (+{hp} PV)"
+  pads: "Alces les fulles d'una en una. Aigua, i els teus dits."
+  pads_leap: "Alces una fulla, i el que hi havia a sota et salta al damunt!"
+  dais: "Puges a la tarima i t'escures la gola. No t'escolta ningú."
+  dais_echo: "Puges a la tarima i parles, i l'eco et fa semblar tot un heroi. Et veus amb cor de tot."
+  prop_holds: "Claves un cop al puntal. Cau una mica de pols."
+  prop_falls: "El puntal cedeix, i el sostre s'ensorra amb gran terrabastall!"
+  prop_hits: "Les pedres atrapen {target}! (-{damage} PV)"
+  prop_hurts: "No t'apartes a temps. (-{damage} PV)"
+
 machines:
   bellows: "Manxes una estona. Les cendres s'encenen un moment i es tornen a apagar."
   bellows_spark: "Manxes, i una guspira et salta a la màniga! (-{damage} PV)"

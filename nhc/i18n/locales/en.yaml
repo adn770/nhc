@@ -3440,6 +3440,31 @@ brink:
 
 
 # ── What others left behind them ──
+leavings:
+  lantern: "The lantern is dry. Somebody has thought of it before."
+  lantern_burns: "The lantern is hotter than it looks! (-{damage} HP)"
+  bars_hold: "You pull at the bars until your ears ring. They do not budge."
+  bars_bend: "The bars give way with a groan. There is room to squeeze through."
+  pipe: "You turn the valve. Far away, something gurgles."
+  pipe_steam: "You turn the valve, and steam shoots out! (-{damage} HP)"
+  pipe_water: "You turn the valve, and out comes a trickle of clean water. (+{hp} HP)"
+  fern: "You part the ferns. There is only shade, and it smells good."
+  fern_hisses: "You part the ferns, and something hisses back!"
+  salt: "You taste the salt. It would keep fish or meat, if you had any."
+  salt_cures: "You bury it in salt ({item}) and wait a while. Now it will keep."
+  puddle: "You see your own face looking up at you. It has seen better days."
+  puddle_door: "In the water the wall looks wrong. There is a door in it!"
+  stalagmite_holds: "You kick the stalagmite. It has been here longer than you. (-{damage} HP)"
+  channel: "You drink from the channel. The water has come from far away. (+{hp} HP)"
+  pads: "You lift the leaves one by one. Water, and your own fingers."
+  pads_leap: "You lift a leaf, and what was under it leaps at you!"
+  dais: "You climb up and clear your throat. Nobody is listening."
+  dais_echo: "You climb up and speak, and the echo makes a hero of you. You feel up to anything."
+  prop_holds: "You give the prop a blow. A little dust comes down."
+  prop_falls: "The prop gives way, and the roof comes down with a roar!"
+  prop_hits: "The stones come down on {target}! (-{damage} HP)"
+  prop_hurts: "You do not get out of the way in time. (-{damage} HP)"
+
 machines:
   bellows: "You work the bellows. The ashes glow for a moment and go dull again."
   bellows_spark: "You work the bellows, and a spark leaps into your sleeve! (-{damage} HP)"

@@ -79,6 +79,15 @@ def settle(level: Level) -> None:
         if len(done) < len(cells):
             for tile in done:
                 tile.blocked = False
+    open_ways(level)
+
+
+def open_ways(level: Level) -> None:
+    """Let through where somebody has bent the bars."""
+    for decor in level.decor:
+        if decor.used and THINGS[decor.thing].use == "bend bars":
+            for at in covered(decor):
+                level.tile_at(*at).blocked = False
 
 
 def furniture_at(level: Level, x: int, y: int) -> Decor | None:

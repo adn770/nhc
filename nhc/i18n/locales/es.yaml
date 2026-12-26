@@ -3526,6 +3526,31 @@ brink:
 
 
 # ── What others left behind them ──
+leavings:
+  lantern: "El farol está seco. Alguien lo ha pensado antes que tú."
+  lantern_burns: "¡El farol quema más de lo que parece! (-{damage} PV)"
+  bars_hold: "Tiras de los barrotes hasta que te zumban los oídos. No se mueven."
+  bars_bend: "Los barrotes ceden con un gemido. Ahora se puede pasar de lado."
+  pipe: "Giras la llave de paso. Lejos de aquí, algo hace gluglú."
+  pipe_steam: "Giras la llave de paso, ¡y sale un chorro de vapor! (-{damage} PV)"
+  pipe_water: "Giras la llave de paso y sale un hilo de agua limpia. (+{hp} PV)"
+  fern: "Apartas los helechos. Solo hay sombra, y huele bien."
+  fern_hisses: "Apartas los helechos, ¡y algo te sisea!"
+  salt: "Pruebas la sal. Iría bien para conservar pescado o carne, si tuvieras."
+  salt_cures: "Lo entierras en sal ({item}) y esperas un rato. Ahora ya se conservará."
+  puddle: "Tu cara te mira desde el charco. Ha tenido días mejores."
+  puddle_door: "En el agua, la pared se ve rara. ¡Hay una puerta!"
+  stalagmite_holds: "Le das una patada a la estalagmita. Lleva aquí más tiempo que tú. (-{damage} PV)"
+  channel: "Bebes del acueducto. El agua viene de muy lejos. (+{hp} PV)"
+  pads: "Levantas las hojas de una en una. Agua, y tus dedos."
+  pads_leap: "Levantas una hoja, ¡y lo que había debajo te salta encima!"
+  dais: "Subes a la tarima y carraspeas. No te escucha nadie."
+  dais_echo: "Subes a la tarima y hablas, y el eco te hace parecer todo un héroe. Te ves capaz de cualquier cosa."
+  prop_holds: "Le das un golpe al puntal. Cae un poco de polvo."
+  prop_falls: "El puntal cede, ¡y el techo se hunde con gran estruendo!"
+  prop_hits: "¡Las piedras atrapan a {target}! (-{damage} PV)"
+  prop_hurts: "No te apartas a tiempo. (-{damage} PV)"
+
 machines:
   bellows: "Le das al fuelle. Las cenizas se avivan un momento y vuelven a apagarse."
   bellows_spark: "Le das al fuelle, ¡y una chispa te salta a la manga! (-{damage} PV)"

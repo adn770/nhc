@@ -40,12 +40,12 @@ def test_every_work_is_for_some_thing():
 
 def test_no_table_of_works_hides_part_of_another():
     from nhc.core.actions import (
-        _devices, _fittings, _household, _oddments, _outdoors, _traces,
-        _wonders,
+        _devices, _fittings, _household, _leavings, _oddments, _outdoors,
+        _traces, _wonders,
     )
     seen: set[str] = set()
-    for module in (_devices, _fittings, _household, _oddments, _outdoors,
-                   _traces, _wonders, eng):
+    for module in (_devices, _fittings, _household, _leavings, _oddments,
+                   _outdoors, _traces, _wonders, eng):
         assert not seen & set(module.WORKS), module.__name__
         seen |= set(module.WORKS)
 

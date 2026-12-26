@@ -85,7 +85,7 @@ from nhc.entities.components import (
 )
 from nhc.core.actions._hex_movement import MoveHexAction
 from nhc.entities.registry import EntityRegistry
-from nhc.dungeon.settle import settle
+from nhc.dungeon.settle import open_ways, settle
 from nhc.sites._ground import lay_biome_ground
 from nhc.hexcrawl.coords import HexCoord
 from nhc.hexcrawl.generator import (
@@ -1705,11 +1705,13 @@ class Game:
                 floor.spent |= done
                 for decor in floor.decor if done else ():
                     decor.used = decor.used or (decor.x, decor.y) in done
+                open_ways(floor)
         searched = {tuple(at) for at in mutations.get("searched") or []}
         for decor in level.decor if searched else ():
             if (decor.x, decor.y) in searched:
                 decor.used = True
         level.spent |= searched
+        open_ways(level)
 
         doors = mutations.get("doors") or {}
         for coord_str, state in doors.items():
