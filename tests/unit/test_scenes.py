@@ -80,3 +80,9 @@ def test_the_same_seed_leaves_the_same_things():
     def left(level):
         return [(d.thing, d.x, d.y) for d in level.decor]
     assert left(_level("crypt", 3)) == left(_level("crypt", 3))
+
+
+def test_a_theme_has_scenes_for_many_rooms():
+    """So that one floor does not leave the same thing twice."""
+    for theme, names in SCENES_OF.items():
+        assert len(names) == len(set(names)) >= 15, theme
