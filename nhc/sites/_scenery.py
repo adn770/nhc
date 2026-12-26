@@ -10,7 +10,7 @@ from __future__ import annotations
 import random
 
 from nhc.dungeon.building import Building
-from nhc.dungeon.model import Decor, Level, Terrain
+from nhc.dungeon.model import Decor, GroundPatch, Level, SurfaceType, Terrain
 from nhc.dungeon.placing import Floor, PlacingError, parse_phrase, place
 from nhc.sites._site import Enclosure, Site
 
@@ -73,6 +73,17 @@ def furnish_yard(site: Site) -> None:
     edge = max(b.base_rect.x2 for b in site.buildings) + 2
     drill = {s for s in open_yard if s[0] >= edge}
     stores = open_yard - drill
+    # Trodden ground to drill on, off the walls.
+    trodden = {s for s in drill if {
+        (s[0] + i, s[1] + j) for i in range(-1, 2)
+        for j in range(-1, 2)} <= drill}
+    if trodden:
+        # No paving there.
+        for at in trodden:
+            tile = surface.tile_at(*at)
+            tile.terrain, tile.surface_type = Terrain.GRASS, SurfaceType.NONE
+        surface.patches.append(GroundPatch(
+            rng.choice(("dirt", "gravel")), trodden))
     # The large ones first, with room all about them.
     for thing, size, squares in (("ballista", 1.6, drill),
                                  ("catapult", 1.8, stores)):

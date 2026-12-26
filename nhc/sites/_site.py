@@ -414,7 +414,7 @@ def assemble_site(
         )
     elif kind == "keep":
         from nhc.sites.keep import assemble_keep
-        site = assemble_keep(site_id, rng)
+        site = assemble_keep(site_id, rng, biome=biome)
     elif kind == "town":
         from nhc.sites.town import assemble_town
         kwargs: dict = {}

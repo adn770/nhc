@@ -14,6 +14,7 @@ import random
 import pytest
 
 from nhc.dungeon.model import SurfaceType, Terrain
+from nhc.sites._moat import within
 from nhc.sites._site import Enclosure, Site
 from nhc.sites.keep import (
     KEEP_DESCENT_PROBABILITY,
@@ -118,9 +119,13 @@ class TestKeepSurface:
         site = assemble_keep("k1", random.Random(1))
         assert _surface_count(site, SurfaceType.STREET) > 0
 
-    def test_surface_has_no_field(self):
-        site = assemble_keep("k1", random.Random(1))
-        assert _surface_count(site, SurfaceType.FIELD) == 0
+    def test_there_is_only_field_outside_the_wall(self):
+        for seed in range(12):
+            site = assemble_keep(f"k{seed}", random.Random(seed))
+            for x, y, t in site.surface.iter_world():
+                if t.surface_type is SurfaceType.FIELD:
+                    assert not within(
+                        site.enclosure.polygon, x + .5, y + .5)
 
     def test_building_footprint_not_street(self):
         site = assemble_keep("k1", random.Random(1))

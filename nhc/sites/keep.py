@@ -32,9 +32,10 @@ from nhc.sites._site import (
     is_clipped_corner_tile, outside_neighbour,
     paint_surface_doors, stamp_building_door,
 )
+from nhc.sites._moat import surround, within
 from nhc.sites._scenery import furnish_yard
 from nhc.sites._types import SiteTier
-from nhc.hexcrawl.model import DungeonRef
+from nhc.hexcrawl.model import Biome, DungeonRef
 
 
 # ── Keep tunable constants ───────────────────────────────────
@@ -48,13 +49,21 @@ from nhc.hexcrawl.model import DungeonRef
 # ``KEEP_FORTIFICATION_PADDING`` of courtyard space on each side.
 KEEP_FORTIFICATION_OUTER_WIDTH = 36
 KEEP_FORTIFICATION_OUTER_HEIGHT = 26
+# Squares of country beyond the wall, on every side: room for a moat
+# and for the way in. The wall starts after them and the margin.
+KEEP_COUNTRY = 7
+KEEP_WALL_ORIGIN = 1 + KEEP_COUNTRY
+# Some castles lack a corner, on the side where there are no buildings.
+KEEP_NOTCH_PROBABILITY = 0.45
+KEEP_NOTCH_MIN = 3
+KEEP_CORNERS = ("merlon", "diamond", "round", "crow")
 
 # Per-kind tier table. M6b only supports the default tier
 # (MEDIUM); future tiers grow when gameplay calls for it.
 KEEP_DIMS_BY_TIER: dict[SiteTier, tuple[int, int]] = {
     SiteTier.MEDIUM: (
-        KEEP_FORTIFICATION_OUTER_WIDTH + 2,
-        KEEP_FORTIFICATION_OUTER_HEIGHT + 2,
+        KEEP_FORTIFICATION_OUTER_WIDTH + 2 * KEEP_WALL_ORIGIN,
+        KEEP_FORTIFICATION_OUTER_HEIGHT + 2 * KEEP_WALL_ORIGIN,
     ),
 }
 
@@ -87,8 +96,8 @@ KEEP_FORTIFICATION_PADDING = 4       # tiles between the wall and
 # Building placement origin. Buildings live inside the
 # fortification interior with ``KEEP_FORTIFICATION_PADDING``
 # tiles between the wall and the nearest building.
-KEEP_MAIN_BUILDING_X_START = 1 + KEEP_FORTIFICATION_PADDING
-KEEP_MAIN_BUILDING_Y = 1 + KEEP_FORTIFICATION_PADDING
+KEEP_MAIN_BUILDING_X_START = KEEP_WALL_ORIGIN + KEEP_FORTIFICATION_PADDING
+KEEP_MAIN_BUILDING_Y = KEEP_WALL_ORIGIN + KEEP_FORTIFICATION_PADDING
 KEEP_GATE_COUNT_RANGE = (1, 2)
 KEEP_GATE_LENGTH_TILES = 3
 
@@ -98,7 +107,7 @@ KEEP_SPARSE_SHAPE = "rect"           # sparse = always small rect
 
 def assemble_keep(
     site_id: str, rng: random.Random,
-    *, tier: SiteTier = SiteTier.MEDIUM,
+    *, tier: SiteTier = SiteTier.MEDIUM, biome: Biome | None = None,
 ) -> Site:
     """Assemble a keep site.
 
@@ -164,7 +173,8 @@ def assemble_keep(
                 )
         b.validate()
 
-    enclosure = _build_fortification(rng)
+    enclosure = _build_fortification(
+        rng, max(b.base_rect.x2 for b in buildings))
     surface = _build_keep_surface(
         f"{site_id}_surface", buildings, enclosure,
     )
@@ -180,6 +190,7 @@ def assemble_keep(
     paint_surface_doors(site, SurfaceType.STREET)
     _place_keep_surface_npcs(site, rng)
     furnish_yard(site)
+    surround(site, biome)
     return site
 
 
@@ -414,46 +425,47 @@ def _place_entry_door(
     return (dx, dy)
 
 
-def _build_fortification(rng: random.Random) -> Enclosure:
-    """Axis-aligned fortification of fixed outer dimensions.
+def _build_fortification(rng: random.Random, built_to: int) -> Enclosure:
+    """Axis-aligned fortification of fixed outer dimensions, that may
+    lack a corner or two east of ``built_to``.
 
-    The polygon vertices are anchored at ``(1, 1)`` so the
-    ``Level`` reserves a 1-tile VOID margin around every
-    renderable element — see ``design/level_surface_layout.md``.
+    The polygon stands ``KEEP_COUNTRY`` tiles inside the 1-tile VOID
+    margin of the ``Level`` — see ``design/level_surface_layout.md``.
     Buildings are placed inside the courtyard at offsets that
     keep them ``KEEP_FORTIFICATION_PADDING`` tiles away from the
     wall regardless of the RNG draw, mirroring the town
     palisade pattern.
     """
-    min_x = 1
-    min_y = 1
-    max_x = 1 + KEEP_FORTIFICATION_OUTER_WIDTH
-    max_y = 1 + KEEP_FORTIFICATION_OUTER_HEIGHT
-    polygon = [
-        (min_x, min_y),
-        (max_x, min_y),
-        (max_x, max_y),
-        (min_x, max_y),
-    ]
+    min_x = min_y = KEEP_WALL_ORIGIN
+    max_x = min_x + KEEP_FORTIFICATION_OUTER_WIDTH
+    max_y = min_y + KEEP_FORTIFICATION_OUTER_HEIGHT
+    room = max_x - built_to - KEEP_NOTCH_MIN
+
+    def corner(y: int, down: int) -> list[tuple[int, int]]:
+        """An eastern corner, whole or cut out, from north to south."""
+        if (room < KEEP_NOTCH_MIN
+                or rng.random() >= KEEP_NOTCH_PROBABILITY):
+            return [(max_x, y)]
+        x = max_x - rng.randint(KEEP_NOTCH_MIN, min(room, 9))
+        inner = y + down * rng.randint(4, 7)
+        return [(x, y), (x, inner), (max_x, inner)][::down]
+
+    polygon = [(min_x, min_y), *corner(min_y, 1), *corner(max_y, -1),
+               (min_x, max_y)]
 
     gate_count = rng.randint(*KEEP_GATE_COUNT_RANGE)
-    # Gates are placed as (edge_midpoint_x, edge_midpoint_y, length)
-    # tuples; choose one or two polygon edges at random.
-    edges = list(range(4))
-    rng.shuffle(edges)
-    gates: list[tuple[int, int, int]] = []
-    for i in range(gate_count):
-        edge_idx = edges[i]
-        a = polygon[edge_idx]
-        b = polygon[(edge_idx + 1) % 4]
-        mx = (a[0] + b[0]) // 2
-        my = (a[1] + b[1]) // 2
-        gates.append((mx, my, KEEP_GATE_LENGTH_TILES))
+    # In the middle of one or two of the long sides, at random.
+    sides = [(a, b) for a, b in zip(polygon, polygon[1:] + polygon[:1])
+             if abs(a[0] - b[0]) + abs(a[1] - b[1]) >= 12]
+    rng.shuffle(sides)
+    gates = [((a[0] + b[0]) // 2, (a[1] + b[1]) // 2,
+              KEEP_GATE_LENGTH_TILES) for a, b in sides[:gate_count]]
 
     return Enclosure(
         kind="fortification",
         polygon=polygon,
         gates=gates,
+        corners=rng.choice(KEEP_CORNERS),
     )
 
 
@@ -487,7 +499,8 @@ def _build_keep_surface(
     # instead of cutting through one tile of it.
     for y in range(max(0, min_y), min(surface.height, max_y)):
         for x in range(max(0, min_x), min(surface.width, max_x)):
-            if (x, y) in blocked:
+            if (x, y) in blocked or not within(
+                    enclosure.polygon, x + 0.5, y + 0.5):
                 continue
             tile = Tile(
                 terrain=Terrain.FLOOR,
