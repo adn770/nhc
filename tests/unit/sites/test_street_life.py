@@ -55,6 +55,16 @@ def test_the_market_is_on_the_square():
     assert stalls >= 5
 
 
+def test_squares_are_for_more_than_markets():
+    seen: set[str] = set()
+    for n in range(40):
+        site = assemble_town(f"q{n}", random.Random(n), size_class="town")
+        seen |= {d.thing for d in site.surface.decor
+                 if site.surface.tile_at(d.x, d.y).surface_type
+                 is SurfaceType.STREET}
+    assert {"market-stall", "stocks", "carved-block", "harp", "fir"} <= seen
+
+
 def test_the_same_town_each_time():
     a, b = (assemble_town("x", random.Random(4), size_class="town")
             for _ in range(2))
