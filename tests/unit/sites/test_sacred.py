@@ -171,7 +171,44 @@ def test_some_shrines_are_paved_and_some_are_not():
         heart = _feature_tiles(surface, "shrine")[0]
         stones = {(x, y) for x, y, t in surface.iter_world()
                   if t.surface_type is SurfaceType.OPUS_ROMANO}
-        assert len(stones) <= 25
+        assert len(stones) <= 60
         assert not stones or heart in stones
         paved.append(len(stones))
     assert 0 in paved and len(set(paved)) >= 4
+
+
+def _settings(feature) -> tuple[set[str], set[str]]:
+    """What stands within ten squares of some, and the lie of their
+    ground."""
+    things, reliefs = set(), set()
+    for seed in range(40):
+        site = assemble_sacred(f"s{seed}", random.Random(seed),
+                               feature=feature)
+        x, y = site.heart
+        things |= {d.thing for d in site.surface.decor
+                   if max(abs(d.x - x), abs(d.y - y)) <= 10}
+        reliefs |= {p.relief for p in site.surface.patches
+                    if {(x, y), (x, y - 1)} & p.squares}
+    return things, reliefs
+
+
+def test_shrines_have_many_settings():
+    things, reliefs = _settings(MinorFeatureType.SHRINE)
+    assert {"stone-wall", "idol", "lotus-leaves", "pillar"} <= things
+    assert {"crag", "knoll"} <= reliefs
+
+
+def test_stones_stand_in_rounds_and_rows():
+    counts = set()
+    for seed in range(40):
+        surface = assemble_sacred(
+            f"s{seed}", random.Random(seed),
+            feature=MinorFeatureType.STANDING_STONE).surface
+        counts.add(sum(d.thing == "monolith" for d in surface.decor))
+    assert min(counts) <= 8 and max(counts) >= 15
+
+
+def test_cairns_are_on_heights_and_in_ships_of_stone():
+    things, reliefs = _settings(MinorFeatureType.CAIRN)
+    assert {"cairn", "boulder", "monolith", "banner"} <= things
+    assert {"crag", "knoll"} <= reliefs

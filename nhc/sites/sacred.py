@@ -9,11 +9,10 @@ from __future__ import annotations
 import random
 
 from nhc.hexcrawl.model import Biome, HexFeatureType, MinorFeatureType
+from nhc.sites._holy_places import holy_ground
 from nhc.sites._site import Site
 from nhc.sites._types import SiteTier
-from nhc.sites.places import (
-    assemble_place, holy_ground,
-)
+from nhc.sites.places import assemble_place
 
 
 _SACRED_MINOR_TAGS: dict[MinorFeatureType, str] = {
