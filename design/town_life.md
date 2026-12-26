@@ -102,7 +102,8 @@ Default day shape (per role family, tunable):
 | `NIGHT`   | home (despawn)      | the watch comes out    | thin out; few remain    |
 
 `NIGHT` is where the rhythm is most legible: the bustle empties, working folk are gone, and the watch
-becomes the dominant presence — all conveyed through behaviour, not lighting.
+becomes the dominant presence. They carry lanterns, as the crier does and one in two of whoever else
+is about, so they are seen coming (`nhc/sites/_lights.py`).
 
 ## Behaviours
 

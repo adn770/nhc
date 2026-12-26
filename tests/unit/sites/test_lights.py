@@ -8,11 +8,15 @@ import pytest
 from nhc.core.ecs import World
 from nhc.core.game import FOV_RADIUS_SURFACE, Game
 from nhc.dungeon.model import Decor, Level, Terrain, Tile
-from nhc.entities.components import Position, StatusEffect
+from nhc.entities.components import (
+    AI, PatrolRoute, Position, StatusEffect,
+)
 from nhc.hexcrawl.model import Biome, TimeOfDay
 from nhc.hexcrawl.weather import Sky, Weather
 from nhc.rendering.things import THINGS
-from nhc.sites._lights import LAMPS, glows_of, lamps_msg, lights_of, lit, sky_msg
+from nhc.sites._lights import (
+    LAMPS, carried, glows_of, lamps_msg, lights_of, lit, sky_msg,
+)
 from nhc.sites._site import assemble_site
 
 
@@ -185,3 +189,54 @@ def test_the_browser_is_told_only_of_the_lamps_one_has_seen():
     assert lamps_msg(level) is None
     _seen_underground(level)
     assert lamps_msg(level)["lights"] == [(6, 4, LAMPS["torch"])]
+
+
+def _somebody(world, x, y, faction="human", where="hall", **parts):
+    return world.create_entity({
+        "AI": AI(faction=faction), "Position": Position(x, y, where),
+        **parts})
+
+
+def test_who_carries_a_light():
+    world, level = World(), _hall()
+    _somebody(world, 5, 5, "beast")
+    _somebody(world, 6, 5, "human", where="another")
+    assert not carried(world, level, all_of_them=True)
+    folk = {(x, 3) for x in range(5, 15)}
+    for x, y in sorted(folk):
+        _somebody(world, x, y)
+    assert {(x, y) for x, y, _ in carried(world, level, True)} == folk
+    assert 0 < len(carried(world, level)) < len(folk)
+    # The watch has one always.
+    guard = World()
+    for x in (5, 6):
+        _somebody(guard, x, 3, PatrolRoute=PatrolRoute())
+    assert len(carried(guard, level)) == 2
+
+
+def test_the_browser_is_not_told_of_a_light_that_is_out_of_sight():
+    level, world = _hall(), World()
+    _somebody(world, 6, 4)
+    _somebody(world, 30, 4)
+    assert lamps_msg(level, world) is None
+    _seen_underground(level)
+    assert [at[:2] for at in lamps_msg(level, world)["lights"]] == [(6, 4)]
+
+
+def test_one_with_a_light_is_seen_coming():
+    level = _hall()
+    game = Game.__new__(Game)
+    game.world = World()
+    game.player_id = game.world.create_entity(
+        {"Position": Position(4, 4, "hall")})
+    foe = _somebody(game.world, 14, 4, "beast")
+    game.level, game._active_site = level, None
+    game.renderer = SimpleNamespace(edge_doors=False,
+                                    add_message=lambda text: None)
+    game._seen_creatures = set()
+    game.sky = lambda: None
+    game._update_fov()
+    assert not level.tile_at(14, 4).visible
+    game.world.get_component(foe, "AI").faction = "cultist"
+    game._update_fov()
+    assert level.tile_at(14, 4).visible

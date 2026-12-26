@@ -1617,9 +1617,9 @@ class WebClient(GameClient):
         if sky is not None:
             state_msg["sky"] = sky_msg(
                 sky, self._hex_game._active_site,
-                getattr(self._hex_game, "wisp", None))
+                getattr(self._hex_game, "wisp", None), world)
             dynamic["sky"] = _sky_label(sky, hour=True)
-        elif (lamps := lamps_msg(level)) is not None:
+        elif (lamps := lamps_msg(level, world)) is not None:
             state_msg["sky"] = lamps
         clips = self._gather_clips(level)
         if clips:

@@ -8,6 +8,7 @@ from nhc.rendering.emit.rooftops import on_the_roofs
 from nhc.rendering.things import FEATURE_THINGS
 
 if TYPE_CHECKING:
+    from nhc.core.ecs import World
     from nhc.core.night_ticks import Wisp
     from nhc.dungeon.model import Level
     from nhc.hexcrawl.weather import Sky
@@ -32,6 +33,9 @@ _LIVED_IN = frozenset({
     "town", "farm", "cottage", "mansion", "keep", "temple", "tower",
     "mage_residence"})
 _BY_THE_DOOR = 2
+#: Those who do not see in the dark, and so carry a light.
+_CARRY = frozenset({"human", "cultist", "guardhouse"})
+_IN_THE_HAND = 2
 
 
 def lamps_in(level: "Level") -> list[Light]:
@@ -56,6 +60,24 @@ def lights_of(site: "Site") -> list[Light]:
     return found
 
 
+def carried(world: "World", level: "Level", all_of_them: bool = False,
+            ) -> list[Light]:
+    """The lights that go about: the watch and the crier have one, and so
+    has one in two of the others; underground, every one of them."""
+    return [
+        (at.x, at.y, _IN_THE_HAND)
+        for eid, ai, at in world.query("AI", "Position")
+        if at is not None and at.level_id == level.id
+        and (world.has_component(eid, "PatrolRoute")
+             or ai.faction in _CARRY and (all_of_them or eid % 2))]
+
+
+def _in_sight(level: "Level", lights: list[Light]) -> list[Light]:
+    """Only these are told of: a light must not give away who has it."""
+    return [(x, y, far) for x, y, far in lights
+            if (tile := level.tile_at(x, y)) is not None and tile.visible]
+
+
 def glows_of(site: "Site") -> list[tuple[float, float, float]]:
     """What the browser shows alight: the lamps, and some of the windows
     in the roofs, which light nobody but themselves."""
@@ -68,22 +90,29 @@ def glows_of(site: "Site") -> list[tuple[float, float, float]]:
     return [*lights_of(site), *windows]
 
 
-def sky_msg(sky: "Sky", site: "Site", wisp: "Wisp | None" = None) -> dict:
+def sky_msg(sky: "Sky", site: "Site", wisp: "Wisp | None" = None,
+            world: "World | None" = None) -> dict:
     """What the browser needs to draw the sky over a place."""
     out: dict = {"weather": sky.weather.value, "hour": sky.hour.name.lower()}
     if sky.dark:
         out["lights"] = glows_of(site)
+        if world is not None:
+            out["lights"] += _in_sight(
+                site.surface, carried(world, site.surface))
         out["fireflies"] = sky.fireflies and site.kind != "town"
         if wisp is not None:
             out["wisp"] = wisp.at
     return out
 
 
-def lamps_msg(level: "Level") -> dict | None:
+def lamps_msg(level: "Level", world: "World | None" = None,
+              ) -> dict | None:
     """What the browser needs to draw the lamps of a floor under a roof
     or underground: only those that somebody has seen."""
     seen = [(x, y, far) for x, y, far in lamps_in(level)
             if (tile := level.tile_at(x, y)) is not None and tile.explored]
+    if world is not None:
+        seen += _in_sight(level, carried(world, level, all_of_them=True))
     if not seen:
         return None
     return {"weather": "clear", "hour": "indoors", "lights": seen}

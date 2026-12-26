@@ -640,16 +640,19 @@ class Game:
     ) -> set[tuple[int, int]]:
         """What is too far off to be seen in the dark, but for a light
         that is near it."""
-        from nhc.sites._lights import lamps_in, lights_of, lit
+        from nhc.sites._lights import carried, lamps_in, lights_of, lit
         status = self.world.get_component(self.player_id, "StatusEffect")
         if status is not None and status.blinded > 0:
             return set()
         sky = self.sky()
         if sky is None:
-            far, lights = LAMPLIGHT_SIGHT, lamps_in(self.level)
+            far = LAMPLIGHT_SIGHT
+            lights = lamps_in(self.level) + carried(
+                self.world, self.level, all_of_them=True)
         elif sky.dark:
             far = sky.sight(_fov_radius_for_level(self.level), lit=True)
-            lights = lights_of(self._active_site)
+            lights = lights_of(self._active_site) + carried(
+                self.world, self.level)
         else:
             return set()
         if far <= radius or not lights:
