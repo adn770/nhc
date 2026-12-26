@@ -2467,6 +2467,16 @@ items:
     gender: "m"
     short: "un petit mirall de plata"
     long: "Un mirall de plata polit de la mida d'un palmell."
+  ladder:
+    name: "Escala de Mà"
+    gender: "f"
+    short: "una escala de mà"
+    long: "Una escala de fusta. Fa nosa a tot arreu, fins que hi ha un mur."
+  plank:
+    name: "Tauló"
+    gender: "m"
+    short: "un tauló"
+    long: "Un tauló gruixut, prou llarg per passar per sobre de dues passes de no-res."
   pole:
     name: "Pal"
     gender: "m"
@@ -3814,6 +3824,8 @@ wall:
   title: "El mur fa el doble que tu."
   leave_it: "Deixar-ho córrer"
   climb: "Llançar-hi el ganxo i saltar-lo"
+  set_ladder: "Recolzar-hi l'escala i passar"
+  by_ladder: "Puges per l'escala, l'estires amunt i baixes per l'altra banda."
   over: "El ganxo aguanta. Amunt per una banda i avall per l'altra."
   fell: "El ganxo es deixa anar, i tu amb ell. (-{damage} PV)"
 
@@ -3829,6 +3841,9 @@ shove:
   lava: "{target} ensopega i fica els peus a la roca fosa. (-{damage} PV)"
 
 brink:
+  title_lava: "Roca fosa. L'aire hi tremola."
+  lay: "Posar-hi el tauló"
+  laid: "Deixes caure el tauló d'una banda a l'altra. Cruix, però aguanta."
   title: "Aquí s'acaba el terra. Molt avall, alguna cosa lluu."
   step_back: "Fer un pas enrere"
   climb: "Baixar-hi amb la corda"

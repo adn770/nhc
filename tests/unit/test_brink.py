@@ -8,15 +8,18 @@ from types import SimpleNamespace
 import pytest
 
 from nhc.core.actions import BumpAction, HoldAction
-from nhc.core.actions._brink import LeapAction, at_the_brink
+from nhc.core.actions._brink import (
+    LayPlankAction, LeapAction, at_the_brink,
+)
 from nhc.core.ecs import World
-from nhc.core.events import CreatureDied, LevelEntered
+from nhc.core.events import CreatureDied, FurnitureUsed, LevelEntered
 from nhc.core.game import Game
 from nhc.dungeon.model import Level, Rect, Room, Terrain, Tile
 from nhc.entities.components import (
     AI, Description, Health, Inventory, Player, Position, RegistryId, Stats,
 )
 from nhc.i18n import init
+from nhc.rendering.things import worn
 from nhc.utils.rng import set_seed
 
 
@@ -186,3 +189,53 @@ def test_those_said_to_fly_exist():
     EntityRegistry.discover_all()
     for kind in AIRBORNE:
         assert EntityRegistry.get_creature(kind)
+
+
+def _bump_with(answer, ahead=Terrain.CHASM, pack=("plank",), wide=1):
+    world, level, hero = scene(ahead, *pack)
+    if wide > 1:
+        wider = Level.create_empty("d", "d", 2, 8, 3)
+        for x in range(8):
+            wider.set_tile(x, 1, Tile(
+                ahead if 3 <= x < 3 + wide else Terrain.FLOOR))
+        level = wider
+    seen: list = []
+    out = at_the_brink(world, level, BumpAction(hero, 1, 0),
+                       ask(answer, seen))
+    return world, level, hero, out, seen
+
+
+@pytest.mark.parametrize("ahead", [Terrain.CHASM, Terrain.LAVA])
+@pytest.mark.parametrize("wide", [1, 2])
+def test_a_plank_makes_a_way_over(ahead, wide):
+    world, level, hero, out, seen = _bump_with("lay", ahead, wide=wide)
+    assert isinstance(out, LayPlankAction)
+    assert ("jump" in seen[0]) is (ahead is Terrain.CHASM)
+    before = worn(level)
+    assert asyncio.run(out.validate(world, level))
+    events = run(out, world, level)
+    assert any(isinstance(e, FurnitureUsed) for e in events)
+    assert all(level.tile_at(x, 1).walkable for x in range(3, 3 + wide))
+    assert not world.get_component(hero, "Inventory").slots
+    (board,) = level.decor
+    assert board.long == wide
+    assert board.x + board.dx == 3 + (wide - 1) / 2
+    assert worn(level) != before, "the floor is drawn again"
+    assert level.tile_at(3, 1).terrain is ahead, "the hole is still there"
+    step = BumpAction(hero, 1, 0)
+    assert at_the_brink(world, level, step, ask("jump", [])) is step
+
+
+def test_a_plank_is_not_that_long():
+    *_, seen = _bump_with("back", wide=3)
+    assert seen == [["back", "jump"]]
+    *_, out, seen = _bump_with("lay", Terrain.LAVA, wide=3)
+    assert isinstance(out, HoldAction) and not seen
+
+
+def test_a_plank_needs_something_to_lie_on():
+    world, level, hero = scene(Terrain.CHASM, "plank")
+    level.set_tile(4, 1, Tile(Terrain.WALL))
+    seen: list = []
+    at_the_brink(world, level, BumpAction(hero, 1, 0), ask("back", seen))
+    assert seen == [["back", "jump"]]

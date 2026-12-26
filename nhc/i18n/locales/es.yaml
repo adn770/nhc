@@ -2333,6 +2333,14 @@ items:
     name: "Espejo"
     short: "un pequeño espejo de plata"
     long: "Un espejo de plata pulida del tamaño de una palma."
+  ladder:
+    name: "Escalera de Mano"
+    short: "una escalera de mano"
+    long: "Una escalera de madera. Estorba en todas partes, hasta que hay un muro."
+  plank:
+    name: "Tablón"
+    short: "un tablón"
+    long: "Un tablón grueso, lo bastante largo para pasar sobre dos pasos de nada."
   pole:
     name: "Palo"
     short: "un palo de tres metros"
@@ -3533,6 +3541,8 @@ wall:
   title: "El muro te dobla en altura."
   leave_it: "Dejarlo estar"
   climb: "Lanzar el gancho y saltarlo"
+  set_ladder: "Apoyar la escalera y pasar"
+  by_ladder: "Subes por la escalera, tiras de ella y bajas por el otro lado."
   over: "El gancho aguanta. Arriba por un lado y abajo por el otro."
   fell: "El gancho se suelta, y tú con él. (-{damage} PV)"
 
@@ -3548,6 +3558,9 @@ shove:
   lava: "{target} tropieza y mete los pies en la roca fundida. (-{damage} PV)"
 
 brink:
+  title_lava: "Roca fundida. El aire tiembla encima."
+  lay: "Poner el tablón"
+  laid: "Dejas caer el tablón de un lado al otro. Cruje, pero aguanta."
   title: "Aquí se acaba el suelo. Muy abajo, algo brilla."
   step_back: "Dar un paso atrás"
   climb: "Bajar con la cuerda"

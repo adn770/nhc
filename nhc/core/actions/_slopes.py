@@ -47,12 +47,12 @@ def from_above(world: "World", level: "Level", one: int, other: int) -> int:
 
 
 def _holds_on(world: "World", actor: int) -> bool:
-    from nhc.core.actions._brink import _has_a_line
+    from nhc.core.actions._brink import _carried, _has_a_line
     status = world.get_component(actor, "StatusEffect")
     if status is not None and (status.levitating > 0 or status.flying > 0):
         return True
     stats = world.get_component(actor, "Stats")
-    return (_has_a_line(world, actor)
+    return (_has_a_line(world, actor) or _carried(world, actor, "ladder")
             or d20() + getattr(stats, "dexterity", 0) >= HOLD)
 
 

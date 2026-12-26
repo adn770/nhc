@@ -149,6 +149,8 @@ ITEM_PRICES: dict[str, int] = {
     # --- Tools & equipment ---
     "rope":                10,
     "rope_ladder":         10,
+    "ladder":              5,
+    "plank":               2,
     "grappling_hook":      10,
     "pole":                5,
     "chain":               10,

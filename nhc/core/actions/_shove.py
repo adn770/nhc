@@ -50,8 +50,7 @@ def over_the_edge(world: "World", level: "Level", actor: int, target: int,
     off_a_crag = tile is not None and cliffs(level, b.x, b.y) > cliffs(
         level, *beyond)
     if (tile is None or tile.feature
-            or not off_a_crag
-            and tile.terrain not in (Terrain.CHASM, Terrain.LAVA)
+            or not off_a_crag and not tile.is_hole
             or 0 in (b.x - a.x, b.y - a.y)
             and edge_blocks_movement(level, (b.x, b.y), beyond)
             or _keeps_off_the_ground(world, target)):

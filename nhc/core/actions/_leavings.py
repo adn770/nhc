@@ -60,6 +60,14 @@ def untie(spot: Spot) -> Outcome:
     return found(spot, spot.drop([("rope", 1.0)])), True
 
 
+def take_ladder(spot: Spot) -> Outcome:
+    return found(spot, spot.drop([("ladder", 1.0)])), True
+
+
+def take_plank(spot: Spot) -> Outcome:
+    return found(spot, spot.drop([("plank", 1.0)])), True
+
+
 def turn_valve(spot: Spot) -> Outcome:
     roll = d20()
     if roll <= 5:
@@ -157,7 +165,8 @@ def stand_in_light(spot: Spot) -> Outcome:
 
 WORKS: dict[str, Callable[[Spot], Outcome]] = {
     "take torch": take_torch, "drain lantern": drain_lantern,
-    "bend bars": bend_bars, "untie": untie, "valve": turn_valve,
+    "bend bars": bend_bars, "untie": untie, "ladder": take_ladder,
+    "plank": take_plank, "valve": turn_valve,
     "part": part_ferns, "brine": scrape_salt, "reflection": look_in_puddle,
     "snap": snap_stone, "channel": drink_from_channel,
     "pads": look_under_pads, "speak": speak_from_dais,

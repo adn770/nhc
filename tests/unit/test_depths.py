@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import pytest
 
+from nhc.core.actions._brink import gap
 from nhc.dungeon.bridges import BRIDGES
 from nhc.dungeon.depths import _pieces, open_up
 from nhc.dungeon.generator import GenerationParams
 from nhc.dungeon.model import Level, Rect, Room, Terrain, Tile
 from nhc.dungeon.pipeline import generate_level
+from nhc.entities.registry import EntityRegistry
 
 
 def _hall(wide: int, high: int):
@@ -33,7 +35,8 @@ def test_a_hole_in_the_middle_is_gone_round():
     level, room = _hall(9, 9)
     dug = open_up(level, room, _mask(
         level, lambda x, y: 3 <= x <= 7 and 3 <= y <= 7), Terrain.CHASM)
-    assert dug == 25 and not level.decor
+    assert dug == 25
+    assert not any(d.thing in BRIDGES for d in level.decor)
     assert len(_pieces(_dry(level))) == 1
 
 
@@ -85,3 +88,33 @@ def test_every_floor_can_be_walked_from_end_to_end(theme):
             if t.terrain in (Terrain.CHASM, Terrain.LAVA)}
         assert len(_pieces(ways)) == len(_pieces(holes_too)), seed
     assert holes >= 8
+
+
+def test_a_chest_on_a_rock_is_within_a_planks_reach():
+    EntityRegistry.discover_all()
+    with_chest = with_plank = 0
+    for n in range(30):
+        level, room = _hall(11, 11)
+        level.id = f"d{n}"
+        open_up(level, room, _mask(
+            level, lambda x, y: 4 <= x <= 8 and 4 <= y <= 8), Terrain.CHASM)
+        # One more, right beside it.
+        open_up(level, room, _mask(level, lambda x, y: x > 8), Terrain.LAVA)
+        things = {d.thing: d for d in level.decor}
+        if "chest" not in things:
+            assert "plank" not in things
+            continue
+        with_chest += 1
+        with_plank += "plank" in things
+        chest = things["chest"]
+        rock = level.tile_at(chest.x, chest.y)
+        assert not rock.walkable and chest.holds
+        # From some edge, one plank gets one to where it can be opened.
+        ways = [gap(level, (chest.x + i * n, chest.y + j * n), (-i, -j))
+                for n in (2, 3)
+                for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                if (chest.x + i * n, chest.y + j * n) in _dry(level)]
+        assert any(ways)
+        for item, _ in chest.holds:
+            assert item == "gold" or EntityRegistry.get_item(item)
+    assert 5 < with_chest < 25 and 0 < with_plank < with_chest

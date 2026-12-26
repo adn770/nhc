@@ -318,7 +318,8 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
     _p("stork-nest", "niu de cigonya", "nido de cigüeña", turns=False),
   ),
   "Ways and workings": (
-    _t("ladder", _K.Ladder, "escala de mà", "escalera de mano"),
+    _t("ladder", _K.Ladder, "escala de mà", "escalera de mano",
+       use="ladder"),
     _p("ladder-down", "forat amb escala", "agujero con escalera"),
     _t("trapdoor", _K.Trapdoor, "trapa", "trampilla"),
     _t("hole", _K.Trapdoor, "forat", "agujero", PLAN,
@@ -373,7 +374,8 @@ _ROWS: dict[str, tuple[Thing, ...]] = {
     _p("statue-bridge", "pont amb estàtues", "puente con estatuas",
        grows=True, flat=True,
        use="under bridge"),
-    _p("plank", "tauló", "tablón de paso", grows=True, flat=True),
+    _p("plank", "tauló", "tablón de paso", grows=True, flat=True,
+       use="plank"),
     _p("steps", "graons", "escalones", grows=True, flat=True),
     _p("dais", "tarima", "tarima", turns=False, grows=True, flat=True,
        use="speak"),
@@ -859,6 +861,7 @@ AFTER_USE: dict[str, str] = {
     "cobweb": "", "orb-web": "torn-web", "funnel-web": "torn-web",
     "sheet-web": "torn-web", "web-curtain": "torn-web",
     "cocoon": "torn-web", "webbed-tree": "tree",
+    "ladder": "", "plank": "",
     "torch": "", "rope": "", "bars": "", "coins": "", "eggs": "nest",
     "mushroom": "", "flowers": "", "lotus-flower": "lotus-leaves",
     "hanging-herbs": "", "hanging-meat": "", "berry-bush": "bush",
@@ -879,9 +882,11 @@ def seen_as(thing: str, used: bool) -> str:
 def worn(level: "Level") -> int:
     """How many things of a level no longer look as they did."""
     decor, spent = getattr(level, "decor", ()), getattr(level, "spent", ())
-    # Nothing is blasted till a storm does it.
+    # Nothing is blasted till a storm does it, and a duckboard is only
+    # ``used`` if the hero has laid it (``_brink.py``).
     return sum((d.used and d.thing in AFTER_USE)
-               + (d.thing == "blasted-tree") for d in decor) + sum(
+               + (d.thing == "blasted-tree")
+               + (d.used and d.thing == "duckboard") for d in decor) + sum(
         FEATURE_THINGS.get(tile.feature or "", ("",))[0] in AFTER_USE
         for at in spent if (tile := level.tile_at(*at)) is not None)
 

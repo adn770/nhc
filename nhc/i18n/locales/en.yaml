@@ -2258,6 +2258,14 @@ items:
     name: "Mirror"
     short: "a small silver mirror"
     long: "A palm-sized polished silver mirror. Useful for peeking around corners."
+  ladder:
+    name: "Ladder"
+    short: "a ladder"
+    long: "A wooden ladder. In the way everywhere, until there is a wall."
+  plank:
+    name: "Plank"
+    short: "a plank"
+    long: "A thick plank, long enough to walk over two paces of nothing."
   pole:
     name: "Pole"
     short: "a ten-foot pole"
@@ -3447,6 +3455,8 @@ wall:
   title: "The wall is twice your height."
   leave_it: "Leave it"
   climb: "Throw the hook and climb over"
+  set_ladder: "Lean the ladder on it and cross"
+  by_ladder: "Up the ladder, pull it after you, and down the other side."
   over: "The hook holds. Up one side, and down the other."
   fell: "The hook comes loose, and so do you. (-{damage} HP)"
 
@@ -3462,6 +3472,9 @@ shove:
   lava: "{target} stumbles into the molten rock. (-{damage} HP)"
 
 brink:
+  title_lava: "Molten rock. The air shivers over it."
+  lay: "Lay the plank across"
+  laid: "You let the plank fall from one side to the other. It creaks, but holds."
   title: "The floor ends here. Far below, something glimmers."
   step_back: "Step back"
   climb: "Climb down on the rope"

@@ -771,6 +771,7 @@ class Tile:
     door_style: str = ""  # what the door is made of, for maps that draw
                           # doors: "iron", "stone"... (see DOOR_STYLES)
     blocked: bool = False  # furniture stands here (``settle.py``)
+    boarded: bool = False  # a plank was laid over the hole here
 
     @classmethod
     def empty(cls) -> Tile:
@@ -791,7 +792,14 @@ class Tile:
         # (slots of older saves lack the field)
         if getattr(self, "blocked", False):
             return False
-        return self.terrain in (Terrain.FLOOR, Terrain.WATER, Terrain.GRASS)
+        return (self.terrain in (Terrain.FLOOR, Terrain.WATER, Terrain.GRASS)
+                or getattr(self, "boarded", False))
+
+    @property
+    def is_hole(self) -> bool:
+        """A chasm or lava that nobody has laid a plank over."""
+        return (self.terrain in (Terrain.CHASM, Terrain.LAVA)
+                and not getattr(self, "boarded", False))
 
     @property
     def blocks_sight(self) -> bool:

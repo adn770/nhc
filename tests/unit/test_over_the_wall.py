@@ -87,3 +87,13 @@ def test_there_are_no_walls_on_the_map_of_the_land():
     world, _, hero = _scene()
     step = BumpAction(hero, 1, 0)
     assert wall.at_the_wall(world, None, step, None) is step
+
+
+@pytest.mark.parametrize("theme", ["dungeon", "mansion"])
+def test_a_ladder_needs_no_luck_and_minds_no_hedge(monkeypatch, theme):
+    monkeypatch.setattr(wall, "d20", lambda: 1)
+    scene = world, level, hero = _scene("ladder")
+    level.metadata.theme = theme
+    asyncio.run(_bump(scene).execute(world, level))
+    assert world.get_component(hero, "Position").x == 3
+    assert world.get_component(hero, "Health").current == 20

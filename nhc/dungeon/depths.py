@@ -2,11 +2,13 @@
 
 Nobody walks over either, so a hole is dug only where one can still get
 from any way out of the room to any other: round it, or by a bridge laid
-across it. What does not fit is dug smaller, or not at all.
+across it. What does not fit is dug smaller, or not at all. In the middle
+of some there is a chest on a rock, for whoever brings a plank.
 """
 
 from __future__ import annotations
 
+import random
 from collections.abc import Iterable
 
 from nhc.dungeon.bridges import LONGEST, over_pool
@@ -18,6 +20,7 @@ Square = tuple[int, int]
 
 SMALLEST = 4            # squares of a hole
 MOST = 0.6              # of the floor of a room
+ISLETS = 0.5            # how many holes have one, of those it fits in
 _NAMES = {Terrain.CHASM: "chasm", Terrain.LAVA: "lava"}
 
 
@@ -104,6 +107,11 @@ def open_up(level: Level, room: Room, mask: list[list[bool]],
     if len(_pieces(floor)) != 1:
         return 0
     keep = _ways_out(level, floor)
+    for chest in level.decor:
+        # A second hole must not take the edge from which one reaches it.
+        if level.tile_at(chest.x, chest.y).blocked:
+            keep |= {(chest.x + i * n, chest.y + j * n)
+                     for i, j in _sides((0, 0)) for n in (1, 2, 3)}
     hole = _broad({(x, y) for x, y in floor - keep
                    if mask[y][x]
                    and level.tile_at(x, y).terrain is Terrain.FLOOR})
@@ -115,6 +123,7 @@ def open_up(level: Level, room: Room, mask: list[list[bool]],
                 _dig(level, hole - set(way), terrain)
                 if way:
                     _lay(level, room, way, terrain)
+                _leave_a_chest(level, room, hole - set(way), dry | set(way))
                 return len(hole) - len(way)
         hole = _broad(_smaller(hole))
     return 0
@@ -136,3 +145,34 @@ def _lay(level: Level, room: Room, way: list[Square],
         over_pool(f"{level.id}:{room.id}", _NAMES[terrain], False), x, y,
         facing="south" if along else "east",
         dx=off if along else 0.0, dy=0.0 if along else off, long=long))
+
+
+def _leave_a_chest(level: Level, room: Room, hole: set[Square],
+                   dry: set[Square]) -> None:
+    """Put a chest on a rock in a hole, a plank's length from the edge,
+    and now and then the plank."""
+    rng = random.Random(f"{level.id}:{room.id}:islet")
+    if rng.random() >= ISLETS:
+        return
+    rocks = [
+        (x, y) for x, y in sorted(hole)
+        if all((x + i, y + j) in hole
+               for i in (-1, 0, 1) for j in (-1, 0, 1))
+        and any((x + 2 * i, y + 2 * j) in hole and (x + 3 * i, y + 3 * j)
+                in dry or (x + 2 * i, y + 2 * j) in dry
+                for i, j in _sides((0, 0)))]
+    if not rocks:
+        return
+    x, y = rng.choice(rocks)
+    rock = level.tile_at(x, y)
+    rock.terrain, rock.blocked = Terrain.FLOOR, True
+    level.decor.append(Decor(
+        "chest", x, y, facing="south", holds=(
+            ("gold", f"{level.depth + 2}d10"),
+            (rng.choice(("gem_garnet", "gem_topaz", "potion_healing",
+                         "scroll_identify")), ""))))
+    free = [(x, y) for x, y in sorted(dry - _ways_out(level, dry))
+            if {(x - 1, y), (x + 1, y)} <= dry]
+    if free and rng.random() < 0.7:
+        level.decor.append(Decor(
+            "plank", *rng.choice(free), long=2, turn=rng.uniform(-25, 25)))

@@ -1,5 +1,5 @@
 """Walls about a site: they are in the way, unless one has a hook and
-the nerve to climb them."""
+the nerve to climb them, or a ladder, which needs no nerve."""
 
 from __future__ import annotations
 
@@ -34,19 +34,22 @@ def walled_off(level: "Level", a: tuple[int, int],
 class ClimbWallAction(Action):
     """Up one side of a wall and down the other, or back down."""
 
-    def __init__(self, actor: int, to: tuple[int, int]) -> None:
+    def __init__(self, actor: int, to: tuple[int, int],
+                 ladder: bool = False) -> None:
         super().__init__(actor)
         self.to = to
+        self.ladder = ladder
 
     async def validate(self, world: "World", level: "Level") -> bool:
         return True
 
     async def execute(self, world: "World", level: "Level") -> list[Event]:
         stats = world.get_component(self.actor, "Stats")
-        if d20() + getattr(stats, "dexterity", 0) >= HOLD:
+        if self.ladder or d20() + getattr(stats, "dexterity", 0) >= HOLD:
             pos = world.get_component(self.actor, "Position")
             pos.x, pos.y = self.to
-            return [MessageEvent(text=t("wall.over"))]
+            return [MessageEvent(text=t(
+                "wall.by_ladder" if self.ladder else "wall.over"))]
         health = world.get_component(self.actor, "Health")
         hurt = 0
         if health is not None:
@@ -71,12 +74,14 @@ def at_the_wall(
     there = (pos.x + action.dx, pos.y + action.dy)
     if not walled_off(level, (pos.x, pos.y), there):
         return action
-    if level.metadata.theme in HEDGED:
-        return HoldAction(action.actor, t("wall.hedge"))
     pack = world.get_component(action.actor, "Inventory")
-    hooked = any(
-        (known := world.get_component(item, "RegistryId")) is not None
-        and known.item_id in HOOKS for item in (pack.slots if pack else ()))
+    carried = {
+        known.item_id for item in (pack.slots if pack else ())
+        if (known := world.get_component(item, "RegistryId")) is not None}
+    ladder = "ladder" in carried
+    if level.metadata.theme in HEDGED and not ladder:
+        return HoldAction(action.actor, t("wall.hedge"))
+    hooked = ladder or not HOOKS.isdisjoint(carried)
     if not hooked or action.dx and action.dy:
         return HoldAction(action.actor, t("wall.in_the_way"))
     tile = level.tile_at(*there)
@@ -87,7 +92,8 @@ def at_the_wall(
     if prompt_fn is None:
         return HoldAction(action.actor, t("wall.in_the_way"))
     choice = prompt_fn(t("wall.title"), [
-        ("back", t("wall.leave_it")), ("climb", t("wall.climb"))])
+        ("back", t("wall.leave_it")),
+        ("climb", t("wall.set_ladder" if ladder else "wall.climb"))])
     if choice == "climb":
-        return ClimbWallAction(action.actor, there)
+        return ClimbWallAction(action.actor, there, ladder)
     return HoldAction(action.actor)
