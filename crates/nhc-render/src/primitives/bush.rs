@@ -133,6 +133,14 @@ const BUSH_LOBE_COUNT_SALT: i32 = 13127;
 const BUSH_CLUSTER_RADIUS_SALT: i32 = 13147;
 const BUSH_CENTER_X_SALT: i32 = 13163;
 const BUSH_CENTER_Y_SALT: i32 = 13183;
+const BUSH_SHIFT_X_SALT: i32 = 14407;
+const BUSH_SHIFT_Y_SALT: i32 = 14419;
+const BUSH_GROWTH_SALT: i32 = 14431;
+
+const BUSH_SHIFT: f64 = 0.24 * CELL;
+/// At the most a bush still fits in its atlas surface.
+const BUSH_GROWTH_MIN: f64 = 0.75;
+const BUSH_GROWTH_MAX: f64 = 1.40;
 
 /// Approximate a circle as a 32-segment polygon (matches
 /// Shapely's ``Point.buffer(r)`` default of ``quad_segs=8`` →
@@ -365,10 +373,10 @@ pub fn paint_bush(painter: &mut dyn Painter, tiles: &[(i32, i32)]) {
 
 fn paint_bush_tile(painter: &mut dyn Painter, tx: i32, ty: i32) {
     let bucket = bucket_for_tile(tx, ty);
-    // Anchor at the literal tile centre; the bucket template
-    // carries its own centre-offset jitter at atlas-local coords.
-    let cx = ((f64::from(tx) + 0.5) * CELL) as f32;
-    let cy = ((f64::from(ty) + 0.5) * CELL) as f32;
+    // Off the centre of its square, or many of them read as a grid.
+    let (sx, sy) = bush_shift(tx, ty);
+    let cx = ((f64::from(tx) + 0.5) * CELL + sx) as f32;
+    let cy = ((f64::from(ty) + 0.5) * CELL + sy) as f32;
     let filter = anchor_hsl_filter(tx, ty);
     let key = SpriteCacheKey {
         kind: u32::from(FixtureKind::Bush.0),
@@ -387,6 +395,20 @@ fn paint_bush_tile(painter: &mut dyn Painter, tx: i32, ty: i32) {
     painter.pop_filter();
 }
 
+/// How far from the centre of its square a bush grows, in pixels.
+fn bush_shift(tx: i32, ty: i32) -> (f64, f64) {
+    (
+        well::hash_norm(tx, ty, BUSH_SHIFT_X_SALT) * BUSH_SHIFT,
+        well::hash_norm(tx, ty, BUSH_SHIFT_Y_SALT) * BUSH_SHIFT,
+    )
+}
+
+/// How large the bushes of a bucket are, to those of the constants.
+fn bush_growth(bx: i32, by: i32) -> f64 {
+    let u = well::hash_unit(bx, by, BUSH_GROWTH_SALT);
+    BUSH_GROWTH_MIN + u * (BUSH_GROWTH_MAX - BUSH_GROWTH_MIN)
+}
+
 /// Paint one canopy-bucket template onto the per-render atlas
 /// surface, centred at `(BUSH_ATLAS_SIZE / 2, …)` plus the
 /// bucket's jitter offset. All geometric inputs key on `bucket`
@@ -401,11 +423,12 @@ fn paint_bush_template(painter: &mut dyn Painter, bucket: u32) {
     let cy = local_centre + dy;
 
     let n = lobe_count(bx, by);
-    let cluster_r = cluster_radius(bx, by);
+    let grown = bush_growth(bx, by);
+    let cluster_r = cluster_radius(bx, by) * grown;
 
     let canopy_lobes = lobe_circles(
         cx, cy, bx, by, BUSH_CANOPY_SHAPE_SALT,
-        n, BUSH_CANOPY_LOBE_RADIUS, cluster_r,
+        n, BUSH_CANOPY_LOBE_RADIUS * grown, cluster_r,
         BUSH_CANOPY_LOBE_RADIUS_JITTER,
         BUSH_CANOPY_LOBE_OFFSET_JITTER,
         BUSH_CANOPY_LOBE_ANGLE_JITTER,
@@ -414,7 +437,7 @@ fn paint_bush_template(painter: &mut dyn Painter, bucket: u32) {
         cx + BUSH_CANOPY_SHADOW_OFFSET,
         cy + BUSH_CANOPY_SHADOW_OFFSET,
         bx, by, BUSH_SHADOW_SHAPE_SALT,
-        n, BUSH_CANOPY_SHADOW_LOBE_RADIUS, cluster_r,
+        n, BUSH_CANOPY_SHADOW_LOBE_RADIUS * grown, cluster_r,
         BUSH_CANOPY_LOBE_RADIUS_JITTER,
         BUSH_CANOPY_LOBE_OFFSET_JITTER,
         BUSH_CANOPY_LOBE_ANGLE_JITTER,
@@ -745,6 +768,31 @@ fn paint_for_hex(hex: &str) -> Paint {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bushes_in_a_row_are_neither_aligned_nor_alike() {
+        let shifts: Vec<f64> = (0..20).map(|x| bush_shift(x, 3).1).collect();
+        let most = shifts.iter().cloned().fold(f64::MIN, f64::max);
+        let least = shifts.iter().cloned().fold(f64::MAX, f64::min);
+        assert!(most - least > 0.2 * CELL);
+        for bucket in 0..BUSH_SHAPE_BUCKET_COUNT {
+            let (bx, by) = bucket_pos(bucket);
+            let grown = bush_growth(bx, by);
+            let (dx, dy) = center_offset(bx, by);
+            // The whole of it is within the surface it is drawn on.
+            for (x, y, r) in lobe_circles(
+                dx, dy, bx, by, BUSH_CANOPY_SHAPE_SALT, lobe_count(bx, by),
+                BUSH_CANOPY_LOBE_RADIUS * grown,
+                cluster_radius(bx, by) * grown,
+                BUSH_CANOPY_LOBE_RADIUS_JITTER,
+                BUSH_CANOPY_LOBE_OFFSET_JITTER,
+                BUSH_CANOPY_LOBE_ANGLE_JITTER,
+            ) {
+                let half = f64::from(BUSH_ATLAS_SIZE) / 2.0;
+                assert!(x.abs() + r < half && y.abs() + r < half);
+            }
+        }
+    }
     #[test]
     fn shift_color_round_trip_zero() {
         // Shifting by zero in all dimensions should reproduce the
