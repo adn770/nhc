@@ -3546,6 +3546,25 @@ greenery:
   pillar: "Das unos golpecitos al pilar. Piedra maciza."
   pillar_hollow: "Das unos golpecitos al pilar, y una piedra se mueve. ¡Dentro hay un escondrijo!"
 
+countryside:
+  stone: "Le das la vuelta a la piedra. Debajo hay tierra, y una lombriz muy enfadada."
+  stone_bites: "Le das la vuelta a la piedra, ¡y lo que vivía allí te muerde! (-{damage} PV)"
+  stone_crawls: "Le das la vuelta a la piedra. Todo un pueblo de cochinillas corre a esconderse."
+  hedge: "Rebuscas en el seto. Los gorriones te riñen."
+  hedge_thorns: "Metes la mano en el seto, derecha a las espinas. (-{damage} PV)"
+  wall: "Palpas el muro piedra a piedra. Quien lo hizo sabía lo que hacía."
+  wall_loose: "Una piedra del muro se mueve, ¡y detrás hay algo!"
+  fish_gone: "Salpicas más de lo que querrías. No queda ni un pez."
+  fish_slips: "Ya lo tienes en las manos... y se te escurre entre los dedos."
+  fish_caught: "Sin moverte, sin moverte... ¡y sacas un pez del agua!"
+  mound: "Pegas la oreja al túmulo. Quien hay dentro duerme muy tranquilo."
+  mound_wakes: "Pegas la oreja al túmulo, y alguien llama desde dentro. Y luego sale."
+  mound_hums: "Pegas la oreja al túmulo y oyes una canción muy honda. Se te queda dentro, y te da valor."
+  mound_pays: "El césped cede bajo la mano, ¡y en el hoyo hay una ofrenda!"
+  bridge: "Miras debajo del puente. No hay ningún trol: solo sombra y arañas."
+  bridge_toll: "Miras debajo del puente, ¡y alguien pequeño y verde quiere cobrar!"
+  bridge_shade: "Debajo del puente se está fresco, y el agua canta. Descansas un rato. (+{hp} PV)"
+
 leavings:
   window_stared: "Miras por la ventana. Al otro lado, alguien te miraba a ti."
   window_street: "Miras por la ventana. La gente va y viene, y nadie levanta la cabeza."

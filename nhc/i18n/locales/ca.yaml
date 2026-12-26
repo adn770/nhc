@@ -3827,6 +3827,25 @@ greenery:
   pillar: "Dones uns copets al pilar. Pedra massissa."
   pillar_hollow: "Dones uns copets al pilar, i una pedra es mou. A dins hi ha un amagatall!"
 
+countryside:
+  stone: "Gires la pedra. A sota hi ha terra, i un cuc molt enfadat."
+  stone_bites: "Gires la pedra, i el que hi vivia et mossega! (-{damage} PV)"
+  stone_crawls: "Gires la pedra. Tot un poble de porquets de Sant Antoni corre a amagar-se."
+  hedge: "Remenes la bardissa. Els pardals et renyen."
+  hedge_thorns: "Fiques la mà a la bardissa, de dret a les punxes. (-{damage} PV)"
+  wall: "Palpes el marge pedra per pedra. Qui el va fer en sabia."
+  wall_loose: "Una pedra del marge balla, i al darrere hi ha alguna cosa!"
+  fish_gone: "Esquitxes més que no voldries. No hi queda ni un peix."
+  fish_slips: "Ja el tens a les mans... i s'escola entre els dits."
+  fish_caught: "Quiet, quiet, quiet... i treus un peix de l'aigua!"
+  mound: "Pares l'orella al túmul. Qui hi ha a dins dorm ben tranquil."
+  mound_wakes: "Pares l'orella al túmul, i algú truca des de dins. I després surt."
+  mound_hums: "Pares l'orella al túmul i sents una cançó molt fonda. Et queda a dins, i et dona coratge."
+  mound_pays: "La gespa cedeix sota la mà, i al clot hi ha una ofrena!"
+  bridge: "Mires sota el pont. No hi ha cap trol: només ombra i aranyes."
+  bridge_toll: "Mires sota el pont, i algú petit i verd vol cobrar!"
+  bridge_shade: "Sota el pont s'hi està fresc, i l'aigua canta. Hi descanses una estona. (+{hp} PV)"
+
 leavings:
   window_stared: "Mires per la finestra. A l'altra banda, algú et mirava a tu."
   window_street: "Mires per la finestra. La gent va i ve, i ningú no aixeca el cap."

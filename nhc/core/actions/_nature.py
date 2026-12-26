@@ -24,6 +24,7 @@ from nhc.core.actions import _traces as traces
 from nhc.core.actions import _machines as machines
 from nhc.core.actions import _leavings as leavings
 from nhc.core.actions import _greenery as greenery
+from nhc.core.actions import _countryside as countryside
 from nhc.core.actions._furniture import FINDS, rummage
 from nhc.core.actions._spot import (
     DIRECTIONS, Outcome, Spot, bearing, found, point_out,
@@ -182,12 +183,13 @@ WORKS: dict[str, Callable[[Spot], Outcome]] = {
     **oddments.WORKS,
     **machines.WORKS,
     **leavings.WORKS, **greenery.WORKS,
+    **countryside.WORKS,
     "fire": cook_or_warm_up,
 }
 
 
 # What is good for nothing, or only when there is nothing better.
-_LAST = {"", "drink"} | greenery.GREEN
+_LAST = {"", "drink"} | greenery.GREEN | countryside.BESIDES
 
 
 def spot_at(world: "World", level: Level, actor: int, x: int, y: int,
@@ -233,7 +235,8 @@ def within_reach(world: "World", level: Level, actor: int,
 
 
 def growing(world: "World", level: Level, actor: int) -> Spot | None:
-    """The nearest tree or bush that nobody has been at."""
+    """The nearest tree or bush that nobody has been at, or whatever
+    else is only looked at when there is nothing better."""
     pos = world.get_component(actor, "Position")
     for dx, dy in sorted(
             ((dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)),
@@ -242,6 +245,9 @@ def growing(world: "World", level: Level, actor: int) -> Spot | None:
         thing = greenery.grown_at(level, *at)
         if thing and at not in level.spent and THINGS[thing].use:
             return Spot(world, level, actor, thing, *at)
+        decor = countryside.beside(level, *at)
+        if decor is not None:
+            return Spot(world, level, actor, decor.thing, *at, decor)
     return None
 
 

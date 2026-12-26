@@ -3460,6 +3460,25 @@ greenery:
   pillar: "You tap the pillar. Solid stone."
   pillar_hollow: "You tap the pillar, and a stone moves. There is a hiding place inside!"
 
+countryside:
+  stone: "You turn the stone over. Under it there is earth, and a very cross worm."
+  stone_bites: "You turn the stone over, and what lived there bites you! (-{damage} HP)"
+  stone_crawls: "You turn the stone over. A whole town of woodlice runs for cover."
+  hedge: "You search the hedge. The sparrows tell you off."
+  hedge_thorns: "You put your hand in the hedge, straight onto the thorns. (-{damage} HP)"
+  wall: "You feel along the wall, stone by stone. Whoever built it knew how."
+  wall_loose: "One stone of the wall is loose, and there is something behind it!"
+  fish_gone: "You splash more than you mean to. There is not a fish left."
+  fish_slips: "You have it in your hands... and it slips through them."
+  fish_caught: "You keep still, still, still... and lift a fish out of the water!"
+  mound: "You put your ear to the mound. Whoever is in there sleeps well."
+  mound_wakes: "You put your ear to the mound, and somebody knocks from inside. Then comes out."
+  mound_hums: "You put your ear to the mound and hear a low song. It stays with you, and gives you heart."
+  mound_pays: "The turf gives under your hand, and there is an offering in the hollow!"
+  bridge: "You look under the bridge. No troll: only shade and spiders."
+  bridge_toll: "You look under the bridge, and somebody small and green wants to be paid!"
+  bridge_shade: "Under the bridge it is cool, and the water sings. You rest a while. (+{hp} HP)"
+
 leavings:
   window_stared: "You look through the window. On the other side, somebody was looking at you."
   window_street: "You look through the window. People come and go, and nobody looks up."
